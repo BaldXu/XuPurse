@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -29,6 +31,7 @@ import java.io.File
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "xupurse/public_backup"
+    private val updateChannelName = "xupurse/update"
     private val folder = "XuPurse"
     private val pickTreeRequest = 0x5150
     private var pendingPick: MethodChannel.Result? = null
@@ -70,6 +73,25 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (t: Throwable) {
                     result.error("public_backup_failed", t.message ?: t.toString(), null)
+                }
+            }
+
+        // 检查更新：应用内安装（下载在 Dart 侧完成，这里只负责拉起安装器）。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "install" -> installApk(call.argument<String>("path") ?: "", result)
+                        "openUrl" -> openUrl(call.argument<String>("url") ?: "", result)
+                        "openInstallSettings" -> {
+                            openUnknownSourcesSettings()
+                            result.success(true)
+                        }
+                        "canInstall" -> result.success(canInstall())
+                        else -> result.notImplemented()
+                    }
+                } catch (t: Throwable) {
+                    result.error("update_failed", t.message ?: t.toString(), null)
                 }
             }
     }
@@ -384,5 +406,79 @@ class MainActivity : FlutterActivity() {
             name,
         )
         return file.exists() && file.delete()
+    }
+
+    // —— 应用内更新：安装已下载的 APK ——
+
+    /** Android 8.0+ 需要用户为本应用放行「安装未知应用」。 */
+    private fun canInstall(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            packageManager.canRequestPackageInstalls()
+
+    /**
+     * 用系统安装器打开 [path] 处的 APK。
+     *
+     * 返回给 Dart 的结果：
+     * - `ok`：安装器已拉起；
+     * - `missing`：文件不存在（被系统清理 / 用户删除），需重新下载；
+     * - `need_permission`：没有安装未知应用权限，已跳到系统设置页。
+     */
+    private fun installApk(path: String, result: MethodChannel.Result) {
+        if (path.isEmpty()) {
+            result.success("missing")
+            return
+        }
+        val file = File(path)
+        if (!file.exists() || file.length() == 0L) {
+            result.success("missing")
+            return
+        }
+        if (!canInstall()) {
+            openUnknownSourcesSettings()
+            result.success("need_permission")
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        result.success("ok")
+    }
+
+    /** 用系统浏览器打开链接（Web 端的更新按钮不走这里）。 */
+    private fun openUrl(url: String, result: MethodChannel.Result) {
+        if (url.isEmpty()) {
+            result.success(false)
+            return
+        }
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            result.success(true)
+        } catch (_: Throwable) {
+            result.success(false)
+        }
+    }
+
+    /** 跳到本应用的「安装未知应用」授权页；跳不过去就退回系统设置首页。 */
+    private fun openUnknownSourcesSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Throwable) {
+                // 真跳不了也没别的办法，Dart 侧会提示用户手动去设置。
+            }
+        }
     }
 }

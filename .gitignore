@@ -65,3 +65,4 @@ android/key.properties
 .trae/
 /.hermes
 /backups
+/.snapshots

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/amount.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
+import '../../state/update_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
@@ -46,6 +47,9 @@ class _MinePageState extends ConsumerState<MinePage>
     }
     final total = ref.watch(totalAssetsProvider).value ?? 0;
     final baseCurrency = ref.watch(baseCurrencyProvider).value ?? 'CNY';
+    // 检查更新结果：有新版时在「应用信息」右侧显示 NEW 角标。
+    final update = ref.watch(updateProvider);
+    final newVersion = update.release?.displayVersion;
     // 当前账本名（账本可新建/切换/删除，不能硬编码 'XuPurse'）
     final bookName = ref.watch(currentBookProvider).value?.name ?? 'XuPurse';
     // 报告汇总入口门槛：未达门槛（记账不足 10 条或跨度不足一周）不渲染入口。
@@ -160,7 +164,10 @@ class _MinePageState extends ConsumerState<MinePage>
                 _Entry(
                   icon: Icons.info_outline,
                   title: '应用信息',
-                  subtitle: '版本与关于',
+                  subtitle: update.hasUpdate && newVersion != null
+                      ? '发现新版本 $newVersion'
+                      : '版本与关于',
+                  trailing: update.hasUpdate ? const _NewBadge() : null,
                   onTap: () => _push(context, const AboutPage()),
                 ),
                 _EntryDivider(),
@@ -319,12 +326,16 @@ class _Entry extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.trailing,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// 右侧额外元素（如「有新版本」的 NEW 角标），显示在 chevron 之前。
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -370,12 +381,42 @@ class _Entry extends StatelessWidget {
                 ],
               ),
             ),
+            if (trailing != null) ...[
+              trailing!,
+              const SizedBox(width: XpSpacing.xs),
+            ],
             Icon(
               Icons.chevron_right,
               size: 20,
               color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「有新版本」角标：红底白字 NEW，出现在「应用信息」行右侧。
+class _NewBadge extends StatelessWidget {
+  const _NewBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: XpSemanticColors.danger,
+        borderRadius: BorderRadius.circular(XpRadius.pill),
+      ),
+      child: Text(
+        'NEW',
+        style: textTheme.labelSmall?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+          fontSize: 10,
+          height: 1.2,
         ),
       ),
     );

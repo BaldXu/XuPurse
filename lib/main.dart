@@ -17,6 +17,7 @@ import 'state/keyboard_haptic_provider.dart';
 import 'state/location_auto_provider.dart';
 import 'state/screen_orientation_provider.dart';
 import 'state/theme_provider.dart';
+import 'state/update_provider.dart';
 import 'ui/pages/main_shell.dart';
 import 'ui/theme.dart';
 import 'ui/tokens/design_tokens.dart';
@@ -62,11 +63,26 @@ Future<void> main() async {
   unawaited(AutoBackupService(manager).maybeRun());
 }
 
-class XuPurseApp extends ConsumerWidget {
+class XuPurseApp extends ConsumerStatefulWidget {
   const XuPurseApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<XuPurseApp> createState() => _XuPurseAppState();
+}
+
+class _XuPurseAppState extends ConsumerState<XuPurseApp> {
+  @override
+  void initState() {
+    super.initState();
+    // 检查更新：每次打开 App 查一次。等首帧之后再发请求，不抢启动帧和转场；
+    // 查不到（断网 / 超时 / GitHub 连不上）按「已是最新」处理，静默。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(updateProvider.notifier).checkOnLaunch();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = ref.watch(currentThemeProvider);
     // 暗色主题是独立预设(preset_dark):系统暗色时生效它的配置;
     // 用户自定义主题只在浅色模式生效,不参与暗色(已决策)。

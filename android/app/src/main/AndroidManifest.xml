@@ -3,6 +3,9 @@
          debug/profile 构建由 Flutter 模板自带 INTERNET 权限，
          但 release 安装包必须在此显式声明，否则所有网络请求失败。 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 检查更新：下载完 APK 后拉起系统安装器（应用内更新）需要该权限，
+         Android 8.0+ 还需用户在「安装未知应用」里为本应用放行。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- 定时备份写公共下载目录：Android 9 及以下需要 legacy 写权限，
          10+ 走 MediaStore 不需要该权限，故用 maxSdkVersion 限定。 -->
     <uses-permission
@@ -40,6 +43,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- 应用内更新：把下载到 Android/data/<包名>/files/updates 的 APK
+             以 content:// 形式交给系统安装器（Android 7+ 禁止 file:// 直传）。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

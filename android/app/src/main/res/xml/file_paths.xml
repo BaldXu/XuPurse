@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用内更新：FileProvider 暴露给系统安装器的路径。
+     updates/ 对应 path_provider 的 getExternalStorageDirectory()
+     （Android/data/<包名>/files/updates），下载的 APK 就放在这里；
+     下面两条只是兜底，防止以后换目录时安装直接失败。 -->
+<paths>
+    <external-files-path name="updates" path="updates/" />
+    <cache-path name="cache" path="." />
+    <files-path name="files" path="." />
+</paths>
