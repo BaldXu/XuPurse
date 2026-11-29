@@ -8,6 +8,11 @@ bool get supportsApkDownload => false;
 /// Web 端没有本地 APK。
 Future<String?> downloadedApkPath(String version) async => null;
 
+/// Web 端没有安装包文件，无需清理。
+Future<void> cleanupInstalledApks(
+  bool Function(String version) isInstalled,
+) async {}
+
 /// Web 端不会走应用内下载（UI 上按钮直接打开发布页）。
 Future<String?> downloadApk({
   required String version,

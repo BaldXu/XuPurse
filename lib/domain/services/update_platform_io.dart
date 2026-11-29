@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'update_platform.dart';
@@ -33,10 +34,51 @@ Future<Directory> updatesDirectory() async {
 /// 已下载完成的安装包路径；不存在 / 空文件返回 null。
 Future<String?> downloadedApkPath(String version) async {
   final dir = await updatesDirectory();
-  final file = File('${dir.path}${Platform.pathSeparator}${apkFileName(version)}');
+  final file = File(
+    '${dir.path}${Platform.pathSeparator}${apkFileName(version)}',
+  );
   if (!await file.exists()) return null;
   if (await file.length() == 0) return null;
   return file.path;
+}
+
+/// 清掉已经装到手机上的安装包（连同没下完的 `.part`）。
+///
+/// 系统安装器是「发起即返回」，调用方拿不到安装结果；真正的确认方式是
+/// 下次启动时比版本号——覆盖安装会把本进程杀掉，下次启动 `app_version`
+/// 已经变了，此时 `isInstalled(fileVersion)` 为 true，直接删文件。
+/// 用户取消安装的话版本号没变，文件保留，仍可点「安装更新」重试。
+Future<void> cleanupInstalledApks(
+  bool Function(String version) isInstalled,
+) async {
+  final dir = await updatesDirectory();
+  if (!await dir.exists()) return;
+  await for (final entity in dir.list(followLinks: false)) {
+    if (entity is! File) continue;
+    final version = _versionOfApkName(p.basename(entity.path));
+    if (version == null) continue;
+    if (!isInstalled(version)) continue;
+    try {
+      await entity.delete();
+    } catch (_) {
+      // 单个文件删不掉（占用 / 权限）不影响其它文件。
+    }
+  }
+}
+
+/// 从 `XuPurse-0.5.2.apk` / `XuPurse-0.5.2.apk.part` 里取出版本号。
+String? _versionOfApkName(String name) {
+  const prefix = 'XuPurse-';
+  if (!name.startsWith(prefix)) return null;
+  var rest = name.substring(prefix.length);
+  if (rest.endsWith('.apk.part')) {
+    rest = rest.substring(0, rest.length - '.apk.part'.length);
+  } else if (rest.endsWith('.apk')) {
+    rest = rest.substring(0, rest.length - '.apk'.length);
+  } else {
+    return null;
+  }
+  return rest.isEmpty ? null : rest;
 }
 
 /// 下载 APK，支持断点续传。
@@ -54,7 +96,9 @@ Future<String?> downloadApk({
   required bool Function() isCancelled,
 }) async {
   final dir = await updatesDirectory();
-  final target = File('${dir.path}${Platform.pathSeparator}${apkFileName(version)}');
+  final target = File(
+    '${dir.path}${Platform.pathSeparator}${apkFileName(version)}',
+  );
   final part = File('${target.path}.part');
 
   // 上次已经下完（比如下完没装就退了 App）：直接当作完成。

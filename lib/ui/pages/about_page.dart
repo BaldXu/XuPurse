@@ -66,9 +66,7 @@ class _AboutPageState extends ConsumerState<AboutPage>
     final confirmed = await confirmXpDialog(
       context,
       title: '下载新版本 ${release.displayVersion}',
-      content:
-          '安装包约 $size，支持断点续传（退出应用后下次接着下）。\n'
-          '下载完成后会请求安装，现有账本数据不受影响。',
+      content: '安装包约 $size，下载完成后会请求安装，现有账本数据不受影响。',
       confirmLabel: '下载',
       cancelLabel: '取消',
     );
@@ -107,6 +105,18 @@ class _AboutPageState extends ConsumerState<AboutPage>
     }
   }
 
+  /// 下拉刷新：手动查一次最新版本。
+  ///
+  /// 只有确实查到比本地新的版本才会切到更新页；没更新、断网、5 秒超时
+  /// 都按「已是最新」处理，只给一句轻提示。
+  Future<void> _onRefresh() async {
+    // 已经有新版（更新页 / 下载中）时不重复查，避免状态被覆盖。
+    if (ref.read(updateProvider).hasUpdate) return;
+    final found = await ref.read(updateProvider.notifier).checkManually();
+    if (!mounted) return;
+    if (!found) showXpSnack(context, '已是最新版本');
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -114,71 +124,75 @@ class _AboutPageState extends ConsumerState<AboutPage>
     final hasUpdate = update.hasUpdate;
     return buildXpScaffold(
       appBar: AppBar(title: const Text('应用信息')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          // ListView 的 cross-axis 是 tight 约束，会把图标宽度强制拉满
-          // （高度正常、宽度占满导致变扁）；Column 不强制子项宽度。
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 固定展示 App 品牌图标（assets/icon/icon.png），不走 AppIcon，
-                // 不随图标包（简约/Twitter 表情）切换而变化。
-                // 显式 width/height + BoxFit.contain：1:1 源图在 1:1 框中
-                // 完整显示，不被裁剪放大；SizedBox 再锁一层防外层拉伸。
-                Center(
-                  child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(
-                        'assets/icon/icon.png',
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.contain,
+      body: RefreshIndicator(
+        onRefresh: _onRefresh,
+        child: Center(
+          child: SingleChildScrollView(
+            // 内容不满一屏时也能下拉（否则下拉手势会被滚动视图吃掉）。
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(32),
+            // ListView 的 cross-axis 是 tight 约束，会把图标宽度强制拉满
+            // （高度正常、宽度占满导致变扁）；Column 不强制子项宽度。
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 固定展示 App 品牌图标（assets/icon/icon.png），不走 AppIcon，
+                  // 不随图标包（简约/Twitter 表情）切换而变化。
+                  // 显式 width/height + BoxFit.contain：1:1 源图在 1:1 框中
+                  // 完整显示，不被裁剪放大；SizedBox 再锁一层防外层拉伸。
+                  Center(
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(
+                          'assets/icon/icon.png',
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: XpSpacing.m),
-                Center(
-                  child: Text(
-                    'XuPurse',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  const SizedBox(height: XpSpacing.m),
+                  Center(
+                    child: Text(
+                      'XuPurse',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
-                ),
-                const SizedBox(height: XpSpacing.xs),
-                Center(
-                  child: Text(
-                    'v$_version',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  const SizedBox(height: XpSpacing.xs),
+                  Center(
+                    child: Text(
+                      'v$_version',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: XpSpacing.xl),
-                if (hasUpdate)
-                  _UpdateCard(
-                    update: update,
-                    currentVersion: _version,
-                    onDownload: _onDownload,
-                    onInstall: _onInstall,
-                  )
-                else
-                  Text(
-                    '本地优先的记账应用：适配一木 / 昼虎 / 钱迹第三方数据库导入，'
-                    '支持多币种、多账本、资产趋势与统计。数据完全保存在本地。',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  const SizedBox(height: XpSpacing.xl),
+                  if (hasUpdate)
+                    _UpdateCard(
+                      update: update,
+                      currentVersion: _version,
+                      onDownload: _onDownload,
+                      onInstall: _onInstall,
+                    )
+                  else
+                    Text(
+                      '本地优先的记账应用：适配一木 / 昼虎 / 钱迹第三方数据库导入，'
+                      '支持多币种、多账本、资产趋势与统计。数据完全保存在本地。',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -271,27 +285,15 @@ class _UpdateCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: XpSpacing.s),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    update.total > 0
-                        ? '${_formatSize(update.received)} / '
-                              '${_formatSize(update.total)} · '
-                              '${(update.progress * 100).toStringAsFixed(0)}%'
-                        : '已下载 ${_formatSize(update.received)}',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Text(
-                  '断点续传',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
+            Text(
+              update.total > 0
+                  ? '${_formatSize(update.received)} / '
+                        '${_formatSize(update.total)} · '
+                        '${(update.progress * 100).toStringAsFixed(0)}%'
+                  : '已下载 ${_formatSize(update.received)}',
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ] else ...[
             XpButton(
@@ -314,7 +316,7 @@ class _UpdateCard extends StatelessWidget {
               downloaded
                   ? '点安装会拉起系统安装器；取消安装后仍可回来再点一次。'
                   : supportsApkDownload
-                  ? '下载支持断点续传，完成后自动请求安装。'
+                  ? '下载完成后会自动请求安装。'
                   : '点击后会在浏览器打开 GitHub 发布页。',
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant.withValues(alpha: 0.7),

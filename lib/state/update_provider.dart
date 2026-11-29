@@ -82,13 +82,69 @@ class UpdateNotifier extends Notifier<UpdateState> {
   Future<void> checkOnLaunch() async {
     if (_checked) return;
     _checked = true;
+    // 先清安装包：上一次安装成功的话，这次启动的版本号已经变新了。
+    await _cleanupInstalledApk();
     await check();
+  }
+
+  /// 删除已经装上的安装包（含未完成分片）。
+  ///
+  /// 判断依据：文件名里的版本号 <= 当前 App 版本号 → 说明这个包已经装上，
+  /// 留着只是占空间。取消安装 / 安装失败时版本号没变，文件保留可重试。
+  Future<void> _cleanupInstalledApk() async {
+    try {
+      final local = await _localVersionString();
+      if (local == null) return;
+      await cleanupInstalledApks(
+        (version) => compareVersions(version, local) <= 0,
+      );
+    } catch (_) {
+      // 清理失败不影响检查更新本身。
+    }
   }
 
   /// 页面兜底：启动检查还没落到结果时补一次（不会重复请求）。
   Future<void> ensureChecked() async {
     if (state.phase != UpdatePhase.idle) return;
     await checkOnLaunch();
+  }
+
+  /// 下拉刷新触发的手动检查。
+  ///
+  /// 5 秒内拿不到结果就按「已是最新」处理：只有确实查到比本地更新的版本才
+  /// 返回 true（界面随之切到更新页），断网 / 超时 / 限流 / 解析失败一律
+  /// 返回 false 并落回 [UpdatePhase.upToDate]，不弹任何错误。
+  Future<bool> checkManually() async {
+    // 下载中不覆盖进度；已经处于「有新版」状态也直接算查到。
+    if (state.phase == UpdatePhase.downloading) return true;
+
+    const limit = Duration(seconds: 5);
+    final local = await _localVersionString();
+    if (local == null) {
+      state = const UpdateState(phase: UpdatePhase.upToDate);
+      return false;
+    }
+    AppRelease? release;
+    try {
+      release = await fetchLatestRelease(
+        timeout: limit,
+      ).timeout(limit, onTimeout: () => null);
+    } catch (_) {
+      release = null;
+    }
+    if (release == null || !isReleaseNewer(release, local)) {
+      state = const UpdateState(phase: UpdatePhase.upToDate);
+      return false;
+    }
+    final path = await downloadedApkPath(release.version);
+    _apkPath = path;
+    state = UpdateState(
+      phase: path == null ? UpdatePhase.available : UpdatePhase.downloaded,
+      release: release,
+      received: path == null ? 0 : release.apkSize,
+      total: release.apkSize,
+    );
+    return true;
   }
 
   /// 拉 GitHub 最新 Release，和本地版本比。
