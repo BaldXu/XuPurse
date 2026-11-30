@@ -30,6 +30,9 @@ dependencies:
   colorful_iconify_flutter: ^0.0.5
   flutter_svg: ^2.0.17
 
+  # 系统定位（三级定位的第二、三级；只用前台定位，不申请后台权限）
+  geolocator: ^13.0.4
+
   # 基础工具
   intl: ^0.20.0
   uuid: ^4.5.1

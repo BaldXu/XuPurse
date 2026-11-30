@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- 账单位置：仅在前台记录一笔时使用系统定位，不做后台定位。
+	     没有 UIBackgroundModes=location，也不会申请常驻定位权限。 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于在记账时记录这笔消费发生的位置（只在前台使用，不做后台定位）</string>
 </dict>
 </plist>

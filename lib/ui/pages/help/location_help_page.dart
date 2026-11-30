@@ -4,11 +4,15 @@ import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import 'help_widgets.dart';
 
-/// 说明页：账单位置（定位）的原理、精度与权限取舍。
+/// 说明页：账单位置（三级定位）的原理、精度与权限取舍。
 ///
-/// 内容口径来自 `domain/services/location_service.dart`（IP 定位 +
-/// 10 分钟缓存 + 失败切换服务商）与 `state/location_auto_provider.dart`
-/// （默认关闭）。改定位实现时同步更新本页文案。
+/// 内容口径来自：
+/// - `domain/services/location_service.dart`（IP 城市级 + 10 分钟缓存）
+/// - `domain/services/system_location_service.dart`（系统定位封装）
+/// - `domain/services/location_coordinator.dart`（三级调度与超时）
+/// - `state/location_precision_provider.dart`（档位：关闭 / 城市级 / 快速 / 高精度）
+///
+/// 改定位实现时同步更新本页文案。
 class LocationHelpPage extends StatefulWidget {
   const LocationHelpPage({super.key});
 
@@ -33,64 +37,83 @@ class _LocationHelpPageState extends State<LocationHelpPage>
         ),
         children: [
           Text(
-            '记账页的「位置」不是 GPS 定位，而是通过 IP 地址估算的城市。'
-            '这里说明它的原理、精度，以及为什么全程不申请定位权限。',
+            '记账时的位置最多会经过三级：IP 城市级兜底、进页面时的快速系统定位、'
+            '保存时的高精度定位。定位只在前台发生，失败也不影响记账。',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: XpSpacing.xl),
-          const HelpSectionTitle('它是怎么定位的'),
+          const HelpSectionTitle('三级定位分别是什么'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.language,
-            title: '通过 IP 地址查询城市',
+            title: '① IP 城市级（兜底）',
             points: [
-              '进入「新增明细」且开启了自动识别时，App 会向 IP 归属地服务查询当前网络出口的城市，'
-                  '先试 ipwho.is，失败自动切换 ipapi.co。',
-              '拿到的结果是「国家 + 城市」，例如「中国-深圳」；附带坐标只是 IP 数据库里的'
-                  '城市中心点，不能当成你站的位置。',
-              '结果在本机缓存 10 分钟，避免频繁进出记账页时反复请求；不会在后台定时定位。',
-              '查询失败时会提示「位置获取失败」，你仍可以在记账页「位置」行手动输入地点。',
+              '向 IP 归属地服务查询当前网络出口的城市，先试 ipwho.is，失败自动切换 ipapi.co。',
+              '结果是「国家 + 城市」，例如「中国-深圳」；附带坐标只是 IP 数据库里的'
+                  '城市中心点，标为城市级，不当成你站的位置。',
+              '结果在本机缓存 10 分钟，避免频繁进出记账页时反复请求。',
+              '不需要任何系统定位权限，断网或服务不可用时这一步只是拿不到位置。',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
-          const HelpNote(
-            '自动识别默认关闭，只有你在「设置 → 记账自动识别位置」手动打开后，才会发起查询。',
+          const HelpPointCard(
+            icon: Icons.my_location,
+            title: '② 快速系统定位（进页面就后台跑）',
+            points: [
+              '进入「新增明细」页时自动开始，不需要你点按钮，最多等约 3 秒。',
+              '先看系统最后一次已知位置：2 分钟内且精度 ≤100 米就直接复用。',
+              '不满足条件才请求一次新定位（中等精度），拿到多少算多少。',
+              '超时就结束，用已经拿到的 IP 结果，不会卡住填写。',
+            ],
+          ),
+          const SizedBox(height: XpSpacing.xs),
+          const HelpPointCard(
+            icon: Icons.location_searching,
+            title: '③ 高精度系统定位（保存后可选等待）',
+            points: [
+              '账目先保存成功，然后才弹出一个等待框，最多等约 18 秒。',
+              '等待期间可以点「使用当前最佳位置」立刻结束，用已经拿到的最好结果。',
+              '拿到的新结果会先比一遍精度：如果新结果还不如之前那次准，就保留之前的。',
+              '超时、没权限、定位失败都只回退到上一级，已经保存的账目不受影响。',
+            ],
           ),
           const SizedBox(height: XpSpacing.xl),
-          const HelpSectionTitle('为什么精度只到城市，不能更准'),
+          const HelpSectionTitle('精度和「更准」是怎么判断的'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.adjust,
-            title: '没有购买商用定位服务',
+            title: 'accuracy 是系统估算的误差，不是保证值',
             points: [
-              '高德、百度等地图厂商的高精度定位 SDK（GPS / 基站 / Wi-Fi 混合定位）需要付费授权。'
-                  '这是个人开发项目，没有购买这类服务，所以没有接入。',
-              '退而求其次用免费的 IP 定位：只能判断你联网的出口城市，精度天生就是城市级。',
-              '同一宽带下的所有设备会得到同一个城市；用 VPN / 代理，或运营商跨省出口时，'
-                  '还可能落到别的城市。',
-              '所以这里显示的是「大致城市」，不精确到街道、店铺，也不会用来判断你具体在哪消费。',
+              '系统定位结果会带一个 accuracy（水平误差，单位米），它会随账目一起保存。',
+              '精度等级高不等于结果更准：第二级可能拿到 50 米，第三级反而只有 500 米。'
+                  '因此最终是按「来源 + 精度 + 时间」综合比较，而不是谁的级别高就用谁。',
+              '只有粗略定位（Android 只给「大致位置」、iOS 的「模糊定位」）时，'
+                  '精度会明显偏差，结果仍然带 accuracy，不会被当成精确坐标。',
+              '超过 30 分钟的位置视为过期，不会当作当前消费位置写入。',
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
-          const HelpSectionTitle('为什么不申请定位权限'),
+          const HelpSectionTitle('权限与隐私'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.lock_outline,
-            title: '全程不碰系统定位权限',
+            title: '只在前台用，不申请后台定位',
             points: [
-              '不申请任何定位权限：Android / iOS 都不会弹出权限框，也不读取 GPS、基站或 Wi-Fi 位置信息。',
-              '好处是不需要授权、不在后台耗电，App 也拿不到你的精确位置；代价就是精度只有城市级。',
-              '只有 IP 查询这一步会联网：把设备当前 IP 发给上面提到的第三方服务换取城市。'
-                  '本项目没有自己的服务器，位置只写进本机账本。',
-              'AI 助手不接收位置：统计摘要里没有地点，逐笔明细 JSON 也刻意不含坐标。',
+              '只在打开明细页和保存时各取一次位置，没有持续定位、没有后台任务。',
+              '不申请 Android 后台定位权限，也不声明 iOS 后台定位能力。',
+              '第一次用到系统定位时系统会弹一次权限框；拒绝后不会反复弹，'
+                  '你仍然可以正常记账，只是位置留空或用城市级。',
+              '系统定位关闭、权限被永久拒绝、网络不可用时，位置留空即可，不会报错弹窗。',
+              '位置只写进本机账本；IP 查询那一步会把当前 IP 发给上面提到的第三方服务。'
+                  'AI 助手不接收位置：统计摘要里没有地点，逐笔明细 JSON 也刻意不含坐标。',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
           const HelpNote(
-            '想关闭或重新打开：我的 → 设置 → 记账自动识别位置。'
-            '关闭后仍可在记账页「位置」行手动输入地点。',
+            '档位在「我的 → 设置 → 记录位置」里选：关闭 / 仅城市级（IP）/ 快速定位 / 高精度。'
+            '明细页的「记录位置」开关控制单笔是否记录，关了这笔就完全不定位。',
           ),
         ],
       ),

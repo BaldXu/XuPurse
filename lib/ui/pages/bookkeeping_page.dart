@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +10,10 @@ import '../../core/utils/amount.dart';
 import '../../core/utils/amount_expression.dart';
 import '../../core/utils/bill_extra.dart';
 import '../../data/database/app_database.dart';
+import '../../domain/location/geo_fix.dart';
 import '../../domain/services/currency_service.dart';
-import '../../domain/services/location_service.dart';
-import '../../state/location_auto_provider.dart';
+import '../../domain/services/location_coordinator.dart';
+import '../../state/location_precision_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
 import '../../state/providers.dart';
@@ -20,6 +23,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/category_icon_picker.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_location_wait_dialog.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_picker_sheet.dart';
 import '../widgets/xp_sheet.dart';
@@ -114,24 +118,37 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 本次键盘是否启用按键震动（打开键盘时按「键盘震动」偏好快照）。
   bool _hapticOn = true;
 
-  /// 本次选中的位置（IP 识别或手动输入）。
-  GeoPlace? _place;
+  /// 本次要记录的位置（IP 城市级 / 系统定位 / 手动输入，统一模型）。
+  GeoFix? _fix;
 
-  /// 手动输入 / 编辑既有账单时直接展示的地点名（优先于 [_place]）。
-  String? _placeLabelOverride;
+  /// 「记录位置」开关：关 = 这笔完全不定位、保存时不写位置。
+  /// 新增时默认跟随设置里的档位，编辑时按已有位置记录判断。
+  bool _recordLocation = false;
 
-  /// 位置识别中（自动识别或手动重试）。
-  bool _placeLoading = false;
+  /// 自动定位进行中（只影响文案，绝不阻塞输入与保存）。
+  bool _locating = false;
+
+  /// 用户手动输入过地点：之后迟到的自动定位结果不再覆盖它。
+  bool _manualLocked = false;
+
+  /// 三级定位调度器（懒创建，不用定位的页面不建 HTTP client）。
+  LocationCoordinator? _coordinator;
+
+  LocationCoordinator get _coord => _coordinator ??= LocationCoordinator();
+
+  /// 进入页面时快照的定位档位（中途改设置不影响本次账目）。
+  LocationPrecision _precision = LocationPrecision.off;
 
   /// 展示用地点文案；无位置时为 null。
   String? get _placeLabel {
-    final manual = _placeLabelOverride;
-    if (manual != null && manual.trim().isNotEmpty) return manual.trim();
-    final place = _place;
-    if (place == null) return null;
-    final label = place.label;
+    final fix = _fix;
+    if (fix == null) return null;
+    final label = fix.displayLabel;
     return label.isEmpty ? null : label;
   }
+
+  /// 带精度的地点文案（如「中国-深圳 · ±45 米」）。
+  String? get _placeLabelWithAccuracy => _fix?.displayLabelWithAccuracy;
 
   bool get _isEdit => widget.initialBill != null;
 
@@ -139,6 +156,9 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   void initState() {
     super.initState();
     final bill = widget.initialBill;
+    // 定位档位在进入页面时快照（中途改设置不影响本次账目）。
+    _precision = ref.read(locationPrecisionProvider);
+    _recordLocation = bill == null && _precision.isOn;
     _type = bill == null ? BillType.expense : BillType.values.byName(bill.type);
     // 分类 / 账户流就绪时补选默认项（原逻辑写在 build 内，已移出）
     ref.listenManual(
@@ -168,55 +188,83 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       if (bill.type == BillType.expense.name) _loadRefund();
       _loadTags();
     }
-    // 位置：编辑时读已有；新增时按开关自动识别（IP 城市级）。
+    // 位置：编辑时读已有；新增时按设置档位在后台起定位。
     WidgetsBinding.instance.addPostFrameCallback((_) => _initPlace());
   }
 
-  /// 初始化位置：编辑取既有记录，新增按需自动识别。
+  /// 初始化位置：编辑取既有记录，新增按档位后台定位（不阻塞页面）。
   Future<void> _initPlace() async {
     if (_isEdit) {
       final loc = await ref
           .read(billLocationRepoProvider)
           .getByBillId(widget.initialBill!.id);
-      if (!mounted || loc == null) return;
+      if (!mounted) return;
       setState(() {
-        _placeLabelOverride = loc.name;
-        _place = GeoPlace(
-          country: '',
-          city: loc.city ?? '',
-          province: loc.province,
+        _recordLocation = loc != null;
+        if (loc == null) return;
+        _fix = GeoFix(
           lat: loc.lat,
           lng: loc.lng,
+          accuracy: loc.accuracy,
           source: loc.source,
+          capturedAt: DateTime.fromMillisecondsSinceEpoch(loc.capturedAt),
+          name: loc.name,
+          city: loc.city,
+          province: loc.province,
         );
+        _manualLocked = loc.source == LocationSource.manual;
       });
       return;
     }
-    if (!ref.read(locationAutoProvider)) return;
-    await _autoLocate();
+    if (!_precision.isOn) {
+      if (mounted) setState(() => _recordLocation = false);
+      return;
+    }
+    setState(() => _recordLocation = true);
+    unawaited(_startLocate());
   }
 
-  /// 通过 IP 识别当前城市（免权限、免 Key）。
-  Future<void> _autoLocate() async {
-    if (_placeLoading) return;
-    setState(() => _placeLoading = true);
-    final place = await ref
-        .read(locationServiceProvider)
-        .currentCity(force: true);
-    if (!mounted) return;
-    setState(() {
-      _placeLoading = false;
-      if (place != null) {
-        _place = place;
-        _placeLabelOverride = null;
-      }
-    });
-    if (place == null && mounted) {
-      showXpSnack(context, '位置获取失败，可手动输入地点');
+  /// 后台定位：IP 城市级 +（档位允许时）快速系统定位两路并发，
+  /// 谁先回来先显示，最终按质量择优。全程静默失败，不打扰用户。
+  Future<void> _startLocate({bool force = false}) async {
+    if (_locating || !_precision.isOn) return;
+    setState(() => _locating = true);
+    final coord = _coord;
+    final wantsSystem = _precision.usesSystem;
+    try {
+      await Future.wait<void>([
+        coord.ipFix(force: force).then(_mergeFix),
+        if (wantsSystem) coord.fastFix().then(_mergeFix),
+      ]);
+    } finally {
+      if (mounted) setState(() => _locating = false);
     }
   }
 
-  /// 位置操作面板：识别 / 手输 / 清除。
+  /// 合并一路定位结果：质量择优 + 补地名，手动输入过后不再覆盖。
+  void _mergeFix(GeoFix? incoming) {
+    if (incoming == null || !mounted || _manualLocked || !_recordLocation) {
+      return;
+    }
+    setState(() {
+      final current = _fix;
+      final best = pickBetterFix(current, incoming);
+      // 地名可能只来自另一路（系统定位没有地名，IP 有），补齐展示。
+      _fix = best == null
+          ? incoming
+          : best.withLabelsFrom(current).withLabelsFrom(incoming);
+    });
+  }
+
+  /// 切换「记录位置」：打开时立刻补一次定位，关闭即放弃本次位置。
+  void _setRecordLocation(bool value) {
+    setState(() => _recordLocation = value);
+    if (value && _fix == null && !_locating) {
+      unawaited(_startLocate(force: true));
+    }
+  }
+
+  /// 位置操作面板：重新定位 / 仅城市级 / 手输 / 清除。
   Future<void> _pickPlace() async {
     final action = await showXpSheet<String>(
       context: context,
@@ -224,11 +272,19 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       builder: (sheetCtx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_precision.usesSystem)
+            ListTile(
+              leading: const AppIcon(icon: Icons.my_location),
+              title: const Text('重新定位'),
+              subtitle: const Text('请求一次系统定位，精度由系统决定'),
+              onTap: () => Navigator.of(sheetCtx).pop('locate'),
+            ),
           ListTile(
-            leading: const AppIcon(icon: Icons.my_location),
-            title: const Text('使用当前位置'),
+            leading: const AppIcon(icon: Icons.language),
+            title: const Text('仅城市级（IP）'),
             subtitle: const Text('通过 IP 识别城市（如「中国-深圳」）'),
-            onTap: () => Navigator.of(sheetCtx).pop('auto'),
+            enabled: _precision.isOn,
+            onTap: () => Navigator.of(sheetCtx).pop('ip'),
           ),
           ListTile(
             leading: const AppIcon(icon: Icons.edit_location_alt_outlined),
@@ -246,15 +302,20 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       ),
     );
     if (action == null || !mounted) return;
-    if (action == 'auto') {
-      await _autoLocate();
-    } else if (action == 'manual') {
-      await _promptManualPlace();
-    } else if (action == 'clear') {
-      setState(() {
-        _place = null;
-        _placeLabelOverride = null;
-      });
+    switch (action) {
+      case 'locate':
+        await _startLocate(force: true);
+      case 'ip':
+        _manualLocked = false;
+        final fix = await _coord.ipFix(force: true);
+        _mergeFix(fix);
+      case 'manual':
+        await _promptManualPlace();
+      case 'clear':
+        setState(() {
+          _fix = null;
+          _manualLocked = true;
+        });
     }
   }
 
@@ -292,8 +353,14 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     if (input == null || !mounted) return;
     final name = input.trim();
     setState(() {
-      _place = null;
-      _placeLabelOverride = name.isEmpty ? null : name;
+      _manualLocked = name.isNotEmpty;
+      _fix = name.isEmpty
+          ? null
+          : GeoFix(
+              source: LocationSource.manual,
+              capturedAt: DateTime.now(),
+              name: name,
+            );
     });
   }
 
@@ -437,16 +504,70 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     ).whenComplete(() => _keyboardOpen = false);
   }
 
-  /// 键盘「确认」：保存成功 → 先关键盘弹窗（等其滑出）→ 再关本页。
+  /// 键盘「确认」：保存成功 →（可选）等更准的位置 → 先关键盘弹窗 → 再关本页。
+  ///
+  /// 顺序很重要：账目先落库，第三级定位失败只会让位置停在上一次的结果，
+  /// 绝不会让这笔账丢失。
   Future<void> _confirm() async {
-    final ok = await _save();
-    if (!ok || !mounted) return;
+    final billId = await _save();
+    if (billId == null || !mounted) return;
+    // 先收起键盘弹窗，再出等待框——避免两个弹层叠在一起。
     if (_keyboardOpen) {
       Navigator.of(context).pop();
       final pending = _keyboardFuture;
       if (pending != null) await pending;
+      if (!mounted) return;
+    }
+    if (_recordLocation && _precision.waitsOnSave) {
+      await _refineLocation(billId);
+      if (!mounted) return;
     }
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// 第三级：高精度定位等待。
+  ///
+  /// 弹窗只负责「拿到最终结果」，写库在拿到结果之后统一做一次：
+  /// 用户点「使用当前最佳位置」时取消任务，迟到的系统结果直接丢弃。
+  Future<void> _refineLocation(String billId) async {
+    final coord = _coord;
+    final before = _fix;
+    final refined = await showXpLocationWaitDialog(
+      context: context,
+      acquire: coord.highFix,
+      cancel: coord.cancelHigh,
+      initial: before,
+      timeout: LocationCoordinator.highTimeout,
+    );
+    // 无论是点按钮、超时还是失败，都确保后台任务被取消/忽略。
+    coord.cancelHigh();
+    if (!mounted) return;
+    // 第三级不一定更准（例如 50 米 vs 500 米），按质量重新择优。
+    final best = pickBetterFix(before, refined);
+    if (best == null || identical(best, before)) return;
+    try {
+      await _writeLocation(billId, best);
+      if (mounted) setState(() => _fix = best);
+    } catch (_) {
+      // 补写失败不影响已保存的账目。
+    }
+  }
+
+  /// 把一条位置结果写入账单位置表（overwrite）。
+  Future<void> _writeLocation(String billId, GeoFix fix) {
+    return ref
+        .read(billLocationRepoProvider)
+        .save(
+          billId: billId,
+          lat: fix.lat,
+          lng: fix.lng,
+          accuracy: fix.accuracy,
+          name: fix.hasLabel ? fix.displayLabel : null,
+          province: fix.province,
+          city: fix.city,
+          source: fix.source,
+          capturedAt: fix.capturedAt.millisecondsSinceEpoch,
+        );
   }
 
   // ---------- 输入 ----------
@@ -601,31 +722,33 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   // ---------- 保存 ----------
 
-  /// 保存整笔账单；成功返回 true（不在此处关页面，交给调用方决定收尾）。
-  Future<bool> _save() async {
+  /// 保存整笔账单；成功返回新账单 id（不在此处关页面，交给调用方收尾）。
+  ///
+  /// 返回 null 表示校验失败或保存异常，调用方据此中止后续定位。
+  Future<String?> _save() async {
     // 键盘可能是算式（12.5+3×2），这里统一折叠成金额再校验。
     final amountInput = parseAmountInput(_amountText.value);
     if (amountInput == null || amountInput <= 0) {
       _toast('请输入有效金额');
-      return false;
+      return null;
     }
     final categoryId = _subId ?? _parentId;
     if (categoryId == null) {
       _toast('请选择分类');
-      return false;
+      return null;
     }
     if (_type != BillType.transfer && _accountId == null) {
       _toast('请选择账户');
-      return false;
+      return null;
     }
     if (_type == BillType.transfer) {
       if (_accountId == null || _incomeAccountId == null) {
         _toast('请选择转出与转入账户');
-        return false;
+        return null;
       }
       if (_accountId == _incomeAccountId) {
         _toast('转出与转入账户不能相同');
-        return false;
+        return null;
       }
     }
     final time = DateTime(
@@ -687,7 +810,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           : convertAmount(refundInput, billCur, fromCur, rates);
       if (refundAmount > amount) {
         _toast('退款金额不能超过支出金额');
-        return false;
+        return null;
       }
     }
 
@@ -743,23 +866,19 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
             .read(refundServiceProvider)
             .setRefund(billId: savedBillId, amount: refundAmount);
       }
-      // 位置（可选）：无位置时清掉旧记录，避免编辑后残留。
+      // 位置（可选）：开关关 / 没拿到位置 / 位置明显过期时清掉旧记录，
+      // 避免编辑后残留一条不该有的位置。
       if (savedBillId != null) {
         final locationRepo = ref.read(billLocationRepoProvider);
-        final label = _placeLabel;
-        if (label == null) {
+        final fix = _fix;
+        final writable =
+            _recordLocation &&
+            fix != null &&
+            (!fix.isStale() || fix.source == LocationSource.manual);
+        if (!writable) {
           await locationRepo.delete(savedBillId);
         } else {
-          final place = _place;
-          await locationRepo.save(
-            billId: savedBillId,
-            lat: place?.lat,
-            lng: place?.lng,
-            name: label,
-            province: place?.province,
-            city: place?.city,
-            source: place?.source ?? 'manual',
-          );
+          await _writeLocation(savedBillId, fix);
         }
         // 从消费清单进入：保存后自动把这笔加入清单。
         final listId = widget.listId;
@@ -767,10 +886,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           await ref.read(billListRepoProvider).addBills(listId, [savedBillId]);
         }
       }
-      return true;
+      return savedBillId;
     } catch (e) {
       _toast('保存失败：$e');
-      return false;
+      return null;
     }
   }
 
@@ -1328,16 +1447,40 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       ),
     );
 
-    // 位置：IP 城市级 / 手动输入；关闭开关时不自动识别，仍可手动。
+    // 位置：纯开关（关 = 这笔不定位、不写位置），开着就按设置里的档位走。
+    final locationAvailable = _precision.isOn;
     add(
       XpParamRow(
         leadingIcon: Icons.place_outlined,
-        label: '位置',
-        subtitle: _placeLoading ? '正在识别当前城市…' : null,
-        value: _placeLoading ? '识别中…' : (_placeLabel ?? '未记录'),
-        onTap: _placeLoading ? null : _pickPlace,
+        label: '记录位置',
+        subtitle: locationAvailable
+            ? _precision.hint
+            : '已关闭（我的 → 设置 → 记录位置）',
+        showChevron: false,
+        onTap: locationAvailable
+            ? () => _setRecordLocation(!_recordLocation)
+            : null,
+        valueWidget: Switch(
+          // 设置里关闭后仍如实反映「这笔本来有位置」，只是不能再新增定位。
+          value: _recordLocation,
+          onChanged: locationAvailable ? _setRecordLocation : null,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
+    if (_recordLocation) {
+      add(
+        XpParamRow(
+          leadingIcon: Icons.my_location,
+          label: '地点',
+          subtitle: _locating ? '正在获取当前位置…' : null,
+          value:
+              (_placeLabelWithAccuracy ??
+              (_locating ? '定位中…' : (_placeLabel ?? '未记录'))),
+          onTap: _locating ? null : _pickPlace,
+        ),
+      );
+    }
 
     add(
       XpParamRow(

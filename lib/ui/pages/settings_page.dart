@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/keyboard_haptic_provider.dart';
-import '../../state/location_auto_provider.dart';
+import '../../state/location_precision_provider.dart';
 import '../../state/screen_orientation_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_sheet.dart';
 import 'budget_manage_page.dart';
 import 'category_manage_page.dart';
 import 'currency_settings_page.dart';
@@ -29,7 +30,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   Widget build(BuildContext context) {
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
-    final locationAuto = ref.watch(locationAutoProvider);
+    final locationPrecision = ref.watch(locationPrecisionProvider);
     return buildXpScaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
@@ -117,21 +118,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   ),
                 ),
                 const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                // 位置识别：IP 城市级，不需要系统定位权限；默认关闭。
+                // 位置：档位单选（关闭 → 高精度），明细页的开关按这里的档位执行。
                 XpParamRow(
                   leadingIcon: Icons.place_outlined,
-                  label: '记账自动识别位置',
-                  subtitle: '进入新增明细时通过 IP 识别城市（如「中国-深圳」），不申请定位权限',
-                  showChevron: false,
-                  onTap: () => ref
-                      .read(locationAutoProvider.notifier)
-                      .set(!locationAuto),
-                  valueWidget: Switch(
-                    value: locationAuto,
-                    onChanged: (v) =>
-                        ref.read(locationAutoProvider.notifier).set(v),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  label: '记录位置',
+                  subtitle: locationPrecision.hint,
+                  value: locationPrecision.label,
+                  onTap: () => _pickLocationPrecision(locationPrecision),
                 ),
               ],
             ),
@@ -139,6 +132,34 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         ],
       ),
     );
+  }
+
+  /// 位置档位单选：关闭 / 仅城市级（IP）/ 快速定位 / 高精度。
+  Future<void> _pickLocationPrecision(LocationPrecision current) async {
+    final picked = await showXpSheet<LocationPrecision>(
+      context: context,
+      wrapContent: true,
+      builder: (sheetCtx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in LocationPrecision.values)
+            ListTile(
+              title: Text(option.label),
+              subtitle: Text(option.hint),
+              trailing: option == current
+                  ? Icon(
+                      Icons.check,
+                      color: Theme.of(sheetCtx).colorScheme.primary,
+                    )
+                  : null,
+              onTap: () => Navigator.of(sheetCtx).pop(option),
+            ),
+          const SizedBox(height: XpSpacing.s),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await ref.read(locationPrecisionProvider.notifier).set(picked);
   }
 
   Widget _entry(
