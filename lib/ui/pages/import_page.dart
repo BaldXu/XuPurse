@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,7 +143,8 @@ class _ImportPageState extends ConsumerState<ImportPage>
             title: Text(_file?.name ?? '选择备份文件'),
             subtitle: Text(
               _file == null
-                  ? '支持 .db 备份文件（需 ${_source == null ? '先选择来源' : '${_sourceInfo[_source]!.name} 导出的数据库'}）'
+                  ? '支持 .db 或 App 数据库文件（无扩展名也可）'
+                        '${_source == null ? '' : '，当前来源：${_sourceInfo[_source]!.name}'}'
                   : '${_file!.size} 字节',
             ),
             trailing: const Icon(Icons.chevron_right),
@@ -161,9 +164,14 @@ class _ImportPageState extends ConsumerState<ImportPage>
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
-      if (!file.name.toLowerCase().endsWith('.db')) {
+      // 钱迹等 App 的数据库文件可能没有扩展名（如 data/data/.../qianjiapp），
+      // 因此除了 .db 后缀，还按 SQLite 文件头判断，避免误拒合法数据库。
+      final isDb =
+          file.name.toLowerCase().endsWith('.db') ||
+          (file.bytes != null && _isSqliteFile(file.bytes!));
+      if (!isDb) {
         setState(() {
-          _error = '请选择 .db 备份文件（当前文件：${file.name}）';
+          _error = '请选择 App 数据库文件（.db 或 SQLite 数据库，当前文件：${file.name}）';
           _file = null;
         });
         return;
@@ -593,6 +601,16 @@ class _ImportPreviewSheetState extends ConsumerState<_ImportPreviewSheet> {
       ),
     );
   }
+}
+
+/// 是否为 SQLite 数据库字节流（文件头为 `SQLite format 3\0`）。
+bool _isSqliteFile(Uint8List bytes) {
+  const header = 'SQLite format 3';
+  if (bytes.length < header.length) return false;
+  for (var i = 0; i < header.length; i++) {
+    if (bytes[i] != header.codeUnitAt(i)) return false;
+  }
+  return true;
 }
 
 class _ResultRow extends StatelessWidget {

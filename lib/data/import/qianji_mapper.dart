@@ -54,8 +54,8 @@ MappedImport mapQianjiToXuPurse(
     final initmoney = asDouble(extra['initmoney']);
     final money = asDouble(acc['money']) ?? 0;
     final now = ctx.now;
-    final createTime = (asInt(acc['createtime']) ?? 0) * 1000;
-    final lastPayTime = (asInt(acc['lastpaytime']) ?? 0) * 1000;
+    final createTime = _toMillis(asInt(acc['createtime']) ?? 0);
+    final lastPayTime = _toMillis(asInt(acc['lastpaytime']) ?? 0);
     final updatedAt = lastPayTime > 0
         ? lastPayTime
         : latestBillTimeByAccount[idNum] ?? now;
@@ -74,7 +74,8 @@ MappedImport mapQianjiToXuPurse(
         currency: Value(
           asString(acc['currency']).isEmpty ? 'CNY' : asString(acc['currency']),
         ),
-        includeInAssets: Value(true),
+        // 钱迹 INCOUNT=0 表示该账户不计入总资产（字段缺失时按计入处理）
+        includeInAssets: Value((asInt(acc['incount']) ?? 1) != 0),
         creditLimit: const Value(null),
         cardCode: const Value(null),
         statementDate: const Value(null),
@@ -101,6 +102,10 @@ MappedImport mapQianjiToXuPurse(
     for (final c in data.categories)
       if (asInt(c['id']) != null) asInt(c['id'])!: c,
   };
+  // 钱迹分类 id → XuPurse 分类 id（含复用种子分类），用于二级分类挂父级
+  final targetCategoryIdByQianjiId = <int, String>{};
+  // 本次新建分类在 [categories] 中的下标（复用种子分类不在其中）
+  final newCategoryIndexByQianjiId = <int, int>{};
 
   for (final cat in data.categories) {
     final idNum = asInt(cat['id']);
@@ -120,6 +125,7 @@ MappedImport mapQianjiToXuPurse(
       stats.addUpdated('category');
     } else {
       id = idMapper.getOrCreateSync('category', '$idNum', genId);
+      newCategoryIndexByQianjiId[idNum] = categories.length;
       categories.add(
         CategoriesCompanion(
           id: Value(id),
@@ -142,6 +148,24 @@ MappedImport mapQianjiToXuPurse(
         stats.addUpdated('category');
       }
     }
+    targetCategoryIdByQianjiId[idNum] = id;
+  }
+
+  // 二级分类：钱迹 PARENT_ID/LEVEL 指父分类，按映射后的父分类 id 挂回去
+  //（父分类若复用种子分类，子分类直接挂到种子分类下）；复用种子分类本身
+  // 已在种子树中，无需处理。
+  for (final cat in data.categories) {
+    final idNum = asInt(cat['id']);
+    final parentNum = asInt(cat['parentid']) ?? -1;
+    if (idNum == null || parentNum <= 0) continue;
+    final index = newCategoryIndexByQianjiId[idNum];
+    if (index == null) continue;
+    final parentTargetId = targetCategoryIdByQianjiId[parentNum];
+    if (parentTargetId == null) continue;
+    if (parentTargetId == categories[index].id.value) continue;
+    categories[index] = categories[index].copyWith(
+      parentId: Value(parentTargetId),
+    );
   }
 
   // ---------- 账单 ----------
@@ -171,6 +195,9 @@ MappedImport mapQianjiToXuPurse(
         _fallbackCategory(ctx, type);
   }
 
+  // 钱迹允许不选账户记账（ASSETID=-1）；这些账单账户为空但不应丢失
+  var billsWithoutAccount = 0;
+
   for (final qianjiBill in data.bills) {
     final billid = asInt(qianjiBill['billid']);
     if (billid == null || billid == 0) continue;
@@ -187,17 +214,13 @@ MappedImport mapQianjiToXuPurse(
           'account',
           '${asInt(qianjiBill['assetid']) ?? -1}',
         );
-        if (accountId == null) {
-          warnings.add('支出账单 $billid 账户缺失，已跳过');
-          stats.addCreated('skipped');
-          continue;
-        }
+        if (accountId == null) billsWithoutAccount++;
         bills.add(
           _buildBill(
             id: id,
             type: BillType.expense,
             categoryId: resolveCategoryId(qianjiBill, BillType.expense),
-            amount: yuanToAmount(asDouble(qianjiBill['money']) ?? 0),
+            amount: _billBaseAmount(qianjiBill),
             accountId: accountId,
             time: _billTimeMs(qianjiBill, ctx.now),
             comment: _billComment(qianjiBill),
@@ -211,17 +234,13 @@ MappedImport mapQianjiToXuPurse(
           'account',
           '${asInt(qianjiBill['assetid']) ?? -1}',
         );
-        if (accountId == null) {
-          warnings.add('收入账单 $billid 账户缺失，已跳过');
-          stats.addCreated('skipped');
-          continue;
-        }
+        if (accountId == null) billsWithoutAccount++;
         bills.add(
           _buildBill(
             id: id,
             type: BillType.income,
             categoryId: resolveCategoryId(qianjiBill, BillType.income),
-            amount: yuanToAmount(asDouble(qianjiBill['money']) ?? 0),
+            amount: _billBaseAmount(qianjiBill),
             accountId: accountId,
             time: _billTimeMs(qianjiBill, ctx.now),
             comment: _billComment(qianjiBill),
@@ -249,7 +268,7 @@ MappedImport mapQianjiToXuPurse(
             id: id,
             type: BillType.transfer,
             categoryId: transferCatId,
-            amount: yuanToAmount(asDouble(qianjiBill['money']) ?? 0),
+            amount: _billBaseAmount(qianjiBill),
             accountId: fromAccountId,
             incomeAccountId: toAccountId,
             time: _billTimeMs(qianjiBill, ctx.now),
@@ -278,7 +297,7 @@ MappedImport mapQianjiToXuPurse(
               id: id,
               type: BillType.expense,
               categoryId: lendCatId,
-              amount: yuanToAmount(asDouble(qianjiBill['money']) ?? 0),
+              amount: _billBaseAmount(qianjiBill),
               accountId: fromAccountId,
               time: _billTimeMs(qianjiBill, ctx.now),
               comment: _billComment(qianjiBill),
@@ -299,7 +318,7 @@ MappedImport mapQianjiToXuPurse(
               id: id,
               type: BillType.income,
               categoryId: collectCatId,
-              amount: yuanToAmount(asDouble(qianjiBill['money']) ?? 0),
+              amount: _billBaseAmount(qianjiBill),
               accountId: toAccountId,
               time: _billTimeMs(qianjiBill, ctx.now),
               comment: _billComment(qianjiBill),
@@ -331,6 +350,10 @@ MappedImport mapQianjiToXuPurse(
     } else {
       stats.addUpdated('bill');
     }
+  }
+
+  if (billsWithoutAccount > 0) {
+    warnings.add('$billsWithoutAccount 条支出/收入账单在钱迹中未指定账户，已按无账户账单导入');
   }
 
   return MappedImport(
@@ -409,9 +432,29 @@ String _billComment(Map<String, Object?> bill) {
   return descInfo.isEmpty ? '' : descInfo;
 }
 
+/// 账单本位币金额。
+///
+/// 多币种账单的 `MONEY` 是用户输入的外币金额，本位币值在
+/// `extra.curr.bv`；单币种账单没有 `curr`，直接取 `MONEY`。
+int _billBaseAmount(Map<String, Object?> bill) {
+  final curr = safeParseJson(bill['extra'])['curr'];
+  if (curr is Map) {
+    final bv = asDouble(curr['bv']);
+    if (bv != null && bv > 0) return yuanToAmount(bv);
+  }
+  return yuanToAmount(asDouble(bill['money']) ?? 0);
+}
+
 int _billTimeMs(Map<String, Object?> bill, int fallback) {
   final t = asInt(bill['time']) ?? 0;
-  return t > 0 ? t * 1000 : fallback;
+  return t > 0 ? _toMillis(t) : fallback;
+}
+
+/// 钱迹时间戳单位不统一：账单 TIME / 资产 CREATETIME 是秒，LAST_PAY_TIME 是
+/// 毫秒（Java 时间戳）。按量级判断，避免把毫秒再 ×1000 变成公元 5 万年。
+int _toMillis(int value) {
+  if (value <= 0) return 0;
+  return value >= 100000000000 ? value : value * 1000;
 }
 
 /// 解析钱迹 bill.extra.curr 多币种字段（bs 基础币种 / ss 目标币种 / sv 目标金额）。

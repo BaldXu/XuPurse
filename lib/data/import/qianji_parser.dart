@@ -4,8 +4,9 @@ import 'db_reader.dart';
 
 /// 钱迹 .db 解析结果。
 ///
-/// 行内 key 先 lowercase 再 snake_case → camelCase（_id/_ID → id），
-/// account.extra 解析为 {ftime, initmoney}，bill.extra 解析为结构化字段。
+/// 行内 key 统一小写并去掉下划线（_ID/CATEGORY_ID/assetId → id/categoryid/
+/// assetid），mapper 一律用小写 key 读取；account.extra 含 {ftime, initmoney}，
+/// bill.extra 为结构化 JSON。
 class QianjiParsedData {
   QianjiParsedData({
     required this.accountBooks,
@@ -20,21 +21,18 @@ class QianjiParsedData {
   final List<Map<String, Object?>> bills;
 }
 
-/// 钱迹导出列名统一转小写驼峰（参考实现语义：assetId/ASSETID/asset_id → assetid，
-/// 因此 mapper 一律用小写 key 读取）。
-String _toCamelCase(String key) {
-  final lower = key.toLowerCase();
-  if (lower == '_id') return 'id';
-  return lower.replaceAllMapped(
-    RegExp(r'_([a-z])'),
-    (m) => m.group(1)!.toUpperCase(),
-  );
-}
+/// 钱迹列名归一化：小写 + 去掉下划线（参考实现语义：assetId/ASSETID/asset_id
+/// → assetid，因此 mapper 一律用小写 key 读取）。
+///
+/// 钱迹真实库是 `CATEGORY_ID` / `LAST_PAY_TIME` / `_ID` 这类大写带下划线列名，
+/// 归一化后与 mapper 的 `categoryid` / `lastpaytime` / `id` 对齐；测试里的小写
+/// 无下划线列名同样适用。
+String _normalizeKey(String key) => key.toLowerCase().replaceAll('_', '');
 
 List<Map<String, Object?>> _queryAndMap(CommonDatabase db, String sql) {
   return [
     for (final row in queryRows(db, sql))
-      row.map((k, v) => MapEntry(_toCamelCase(k), v)),
+      row.map((k, v) => MapEntry(_normalizeKey(k), v)),
   ];
 }
 

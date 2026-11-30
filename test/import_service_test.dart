@@ -283,6 +283,102 @@ void main() {
       expect(after.length, before.length, reason: '重复导入不应产生新账单');
     });
 
+    test('无账户账单/多币种/INCOUNT/二级分类', () async {
+      final mgr = DatabaseManager.inMemory();
+      await mgr.createBook(name: '测试账本');
+      final db = mgr.current;
+      await db.delete(db.accounts).go();
+      final service = ImportService(db);
+
+      final bytes = _buildDb((db) {
+        // 列名照抄钱迹真实库：大写 + 下划线（CATEGORY_ID / LAST_PAY_TIME …）
+        db.execute('''
+          CREATE TABLE user_asset (
+            _ID INTEGER PRIMARY KEY, NAME TEXT, MONEY REAL, TYPE INTEGER,
+            STYPE INTEGER, CURRENCY TEXT, CREATETIME INTEGER,
+            LAST_PAY_TIME INTEGER, EXTRA TEXT, INCOUNT INTEGER
+          );
+          CREATE TABLE category (
+            _id INTEGER PRIMARY KEY, NAME TEXT, TYPE INTEGER, SORT INTEGER,
+            PARENT_ID INTEGER, LEVEL INTEGER
+          );
+          CREATE TABLE user_bill (
+            _id INTEGER PRIMARY KEY, billid INTEGER, TIME INTEGER, TYPE INTEGER,
+            REMARK TEXT, MONEY REAL, CATEGORY_ID INTEGER, ASSETID INTEGER,
+            FROMID INTEGER, TARGETID INTEGER, EXTRA TEXT
+          );
+        ''');
+        // 普通账户计入总资产；债权账户 INCOUNT=0 不计入
+        db.execute(
+          "INSERT INTO user_asset VALUES "
+          "(1, '支付宝', 1000, 1, 13, 'CNY', 1700000000, 0, "
+          "'{\"initmoney\":1000}', 1)",
+        );
+        db.execute(
+          "INSERT INTO user_asset VALUES "
+          "(2, '借出', 500, 5, 52, 'CNY', 1700000001, 0, NULL, 0)",
+        );
+        db.execute("INSERT INTO category VALUES (9001, '自建父类', 0, 1, -1, 1)");
+        db.execute("INSERT INTO category VALUES (9002, '自建子类', 0, 1, 9001, 2)");
+        // 两条都未指定账户（ASSETID=-1）；第二条是多币种账单
+        db.execute(
+          "INSERT INTO user_bill VALUES "
+          "(1, 501, 1700000100, 0, '无账户支出', 30, 9002, -1, -1, -1, NULL)",
+        );
+        db.execute(
+          "INSERT INTO user_bill VALUES "
+          "(2, 502, 1700000200, 0, '外币支出', 60, 9002, -1, -1, -1, "
+          "'{\"curr\":{\"bs\":\"CNY\",\"bv\":51.88,\"ss\":\"HKD\",\"sv\":60.0}}')",
+        );
+      });
+
+      final preview = await service.preview(
+        source: ImportSource.qianji,
+        bytes: bytes,
+      );
+
+      // 账户缺失不再丢单
+      expect(preview.mapped.bills.length, 2);
+      expect(
+        preview.mapped.bills.every((b) => b.accountId.value == null),
+        isTrue,
+      );
+      expect(preview.mapped.warnings.any((w) => w.contains('未指定账户')), isTrue);
+
+      // 多币种：本位币金额取 curr.bv，外币金额取 curr.sv
+      final foreign = preview.mapped.bills.firstWhere(
+        (b) => b.comment.value == '外币支出',
+      );
+      expect(foreign.amount.value, 518800);
+      expect(foreign.currencyCode.value, 'HKD');
+      expect(foreign.currencyAmount.value, 600000);
+      expect(foreign.baseCurrency.value, 'CNY');
+
+      // INCOUNT=0 → 不计入总资产
+      final debt = preview.mapped.accounts.firstWhere(
+        (a) => a.name.value == '借出',
+      );
+      expect(debt.includeInAssets.value, isFalse);
+
+      // 二级分类保留父子关系
+      expect(preview.mapped.categories.length, 2);
+      final parent = preview.mapped.categories.firstWhere(
+        (c) => c.name.value == '自建父类',
+      );
+      final child = preview.mapped.categories.firstWhere(
+        (c) => c.name.value == '自建子类',
+      );
+      expect(child.parentId.value, parent.id.value);
+
+      await service.write(preview);
+      final saved = await db.select(db.bills).get();
+      expect(saved.length, 2, reason: '无账户账单也应写库');
+      final savedChild = await (db.select(
+        db.categories,
+      )..where((t) => t.name.equals('自建子类'))).getSingle();
+      expect(savedChild.parentId, isNotNull);
+    });
+
     test('增量模式跳过已有数据不覆盖本地修改；覆盖模式恢复第三方数据', () async {
       final mgr = DatabaseManager.inMemory();
       await mgr.createBook(name: '测试账本');
@@ -460,7 +556,11 @@ void main() {
       );
 
       expect(preview.mapped.accounts.length, 2);
-      expect(preview.mapped.categories.length, 0, reason: '分类全部名称命中一木体系种子，直接复用不新建');
+      expect(
+        preview.mapped.categories.length,
+        0,
+        reason: '分类全部名称命中一木体系种子，直接复用不新建',
+      );
       expect(preview.mapped.tags.length, 1);
       expect(preview.mapped.transfers.length, 1);
       expect(preview.mapped.lends.length, 1);
