@@ -28,19 +28,33 @@ import '../tokens/design_tokens.dart';
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
+  /// 性能采集入口（`lib/main_profile.dart`）用：直接拿到壳 State 切 tab，
+  /// 避免在 profile 下模拟点击坐标（脆弱且依赖布局）。
+  /// 生产代码不使用；见 [MainShellState.debugSelectTab]。
+  static final GlobalKey<MainShellState> debugKey = GlobalKey<MainShellState>();
+
   @override
-  ConsumerState<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => MainShellState();
 }
 
-class _MainShellState extends ConsumerState<MainShell> {
+class MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
 
-  static const _pages = [
-    HomePage(),
-    AccountsPage(),
-    StatisticsPage(),
-    MinePage(),
+  /// 统计页需要一个稳定的 State 入口以切换内部分区（见 [debugSelectTab]）。
+  static final _pages = [
+    const HomePage(),
+    const AccountsPage(),
+    StatisticsPage(key: StatisticsPage.debugKey),
+    const MinePage(),
   ];
+
+  /// 仅性能采集使用（`lib/main_profile.dart`，profile 入口）：切到第 [i] 个
+  /// 主导航 tab。生产代码不调用，故不加 `@visibleForTesting`（会触发
+  /// invalid_use_of_visible_for_testing_member 警告）。
+  void debugSelectTab(int i) {
+    if (i < 0 || i >= _pages.length || i == _index) return;
+    _selectTab(i);
+  }
 
   static const _icons = [
     Icons.receipt_long_outlined,

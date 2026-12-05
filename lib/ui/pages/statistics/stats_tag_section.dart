@@ -38,7 +38,13 @@ class _TagData {
 }
 
 class _TagSectionState extends ConsumerState<StatsTagSection>
-    with StatsSectionRefresh {
+    with StatsSectionRefresh,
+        AutomaticKeepAliveClientMixin<StatsTagSection> {
+  /// 保活：TabBarView 的 PageView 未开 allowImplicitScrolling（cacheExtent=0），
+  /// 不保活时切走即 dispose、切回重新查库重建图表。保活后切回直接复用数据，
+  /// 后台数据变化由 StatsSectionRefresh 的可见性闸门统一延后。
+  @override
+  bool get wantKeepAlive => true;
   late Future<_TagData> _future;
 
   @override
@@ -79,6 +85,7 @@ class _TagSectionState extends ConsumerState<StatsTagSection>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return FutureBuilder<_TagData>(
       future: _future,
       builder: (context, snap) => xpFadeGate(snap, () {

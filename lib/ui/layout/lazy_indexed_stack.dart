@@ -120,21 +120,28 @@ class _LazyIndexedStackState extends State<LazyIndexedStack>
   @override
   Widget build(BuildContext context) {
     final incoming = _incomingIndex;
-    final children = <Widget>[];
-    for (var i = 0; i < widget.pages.length; i++) {
-      // RepaintBoundary：转场/保活期间各页独立图层，进入页只重光栅化自身，
-      // 旧页图层直接复用，避免整栈重绘拖垮转场动画。
-      final page = KeyedSubtree(
-        key: _pageKeys[i],
-        child: RepaintBoundary(child: widget.pages[i]),
+    // RepaintBoundary：转场/保活期间各页独立图层，进入页只重光栅化自身，
+    // 旧页图层直接复用，避免整栈重绘拖垮转场动画。
+    Widget page(int i) => KeyedSubtree(
+      key: _pageKeys[i],
+      child: RepaintBoundary(child: widget.pages[i]),
+    );
+
+    // ⚠️ 层级必须显式指定，不能按索引升序往 Stack 里塞：
+    // Stack 后加入的 child 绘制在上层，若按 i=0..n 顺序添加，则「4→2」
+    // 这类**往低索引切**时，淡入页会被排在当前页之下（被不透明的旧页
+    // 完全盖住），动画照跑但肉眼看不见 → 表现为「硬切」；而「1→4」
+    // 往高索引切时淡入页恰好在上面，才有正常的淡入效果。
+    // 正确顺序恒为：主位页（底） → 淡入页（顶） → 其余保活页（Offstage）。
+    final children = <Widget>[page(_displayIndex)];
+    if (incoming != null) {
+      children.add(
+        FadeTransition(opacity: _incomingAnimation!, child: page(incoming)),
       );
-      if (i == _displayIndex) {
-        children.add(page);
-      } else if (i == incoming) {
-        children.add(FadeTransition(opacity: _incomingAnimation!, child: page));
-      } else if (_visited[i]) {
-        children.add(Offstage(child: page));
-      }
+    }
+    for (var i = 0; i < widget.pages.length; i++) {
+      if (i == _displayIndex || i == incoming) continue;
+      if (_visited[i]) children.add(Offstage(child: page(i)));
     }
     return Stack(fit: StackFit.expand, children: children);
   }

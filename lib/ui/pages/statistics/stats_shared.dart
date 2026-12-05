@@ -15,20 +15,61 @@ final statsDataVersionProvider = StreamProvider<int>((ref) {
   return ref.watch(billRepoProvider).watchAll().map((_) => ++version);
 });
 
-/// 统计分区刷新 mixin:watch [statsDataVersionProvider],数据变化时回调
-/// [onDataVersionChanged],分区重跑自己的查询。与 didUpdateWidget(日期范围)
-/// 正交,两者都触发重载。
+/// 分区可见性作用域（统计页 TabBarView 用）。
+///
+/// 历史问题：`TabBarView` 的 `PageView` 未开 `allowImplicitScrolling`，
+/// `cacheExtent = 0`，所以**只有当前分区挂载**、切走即 `dispose`——
+/// 每次切 Tab 都重新查询数据库 + 重建图表，且分区内状态（粒度选择等）丢失。
+/// 修复方式：分区混入 `AutomaticKeepAliveClientMixin` 保活，并靠本作用域
+/// 让分区知道自己是否可见——不可见时数据版本变化只标脏，不重查。
+class StatsTabScope extends InheritedWidget {
+  const StatsTabScope({
+    super.key,
+    required this.controller,
+    required this.index,
+    required super.child,
+  });
+
+  final TabController controller;
+  final int index;
+
+  /// 当前分区是否正处于可见 Tab（切 Tab 时 controller.index 变化）。
+  bool get visible => controller.index == index;
+
+  @override
+  bool updateShouldNotify(StatsTabScope oldWidget) =>
+      oldWidget.controller != controller || oldWidget.index != index;
+}
+
+/// 统计分区刷新 mixin：watch [statsDataVersionProvider]，数据变化时回调
+/// [onDataVersionChanged]，分区重跑自己的查询。与 didUpdateWidget（日期范围）
+/// 正交，两者都触发重载。
+///
+/// 保活后的可见性闸门（关键）：分区被 `AutomaticKeepAliveClientMixin` 保活
+/// 后仍会随账单表变化收到版本号，但**不可见时不再重查数据库**（只置脏标记），
+/// 等切回可见时由 TabController 监听统一补一次。否则记账一次就会让
+/// 5 个后台分区各查一次库。
 @optionalTypeArgs
 mixin StatsSectionRefresh<W extends ConsumerStatefulWidget>
     on ConsumerState<W> {
   int? _lastVersion;
+  bool _dirty = false;
+  TabController? _tabs;
 
   void onDataVersionChanged();
+
+  /// 所属分区 Tab 作用域（非统计页场景为 null → 恒可见）。
+  StatsTabScope? get _scope {
+    final el = context.getElementForInheritedWidgetOfExactType<StatsTabScope>();
+    return el?.widget as StatsTabScope?;
+  }
+
+  bool get _visible => _scope?.visible ?? true;
 
   @override
   void initState() {
     super.initState();
-    // initState 里不能 ref.listen,改用首帧后订阅
+    // initState 里不能 ref.listen，改用首帧后订阅
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _lastVersion = ref.read(statsDataVersionProvider).value;
@@ -37,14 +78,34 @@ mixin StatsSectionRefresh<W extends ConsumerStatefulWidget>
         if (v == null) return;
         if (_lastVersion != null && v != _lastVersion) {
           _lastVersion = v;
-          // ref.listenManual 只做副作用监听,不会触发重建;必须 setState,
-          // 否则 _future 换新对象 FutureBuilder 也不会重建,数据永远陈旧。
+          // 不可见（保活的其它分区）只标脏，切回可见时再补查。
+          if (!_visible) {
+            _dirty = true;
+            return;
+          }
+          // ref.listenManual 只做副作用监听，不会触发重建；必须 setState，
+          // 否则 _future 换新对象 FutureBuilder 也不会重建，数据永远陈旧。
           if (mounted) setState(onDataVersionChanged);
         } else {
           _lastVersion = v;
         }
       });
+      // 保活分区：切回本分区时补上后台积压的数据变更。
+      _tabs = _scope?.controller;
+      _tabs?.addListener(_onTabsChanged);
     });
+  }
+
+  void _onTabsChanged() {
+    if (!mounted || !_dirty || !_visible) return;
+    _dirty = false;
+    setState(onDataVersionChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_onTabsChanged);
+    super.dispose();
   }
 }
 

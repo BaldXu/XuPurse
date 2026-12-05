@@ -40,7 +40,13 @@ class _BudgetExec {
 }
 
 class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
-    with StatsSectionRefresh {
+    with StatsSectionRefresh,
+        AutomaticKeepAliveClientMixin<StatsBudgetSection> {
+  /// 保活：TabBarView 的 PageView 未开 allowImplicitScrolling（cacheExtent=0），
+  /// 不保活时切走即 dispose、切回重新查库重建图表。保活后切回直接复用数据，
+  /// 后台数据变化由 StatsSectionRefresh 的可见性闸门统一延后。
+  @override
+  bool get wantKeepAlive => true;
   late Future<List<_BudgetExec>> _future;
 
   @override
@@ -106,6 +112,7 @@ class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return FutureBuilder<List<_BudgetExec>>(
       future: _future,
       builder: (context, snap) => xpFadeGate(snap, () {

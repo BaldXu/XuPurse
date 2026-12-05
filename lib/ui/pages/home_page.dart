@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
-import '../../domain/services/refund_service.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -16,6 +15,7 @@ import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
+import 'home/home_bill_sections.dart';
 import 'bookkeeping_page.dart';
 import 'search_page.dart';
 
@@ -159,7 +159,7 @@ class _HomePageState extends ConsumerState<HomePage>
                     ),
                   );
                 }
-                return _buildBillSliver(context, ref, bills);
+                return _buildBillSliver(context, ref);
               },
             ),
             // 底部留出穿透导航栏的高度(extendBody 注入的 MediaQuery bottom)。
@@ -174,46 +174,18 @@ class _HomePageState extends ConsumerState<HomePage>
     );
   }
 
-  /// 按日分组，每组一张卡片（组头含当日小计，分组时顺带累计）。
+  /// 按日分组，每组一张卡片（组头含当日小计）。
   /// 日分组之上叠加月/年分组卡（时间倒序，滚动方向新→旧）：
   /// - 每月第一组日卡前插月分组卡（含列表首组，统一显示）；
   /// - 跨年处再插主题色年分组卡（与当月月分组卡同现）；
   /// - 卡内红绿条：条总长 = 收入，红 = 支出占比，绿 = 余额占比。
-  Widget _buildBillSliver(
-    BuildContext context,
-    WidgetRef ref,
-    List<Bill> bills,
-  ) {
+  ///
+  /// 性能：按日分组（O(账单数)）已抽到 [homeDaySectionsProvider] 缓存，
+  /// 此处只剩 O(分组数) 的 entries 组装（折叠/展开才需要重算，成本可忽略）。
+  Widget _buildBillSliver(BuildContext context, WidgetRef ref) {
     // 逐月收支柱（红绿条数据源；刻意不受类型筛选影响）
     final summaries = ref.watch(monthlySummariesProvider).value ?? const {};
-    // 退款合计：日卡支出小计按净额（退款不算收入）
-    final refundTotals =
-        ref.watch(refundTotalsProvider).value ?? const <String, int>{};
-    final sections = <_DaySection>[];
-    for (final bill in bills) {
-      final dt = DateTime.fromMillisecondsSinceEpoch(bill.time);
-      final dayStart = DateTime(
-        dt.year,
-        dt.month,
-        dt.day,
-      ).millisecondsSinceEpoch;
-      if (sections.isEmpty || sections.last.dayStart != dayStart) {
-        sections.add(
-          _DaySection(
-            dayStart: dayStart,
-            day: DateTime(dt.year, dt.month, dt.day),
-            bills: [bill],
-          ),
-        );
-      } else {
-        sections.last.bills.add(bill);
-      }
-      final s = sections.last;
-      if (bill.type == 'expense') {
-        s.expense += netAmountOf(bill, refundTotals);
-      }
-      if (bill.type == 'income') s.income += bill.amount;
-    }
+    final sections = ref.watch(homeDaySectionsProvider);
 
     // 扁平化列表条目：跨月插月分组卡；跨年在其上再插主题色年分组卡。
     // 折叠（方案 A：重建 entries + 状态集合）：
@@ -702,7 +674,7 @@ class _YearHeaderEntry extends _BillListEntry {
 class _DayEntry extends _BillListEntry {
   const _DayEntry(this.section, this.dayIndex, {required this.animateIn});
 
-  final _DaySection section;
+  final HomeDaySection section;
   final int dayIndex;
 
   /// 是否本次展开动画目标（包 _FadeIn 淡入一次）。
@@ -710,16 +682,6 @@ class _DayEntry extends _BillListEntry {
 }
 
 /// 单日账单分组数据（分组遍历时顺带累计当日小计）。
-class _DaySection {
-  _DaySection({required this.dayStart, required this.day, required this.bills});
-
-  final int dayStart;
-  final DateTime day;
-  final List<Bill> bills;
-  int expense = 0;
-  int income = 0;
-}
-
 /// 月分组卡：日历图标 +「x年x月」+ 红绿比例条，卡片背景与日组卡同层。
 /// 点击折叠/展开该月（折叠时箭头朝下提示展开，展开时朝上提示收起）。
 class _MonthGroupHeader extends StatelessWidget {
@@ -957,7 +919,7 @@ class _DayGroupCard extends StatelessWidget {
     required this.onLongPressBill,
   });
 
-  final _DaySection section;
+  final HomeDaySection section;
   final void Function(Bill bill) onTapBill;
   final void Function(Bill bill) onLongPressBill;
 

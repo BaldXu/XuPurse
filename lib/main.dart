@@ -111,7 +111,8 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp> {
         cardFrosted: cardFrosted,
       ),
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-      home: const MainShell(),
+      // debugKey 仅给 lib/main_profile.dart 的性能采集用（生产不读取）。
+      home: MainShell(key: MainShell.debugKey),
     );
   }
 }

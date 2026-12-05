@@ -31,8 +31,12 @@ export 'statistics/stats_shared.dart' show statsDataVersionProvider;
 class StatisticsPage extends ConsumerStatefulWidget {
   const StatisticsPage({super.key});
 
+  /// 性能采集入口（`lib/main_profile.dart`）用：切换内部分区。
+  static final GlobalKey<StatisticsPageState> debugKey =
+      GlobalKey<StatisticsPageState>();
+
   @override
-  ConsumerState<StatisticsPage> createState() => _StatisticsPageState();
+  ConsumerState<StatisticsPage> createState() => StatisticsPageState();
 }
 
 /// 分区（顺序即 TabBar 顺序）。
@@ -48,7 +52,7 @@ enum _Section {
   final String label;
 }
 
-class _StatisticsPageState extends ConsumerState<StatisticsPage>
+class StatisticsPageState extends ConsumerState<StatisticsPage>
     with XpPageScaffold, SingleTickerProviderStateMixin {
   // 分区内容自身已有 ContentWidthBox(960) 兜底居中；壳层不再限宽，
   // 避免顶部 TabBar 被 720 限宽推到屏幕中间。
@@ -75,6 +79,13 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  /// 仅性能采集使用（`lib/main_profile.dart`）：切到第 [i] 个分区
+  /// （0=总览 … 4=标签）。生产代码不调用。
+  void debugSelectSection(int i) {
+    if (i < 0 || i >= _Section.values.length) return;
+    _tabController.animateTo(i);
   }
 
   Future<void> _loadEarliest() async {
@@ -321,7 +332,15 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage>
       ),
     };
     // 宽屏限宽居中，避免卡片/图表在桌面大屏上无限拉伸。
-    return ContentWidthBox(maxWidth: 960, child: section);
+    // StatsTabScope：告诉分区自己是否可见（保活分区不可见时不重查库）。
+    return ContentWidthBox(
+      maxWidth: 960,
+      child: StatsTabScope(
+        controller: _tabController,
+        index: s.index,
+        child: section,
+      ),
+    );
   }
 }
 
