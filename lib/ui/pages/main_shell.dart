@@ -8,6 +8,7 @@ import '../layout/lazy_indexed_stack.dart';
 import '../liquid_glass/glass_capture_host.dart';
 import '../liquid_glass/glass_config.dart';
 import '../liquid_glass/liquid_glass_nav_bar.dart';
+import '../liquid_glass/liquid_glass_surface.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
@@ -179,21 +180,25 @@ class MainShellState extends ConsumerState<MainShell> {
     );
   }
 
-  /// 窄屏：液态玻璃悬浮胶囊，或原来的横条导航栏。
-  Widget _buildNarrow(bool glassNav) {
+  /// 窄屏：液态玻璃悬浮胶囊，或横条导航栏（横条也可以套液态玻璃）。
+  Widget _buildNarrow(GlassNavStyle? glassStyle) {
     final body = LazyIndexedStack(index: _index, pages: _pages);
+    final floating = glassStyle == GlassNavStyle.floating;
+    final classicGlass = glassStyle == GlassNavStyle.classic;
     return Scaffold(
-      // 悬浮胶囊覆盖在内容之上；Scaffold 会把胶囊高度注入 body 的
+      // 玻璃覆盖在内容之上；Scaffold 会把底部栏高度注入 body 的
       // MediaQuery.padding.bottom，页面现有的底部安全距会自动生效。
-      extendBody: glassNav,
-      body: glassNav
+      extendBody: floating || classicGlass,
+      body: floating
           ? GlassCaptureHost(
               controller: _capture,
               stripHeight: _stripHeight,
               child: body,
             )
           : body,
-      bottomNavigationBar: glassNav ? _buildGlassNav() : _buildClassicNav(),
+      bottomNavigationBar: floating
+          ? _buildGlassNav()
+          : _buildClassicNav(glass: classicGlass),
       floatingActionButton: _index == 0 ? _buildFab() : null,
     );
   }
@@ -214,11 +219,13 @@ class MainShellState extends ConsumerState<MainShell> {
     );
   }
 
-  /// 原来的横条底部导航栏。
-  Widget _buildClassicNav() {
-    return NavigationBar(
+  /// 原来的横条底部导航栏；[glass] 为 true 时套一层液态玻璃。
+  Widget _buildClassicNav({required bool glass}) {
+    final nav = NavigationBar(
       selectedIndex: _index,
       onDestinationSelected: _selectTab,
+      backgroundColor: glass ? Colors.transparent : null,
+      elevation: glass ? 0 : null,
       destinations: [
         for (var i = 0; i < _labels.length; i++)
           NavigationDestination(
@@ -227,6 +234,20 @@ class MainShellState extends ConsumerState<MainShell> {
             label: _labels[i],
           ),
       ],
+    );
+    if (!glass) {
+      return nav;
+    }
+    return Consumer(
+      builder: (context, ref, _) {
+        final config = ref.watch(liquidGlassProvider);
+        return LiquidGlassSurface(
+          config: config,
+          shape: const RoundedRectangleBorder(),
+          minTint: 0.25,
+          child: nav,
+        );
+      },
     );
   }
 
@@ -237,17 +258,18 @@ class MainShellState extends ConsumerState<MainShell> {
     _capture.backgroundColor =
         ref.watch(themeProvider).current.background ??
         const Color(0xFFF7F8F6);
-    // 只订阅「是否悬浮」这一个布尔值：滑块/参数变化不会重建四个页面。
-    final glassNav = ref.watch(
+    // 只订阅导航栏这一项：滑块/参数变化不会重建四个页面。
+    final glassStyle = ref.watch(
       liquidGlassProvider.select(
-        (config) => config.enabled && config.navStyle == GlassNavStyle.floating,
+        (config) =>
+            config.enabled && config.navGlass ? config.navStyle : null,
       ),
     );
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kWideBreakpoint;
-        return wide ? _buildWide() : _buildNarrow(glassNav);
+        return wide ? _buildWide() : _buildNarrow(glassStyle);
       },
     );
   }

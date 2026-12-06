@@ -1,17 +1,18 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+
+import '../liquid_glass/glass_capture_host.dart';
+import '../liquid_glass/glass_config.dart';
+import '../liquid_glass/glass_program.dart';
+import '../liquid_glass/liquid_glass_surface.dart';
 
 /// 磨砂玻璃容器:固定白色高斯模糊(不随主题色变化)。
 ///
 /// 内容(列表/卡片)从栏底穿过时透出模糊影像,形成磨砂质感。
 /// 必须配合 [Scaffold.extendBody] / [Scaffold.extendBodyBehindAppBar]
 /// 使用,否则栏下只有背景色,模糊无内容可透。
-///
-/// 普通 [BackdropFilter] + [BlendMode.src] 各自捕获快照(σ15 · α0.30)：
-/// - src 防御父级 saveLayer(如 Opacity)下的混合异常(官方文档推荐做法)；
-/// - 不用 grouped 共享快照：Flutter 3.35 上共享快照滚动/重建会整帧闪
-///   灰黑(Impeller/Skia 均复现,真机视频已确认),各自捕获彻底规避。
 class XpFrostedContainer extends StatelessWidget {
   const XpFrostedContainer({
     super.key,
@@ -44,16 +45,26 @@ class XpFrostedContainer extends StatelessWidget {
   }
 }
 
-/// 磨砂壳:把任意 [PreferredSizeWidget](通常是 [AppBar])包成磨砂栏。
+/// 磨砂/玻璃壳:把任意 [PreferredSizeWidget](通常是 [AppBar])包成栏目。
 ///
-/// 结构 = 磨砂底层铺满 + 透明背景的原 AppBar;子页面无需任何改动,
-/// 由 buildXpScaffold 统一包装。通过 AppBarTheme 覆盖把原栏背景变透明,
-/// 保持 title/actions/bottom 全部原样。
+/// [glass] 非空时改用液态玻璃：有 [capture] 时走捕获着色器（带边缘折射），
+/// 否则退回 `BackdropFilter` 表面（模糊 + 白雾 + 高光，不弯曲）。
 class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
-  const XpFrostedShell({super.key, required this.child});
+  const XpFrostedShell({
+    super.key,
+    required this.child,
+    this.glass,
+    this.capture,
+  });
 
   /// 原始栏(通常为 AppBar,须未显式指定不透明背景色)。
   final PreferredSizeWidget child;
+
+  /// 非空时用液态玻璃表面代替磨砂（参数来自「液态玻璃」设置）。
+  final GlassConfig? glass;
+
+  /// 标题栏背后一条的捕获（有它才能做真正的边缘折射）。
+  final GlassCaptureController? capture;
 
   @override
   Size get preferredSize => child.preferredSize;
@@ -61,9 +72,28 @@ class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final glassConfig = glass;
+    final captureController = capture;
     return Stack(
       children: [
-        const Positioned.fill(child: XpFrostedContainer()),
+        Positioned.fill(
+          child: glassConfig == null
+              ? const XpFrostedContainer()
+              : captureController != null
+              ? CustomPaint(
+                  painter: _AppBarGlassPainter(
+                    config: glassConfig,
+                    capture: captureController,
+                    topInset: MediaQuery.paddingOf(context).top,
+                  ),
+                )
+              : LiquidGlassSurface(
+                  config: glassConfig,
+                  shape: const RoundedRectangleBorder(),
+                  minTint: 0,
+                ),
+        ),
+
         Theme(
           data: theme.copyWith(
             appBarTheme: theme.appBarTheme.copyWith(
@@ -71,6 +101,9 @@ class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               elevation: 0,
+              systemOverlayStyle: theme.brightness == Brightness.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
             ),
           ),
           child: child,
@@ -78,4 +111,68 @@ class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
+}
+
+/// 标题栏玻璃：采样捕获到的「栏后一条」，做和底栏一致的边缘折射/色散/高光。
+class _AppBarGlassPainter extends CustomPainter {
+  _AppBarGlassPainter({
+    required this.config,
+    required this.capture,
+    required this.topInset,
+  }) : super(repaint: capture.revision);
+
+  final GlassConfig config;
+  final GlassCaptureController capture;
+  final double topInset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = capture.image;
+    final pageSize = capture.size;
+    if (image == null || pageSize.isEmpty) {
+      return;
+    }
+    final program = GlassProgram.program;
+    if (program == null) {
+      return;
+    }
+    final shader = program.fragmentShader();
+
+    void vec4(int index, double x, double y, double z, double w) {
+      shader.setFloat(index, x);
+      shader.setFloat(index + 1, y);
+      shader.setFloat(index + 2, z);
+      shader.setFloat(index + 3, w);
+    }
+
+    vec4(0, pageSize.width, pageSize.height, 0, 0);
+    vec4(4, 0, 0, size.width, size.height);
+    vec4(
+      8,
+      0,
+      18 + 22 * config.refraction,
+      22 * config.refraction,
+      6.0 * config.dispersion,
+    );
+    vec4(12, 1, 1, 1, config.tint);
+    vec4(
+      16,
+      0.45 * config.highlight,
+      0.6 + 0.4 * config.highlight,
+      -0.35,
+      -1.0,
+    );
+    vec4(20, 0, 0, 0, 0);
+    vec4(24, 0, 0, 0, 0);
+    vec4(28, 0, 0, 0, 0);
+    vec4(32, 0, 0, 0, 90);
+    vec4(36, 1.05, 1.02, 0, 1);
+
+    shader.setImageSampler(0, image);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AppBarGlassPainter oldDelegate) =>
+      oldDelegate.capture != capture || oldDelegate.config != config;
 }

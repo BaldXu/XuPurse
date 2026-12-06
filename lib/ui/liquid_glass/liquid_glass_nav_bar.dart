@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -732,9 +732,9 @@ class _SnapshotGlassPainter extends CustomPainter {
     vec4(
       8,
       bar.height / 2,
-      10 + 12 * refraction,
+      18 + 22 * refraction,
       22 * refraction,
-      2.2 * dispersion,
+      6.0 * dispersion,
     );
     vec4(12, 1, 1, 1, config.tint);
     vec4(16, 0.45 * highlight, 0.6 + 0.4 * highlight, -0.35, -1.0);
@@ -753,7 +753,7 @@ class _SnapshotGlassPainter extends CustomPainter {
       lens.height / 2,
       16 + 10 * config.lensRefraction,
       -24 * config.lensRefraction * lift,
-      3.2 * config.lensDispersion * lift,
+      6.0 * config.lensDispersion * lift,
     );
     vec4(
       28,

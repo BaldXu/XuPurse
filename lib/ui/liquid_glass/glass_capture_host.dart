@@ -42,11 +42,15 @@ class GlassCaptureHost extends StatelessWidget {
     super.key,
     required this.controller,
     required this.stripHeight,
+    this.captureTop = false,
     required this.child,
   });
 
   final GlassCaptureController controller;
   final double stripHeight;
+
+  /// true 时捕获顶部一条（标题栏用），否则捕获底部一条（导航栏用）。
+  final bool captureTop;
   final Widget child;
 
   @override
@@ -54,6 +58,7 @@ class GlassCaptureHost extends StatelessWidget {
     return _GlassHost(
       controller: controller,
       stripHeight: stripHeight,
+      captureTop: captureTop,
       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
       child: child,
     );
@@ -64,18 +69,21 @@ class _GlassHost extends SingleChildRenderObjectWidget {
   const _GlassHost({
     required this.controller,
     required this.stripHeight,
+    required this.captureTop,
     required this.devicePixelRatio,
     required Widget super.child,
   });
 
   final GlassCaptureController controller;
   final double stripHeight;
+  final bool captureTop;
   final double devicePixelRatio;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGlassHost(
     controller: controller,
     stripHeight: stripHeight,
+    captureTop: captureTop,
     devicePixelRatio: devicePixelRatio,
   );
 
@@ -84,6 +92,7 @@ class _GlassHost extends SingleChildRenderObjectWidget {
     renderObject
       ..controller = controller
       ..stripHeight = stripHeight
+      ..captureTop = captureTop
       ..devicePixelRatio = devicePixelRatio;
   }
 }
@@ -92,14 +101,17 @@ class _RenderGlassHost extends RenderProxyBox {
   _RenderGlassHost({
     required GlassCaptureController controller,
     required double stripHeight,
+    required bool captureTop,
     required double devicePixelRatio,
   }) : _controller = controller,
        _stripHeight = stripHeight,
+       _captureTop = captureTop,
        _devicePixelRatio = devicePixelRatio;
 
   final LayerHandle<_GlassHostLayer> _layer = LayerHandle<_GlassHostLayer>();
   GlassCaptureController _controller;
   double _stripHeight;
+  bool _captureTop;
   double _devicePixelRatio;
 
   set controller(GlassCaptureController value) {
@@ -115,6 +127,14 @@ class _RenderGlassHost extends RenderProxyBox {
       return;
     }
     _stripHeight = value;
+    markNeedsPaint();
+  }
+
+  set captureTop(bool value) {
+    if (value == _captureTop) {
+      return;
+    }
+    _captureTop = value;
     markNeedsPaint();
   }
 
@@ -135,6 +155,7 @@ class _RenderGlassHost extends RenderProxyBox {
     layer
       ..controller = _controller
       ..stripHeight = _stripHeight
+      ..captureTop = _captureTop
       ..devicePixelRatio = _devicePixelRatio
       ..origin = offset
       ..hostSize = size;
@@ -152,6 +173,7 @@ class _RenderGlassHost extends RenderProxyBox {
 class _GlassHostLayer extends ContainerLayer {
   GlassCaptureController? controller;
   double stripHeight = 0;
+  bool captureTop = false;
   double devicePixelRatio = 1;
   Offset origin = Offset.zero;
   Size hostSize = Size.zero;
@@ -172,7 +194,7 @@ class _GlassHostLayer extends ContainerLayer {
     }
     final strip = Rect.fromLTWH(
       origin.dx,
-      origin.dy + hostSize.height - stripHeight,
+      captureTop ? origin.dy : origin.dy + hostSize.height - stripHeight,
       hostSize.width,
       stripHeight,
     );

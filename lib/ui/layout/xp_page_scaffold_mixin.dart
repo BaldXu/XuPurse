@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/breakpoints.dart';
+import '../liquid_glass/glass_capture_host.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_frosted_bar.dart';
 import '../widgets/xp_skeleton.dart';
@@ -30,6 +32,15 @@ import '../widgets/xp_skeleton.dart';
 ///    启动任务（把 DB 聚合/遍历等耗时任务推迟到转场结束后执行）。
 mixin XpPageScaffold<T extends StatefulWidget> on State<T> {
   double get xpMaxWidth => 720;
+
+  /// 标题栏玻璃的捕获：和底栏同一套合成期捕获（每帧一条，实时）。
+  final GlassCaptureController _appBarCapture = GlassCaptureController();
+
+  @override
+  void dispose() {
+    _appBarCapture.dispose();
+    super.dispose();
+  }
 
   // ── push 转场结束探测（重页面首帧骨架短路用）────────────────────
   Animation<double>? _xpRouteAnim;
@@ -194,9 +205,13 @@ mixin XpPageScaffold<T extends StatefulWidget> on State<T> {
     // Consumer 包裹:磨砂开关(全局 provider)变化时本页即时切换栏样式。
     return Consumer(
       builder: (context, ref, _) {
+        final glassCfg = ref.watch(liquidGlassProvider);
+        // 标题栏玻璃独立于旧的磨砂开关：只要「标题栏」开关打开，就按玻璃栏
+        // 处理（同时需要 body 延伸到栏下，模糊才有内容可采）。
         final frosted =
-            ref.watch(frostedGlassProvider).barsOn &&
-            appBar != null; // 磨砂:任意 AppBar 统一包壳,全部页面默认生效。
+            (ref.watch(frostedGlassProvider).barsOn ||
+                (glassCfg.enabled && glassCfg.appBarGlass)) &&
+            appBar != null; // 任意 AppBar 统一包壳,全部页面默认生效。
         // 页面转场由 theme 的 PageTransitionsTheme 统一负责
         // (XpPageTransitionsBuilder 整页滑入),此处不再叠加进场动画,
         // 保证一个页面只有一个转场动画。
@@ -246,12 +261,34 @@ mixin XpPageScaffold<T extends StatefulWidget> on State<T> {
             ),
           );
         }
+        // 标题栏玻璃：和底栏完全同一套合成期捕获（每帧取栏后一条，烘模糊），
+        // 着色器只做折射/色散/高光。
+        final glassBar =
+            glassCfg.enabled && glassCfg.appBarGlass && appBar != null;
+        if (glassBar) {
+          _appBarCapture.blurSigma = glassCfg.blur;
+          content = GlassCaptureHost(
+            controller: _appBarCapture,
+            stripHeight:
+                MediaQuery.paddingOf(context).top + appBar.preferredSize.height,
+            captureTop: true,
+            child: content,
+          );
+        }
         final bar = appBar;
         return Scaffold(
           extendBodyBehindAppBar: frosted,
           appBar: bar == null
               ? null
-              : XpRouteBar(child: frosted ? XpFrostedShell(child: bar) : bar),
+              : XpRouteBar(
+                  child: frosted
+                      ? XpFrostedShell(
+                          glass: glassBar ? glassCfg : null,
+                          capture: glassBar ? _appBarCapture : null,
+                          child: bar,
+                        )
+                      : bar,
+                ),
           floatingActionButton: floatingActionButton,
           bottomNavigationBar: bottomNavigationBar,
           resizeToAvoidBottomInset: resizeToAvoidBottomInset,

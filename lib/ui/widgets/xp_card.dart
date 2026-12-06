@@ -4,7 +4,9 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
+import '../liquid_glass/liquid_glass_surface.dart';
 import '../tokens/design_tokens.dart';
 
 /// 统一卡片壳:圆角/样式/背景全部来自主题(AppTheme.cardStyle/cardRadius),
@@ -66,13 +68,13 @@ class _XpCardState extends State<XpCard> {
     final hasTap = widget.onTap != null;
     final baseElev = cardStyle.elevation ?? 0;
     final animOn = hasTap && !MediaQuery.disableAnimationsOf(context);
-    final cardsOn = ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(frostedGlassProvider).cardsOn;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final cardsOn = container.read(frostedGlassProvider).cardsOn;
+    final glass = container.read(liquidGlassProvider);
+    final glassCards = glass.enabled && glass.cardGlass;
     // 卡片磨砂开启时：表面由下方真实模糊层（σ10 + 白 0.55）提供，
     // 内部 Card 置透明避免双层白。实色卡（color 非空）不走磨砂。
-    final frostEnabled = cardsOn && widget.color == null;
+    final frostEnabled = glassCards || (cardsOn && widget.color == null);
 
     final Widget padded = Padding(
       padding: widget.padding ?? const EdgeInsets.all(XpSpacing.l),
@@ -135,10 +137,17 @@ class _XpCardState extends State<XpCard> {
       // 重绘不波及其他卡片；BlendMode.src 防御父级 saveLayer
       // （如 Opacity）下的混合异常。
       card = RepaintBoundary(
-        child: _frostCard(
-          card,
-          cardStyle.shape ?? const RoundedRectangleBorder(),
-        ),
+        child: glassCards
+            ? LiquidGlassSurface(
+                config: glass,
+                shape: cardStyle.shape ?? const RoundedRectangleBorder(),
+                minTint: 0.45,
+                child: card,
+              )
+            : _frostCard(
+                card,
+                cardStyle.shape ?? const RoundedRectangleBorder(),
+              ),
       );
     }
     return card;

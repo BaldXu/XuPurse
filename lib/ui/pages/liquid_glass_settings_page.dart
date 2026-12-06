@@ -123,6 +123,26 @@ class _LiquidGlassSettingsPageState
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                XpParamRow(
+                  label: '导航栏',
+                  subtitle: '悬浮栏与横条栏都会使用液态玻璃',
+                  leadingIcon: Icons.space_bar,
+                  showChevron: false,
+                  valueWidget: Switch(
+                    value: config.navGlass,
+                    onChanged: (value) =>
+                        update(config.copyWith(navGlass: value)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     XpSpacing.l,
@@ -208,47 +228,6 @@ class _LiquidGlassSettingsPageState
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                XpParamRow(
-                  label: '液态镜片',
-                  subtitle: '选中区域的独立玻璃镜片',
-                  leadingIcon: Icons.lens_blur,
-                  showChevron: false,
-                  valueWidget: Switch(
-                    value: config.lens,
-                    onChanged: (value) =>
-                        update(config.copyWith(lens: value)),
-                  ),
-                ),
-                const XpParamDivider(),
-                XpParamRow(
-                  label: '触感反馈',
-                  subtitle: '拖动跨过 tab 时轻震一下',
-                  leadingIcon: Icons.vibration,
-                  showChevron: false,
-                  valueWidget: Switch(
-                    value: config.haptics,
-                    onChanged: (value) =>
-                        update(config.copyWith(haptics: value)),
-                  ),
-                ),
-                const XpParamDivider(),
-                _SliderRow(
-                  label: '弹簧速度',
-                  value: config.spring,
-                  min: 0.6,
-                  max: 1.6,
-                  valueText: config.spring.toStringAsFixed(2),
-                  onChanged: (value) => update(config.copyWith(spring: value)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: XpSpacing.m),
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     XpSpacing.l,
@@ -307,6 +286,37 @@ class _LiquidGlassSettingsPageState
                   max: 1,
                   valueText: '${(config.deform * 100).round()}%',
                   onChanged: (value) => update(config.copyWith(deform: value)),
+                ),
+                const XpParamDivider(),
+                XpParamRow(
+                  label: '液态镜片',
+                  subtitle: '选中区域的独立玻璃镜片',
+                  leadingIcon: Icons.lens_blur,
+                  showChevron: false,
+                  valueWidget: Switch(
+                    value: config.lens,
+                    onChanged: (value) => update(config.copyWith(lens: value)),
+                  ),
+                ),
+                const XpParamDivider(),
+                XpParamRow(
+                  label: '触感反馈',
+                  subtitle: '拖动跨过 tab 时轻震一下',
+                  leadingIcon: Icons.vibration,
+                  showChevron: false,
+                  valueWidget: Switch(
+                    value: config.haptics,
+                    onChanged: (value) =>
+                        update(config.copyWith(haptics: value)),
+                  ),
+                ),
+                _SliderRow(
+                  label: '弹簧速度',
+                  value: config.spring,
+                  min: 0.6,
+                  max: 1.6,
+                  valueText: config.spring.toStringAsFixed(2),
+                  onChanged: (value) => update(config.copyWith(spring: value)),
                 ),
               ],
             ),

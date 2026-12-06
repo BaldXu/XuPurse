@@ -45,6 +45,9 @@ class GlassConfig {
     this.deform = 0.60,
     this.spring = 1.0,
     this.haptics = true,
+    this.appBarGlass = false,
+    this.cardGlass = false,
+    this.navGlass = true,
   });
 
   /// 默认值：悬浮 + 清透玻璃，浅色 UI 下白雾不重。
@@ -90,6 +93,15 @@ class GlassConfig {
   /// 跨 tab 时是否触感反馈。
   final bool haptics;
 
+  /// 顶部标题栏是否使用液态玻璃。
+  final bool appBarGlass;
+
+  /// 卡片是否使用液态玻璃。
+  final bool cardGlass;
+
+  /// 导航栏是否使用液态玻璃（横条栏同样生效）。
+  final bool navGlass;
+
   GlassConfig copyWith({
     bool? enabled,
     GlassNavStyle? navStyle,
@@ -106,6 +118,9 @@ class GlassConfig {
     double? deform,
     double? spring,
     bool? haptics,
+    bool? appBarGlass,
+    bool? cardGlass,
+    bool? navGlass,
   }) {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
@@ -123,6 +138,9 @@ class GlassConfig {
       deform: deform ?? this.deform,
       spring: spring ?? this.spring,
       haptics: haptics ?? this.haptics,
+      appBarGlass: appBarGlass ?? this.appBarGlass,
+      cardGlass: cardGlass ?? this.cardGlass,
+      navGlass: navGlass ?? this.navGlass,
     );
   }
 
@@ -142,6 +160,9 @@ class GlassConfig {
     'deform': deform,
     'spring': spring,
     'haptics': haptics,
+    'appBarGlass': appBarGlass,
+    'cardGlass': cardGlass,
+    'navGlass': navGlass,
   };
 
   static GlassConfig fromJson(Map<String, Object?> json) {
@@ -172,6 +193,9 @@ class GlassConfig {
       deform: number('deform', defaults.deform).clamp(0, 1),
       spring: number('spring', defaults.spring).clamp(0.6, 1.6),
       haptics: json['haptics'] as bool? ?? defaults.haptics,
+      appBarGlass: json['appBarGlass'] as bool? ?? defaults.appBarGlass,
+      cardGlass: json['cardGlass'] as bool? ?? defaults.cardGlass,
+      navGlass: json['navGlass'] as bool? ?? defaults.navGlass,
     );
   }
 
@@ -192,7 +216,10 @@ class GlassConfig {
       other.lens == lens &&
       other.deform == deform &&
       other.spring == spring &&
-      other.haptics == haptics;
+      other.haptics == haptics &&
+      other.appBarGlass == appBarGlass &&
+      other.cardGlass == cardGlass &&
+      other.navGlass == navGlass;
 
   @override
   int get hashCode => Object.hash(
@@ -211,5 +238,8 @@ class GlassConfig {
     deform,
     spring,
     haptics,
+    appBarGlass,
+    cardGlass,
+    navGlass,
   );
 }
