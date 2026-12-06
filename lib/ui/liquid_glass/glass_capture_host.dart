@@ -1,0 +1,303 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+/// 底栏背后那条画面的共享载体。
+///
+/// MainShell 里的 [GlassCaptureHost] 每帧在合成阶段把页面重绘到一条离屏图
+/// （已模糊），底栏的着色器直接采样它。相比「定时截图」，画面是当帧的，
+/// 滚动时不会滞后、也不会出现上一页残留。
+class GlassCaptureController {
+  ui.Image? image;
+  Size size = Size.zero;
+  double blurSigma = 24;
+  Color backgroundColor = const Color(0xFFF7F8FA);
+
+  /// 每发布一帧 +1，底栏用它驱动重绘。
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  void publish(ui.Image next, Size nextSize) {
+    final old = image;
+    image = next;
+    size = nextSize;
+    revision.value++;
+    if (old != null) {
+      // 上一帧的图可能还被上一帧的绘制引用着，帧后再释放。
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
+  void dispose() {
+    image?.dispose();
+    image = null;
+    revision.dispose();
+  }
+}
+
+/// 把 [child]（页面）包进一个合成期捕获层：每帧取最底部 [stripHeight]
+/// 的一条，模糊后发布给底栏。
+class GlassCaptureHost extends StatelessWidget {
+  const GlassCaptureHost({
+    super.key,
+    required this.controller,
+    required this.stripHeight,
+    required this.child,
+  });
+
+  final GlassCaptureController controller;
+  final double stripHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return _GlassHost(
+      controller: controller,
+      stripHeight: stripHeight,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      child: child,
+    );
+  }
+}
+
+class _GlassHost extends SingleChildRenderObjectWidget {
+  const _GlassHost({
+    required this.controller,
+    required this.stripHeight,
+    required this.devicePixelRatio,
+    required Widget super.child,
+  });
+
+  final GlassCaptureController controller;
+  final double stripHeight;
+  final double devicePixelRatio;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGlassHost(
+    controller: controller,
+    stripHeight: stripHeight,
+    devicePixelRatio: devicePixelRatio,
+  );
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGlassHost renderObject) {
+    renderObject
+      ..controller = controller
+      ..stripHeight = stripHeight
+      ..devicePixelRatio = devicePixelRatio;
+  }
+}
+
+class _RenderGlassHost extends RenderProxyBox {
+  _RenderGlassHost({
+    required GlassCaptureController controller,
+    required double stripHeight,
+    required double devicePixelRatio,
+  }) : _controller = controller,
+       _stripHeight = stripHeight,
+       _devicePixelRatio = devicePixelRatio;
+
+  final LayerHandle<_GlassHostLayer> _layer = LayerHandle<_GlassHostLayer>();
+  GlassCaptureController _controller;
+  double _stripHeight;
+  double _devicePixelRatio;
+
+  set controller(GlassCaptureController value) {
+    if (identical(value, _controller)) {
+      return;
+    }
+    _controller = value;
+    markNeedsPaint();
+  }
+
+  set stripHeight(double value) {
+    if (value == _stripHeight) {
+      return;
+    }
+    _stripHeight = value;
+    markNeedsPaint();
+  }
+
+  set devicePixelRatio(double value) {
+    if (value == _devicePixelRatio) {
+      return;
+    }
+    _devicePixelRatio = value;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final layer = _layer.layer ??= _GlassHostLayer();
+    layer
+      ..controller = _controller
+      ..stripHeight = _stripHeight
+      ..devicePixelRatio = _devicePixelRatio
+      ..origin = offset
+      ..hostSize = size;
+    context.pushLayer(layer, super.paint, offset);
+  }
+
+  @override
+  void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+}
+
+/// 每一帧把子层树重画到底部一条离屏图上，并发布给底栏。
+class _GlassHostLayer extends ContainerLayer {
+  GlassCaptureController? controller;
+  double stripHeight = 0;
+  double devicePixelRatio = 1;
+  Offset origin = Offset.zero;
+  Size hostSize = Size.zero;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    _capture();
+    super.addToScene(builder);
+  }
+
+  void _capture() {
+    final controller = this.controller;
+    if (controller == null ||
+        hostSize.isEmpty ||
+        stripHeight <= 0.1 ||
+        stripHeight > hostSize.height + 0.5) {
+      return;
+    }
+    final strip = Rect.fromLTWH(
+      origin.dx,
+      origin.dy + hostSize.height - stripHeight,
+      hostSize.width,
+      stripHeight,
+    );
+    if (strip.isEmpty) {
+      return;
+    }
+    final dpr = devicePixelRatio <= 0 ? 1.0 : devicePixelRatio;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.save();
+    // capture picture coordinates are strip-local dp; scale to device pixels.
+    canvas.scale(dpr);
+    // 页面内容在屏幕坐标里：先把条带左上角移到原点，再按 strip 裁切。
+    canvas.translate(-strip.left, -strip.top);
+    canvas.clipRect(strip);
+
+    canvas.drawColor(controller.backgroundColor, BlendMode.src);
+    final replay = _LayerReplay(canvas);
+    for (Layer? child = firstChild; child != null; child = child.nextSibling) {
+      replay.draw(child);
+    }
+    canvas.restore();
+
+    final width = (strip.width * dpr).round();
+    final height = (strip.height * dpr).round();
+    if (width <= 0 || height <= 0) {
+      recorder.endRecording().dispose();
+      return;
+    }
+    final sharp = recorder.endRecording();
+
+    // 模糊在捕获时用引擎高斯烘掉（和 prism_ui 一样）：着色器只做采样，
+    // 不再自己算 25 个 tap，彻底避免离散采样造成的重影。
+    final outRecorder = ui.PictureRecorder();
+    final outCanvas = Canvas(outRecorder);
+    final sigma = controller.blurSigma * dpr;
+    final blurred = sigma > 0.1;
+    if (blurred) {
+      outCanvas.saveLayer(
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Paint()
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: TileMode.clamp,
+          ),
+      );
+    }
+    outCanvas.drawPicture(sharp);
+    if (blurred) {
+      outCanvas.restore();
+    }
+    final picture = outRecorder.endRecording();
+    sharp.dispose();
+
+    try {
+      final image = picture.toImageSync(width, height);
+      controller.publish(image, Size(strip.width, strip.height));
+      // toImageSync 在 Impeller 上可能延迟到栅格化才读 picture，帧后再释放。
+      WidgetsBinding.instance.addPostFrameCallback((_) => picture.dispose());
+    } catch (error) {
+      debugPrint('glass capture failed: $error');
+      picture.dispose();
+    }
+  }
+}
+
+/// 把一层的内容重画到画布上，处理页面里常见的层类型。
+class _LayerReplay {
+  _LayerReplay(this.canvas);
+
+  final Canvas canvas;
+  final Set<Object> _drawn = <Object>{};
+
+  void draw(Layer layer) {
+    switch (layer) {
+      case PictureLayer():
+        final picture = layer.picture;
+        // 同一张 picture 可能同时挂在旧/新 RepaintBoundary 层上，重复回放
+        // 会让捕获图出现两份内容（模糊时表现为重影）。
+        if (picture != null && _drawn.add(picture)) {
+          canvas.drawPicture(picture);
+        }
+      case TransformLayer(:final transform):
+        canvas.save();
+        if (transform != null) canvas.transform(transform.storage);
+        _children(layer);
+        canvas.restore();
+      case ClipRectLayer(:final clipRect):
+        canvas.save();
+        if (clipRect != null) canvas.clipRect(clipRect);
+        _children(layer);
+        canvas.restore();
+      case ClipRRectLayer(:final clipRRect):
+        canvas.save();
+        if (clipRRect != null) canvas.clipRRect(clipRRect);
+        _children(layer);
+        canvas.restore();
+      case ClipPathLayer(:final clipPath):
+        canvas.save();
+        if (clipPath != null) canvas.clipPath(clipPath);
+        _children(layer);
+        canvas.restore();
+      case OpacityLayer(:final alpha):
+        canvas.saveLayer(
+          null,
+          Paint()..color = Color.fromARGB(alpha ?? 255, 0, 0, 0),
+        );
+        _children(layer);
+        canvas.restore();
+      case OffsetLayer(:final offset):
+        canvas.save();
+        canvas.translate(offset.dx, offset.dy);
+        _children(layer);
+        canvas.restore();
+      case ContainerLayer():
+        _children(layer);
+      default:
+        break;
+    }
+  }
+
+  void _children(ContainerLayer layer) {
+    for (var child = layer.firstChild; child != null; child = child.nextSibling) {
+      draw(child);
+    }
+  }
+}

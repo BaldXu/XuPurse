@@ -1,18 +1,21 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../liquid_glass/glass_config.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_dialog.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_sheet.dart';
+import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
 import 'icon_settings_page.dart';
+import 'liquid_glass_settings_page.dart';
 
 /// 主题外观页：
 ///
@@ -259,7 +262,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             const SizedBox(height: XpSpacing.m),
             _buildIconSection(current),
             const SizedBox(height: XpSpacing.m),
-            _buildFrostedSection(current),
+            _buildLiquidGlassSection(),
             const SizedBox(height: XpSpacing.m),
             _buildTransitionSection(current),
           ],
@@ -965,111 +968,24 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
     );
   }
 
-  // ── 磨砂玻璃 ──────────────────────────────────────────────────
+  // ── 标题栏 / 卡片磨砂 ──────────────────────────────────────────
 
-  Widget _buildFrostedSection(AppTheme theme) {
-    final scheme = Theme.of(context).colorScheme;
-    final preset = theme.isPreset;
-    final frosted = ref.watch(frostedGlassProvider);
-    final notifier = ref.read(themeProvider.notifier);
-
-    void set({bool? enabled, bool? appBar, bool? card, bool? sheet}) {
-      if (preset) return;
-      // 预览模式：只改内存态，保存才落盘
-      notifier.updateCurrentThemeSilent(
-        theme.copyWith(
-          frosted: FrostedState(
-            enabled: enabled ?? frosted.enabled,
-            appBar: appBar ?? frosted.appBar,
-            card: card ?? frosted.card,
-            sheet: sheet ?? frosted.sheet,
-          ),
-        ),
-      );
-    }
-
-    // ListTile.enabled 只做置灰，不会禁用 trailing 里的 Switch，
-    // 预设只读时需显式传 null 关闭交互。
-    ValueChanged<bool>? onChanged(void Function(bool) apply) =>
-        preset ? null : apply;
-
+  Widget _buildLiquidGlassSection() {
+    final glass = ref.watch(liquidGlassProvider);
+    final floating = glass.enabled && glass.navStyle == GlassNavStyle.floating;
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          _sectionTitle(
-            '磨砂玻璃',
-            // 主题显式配置过磨砂才可「恢复默认」：置回 null 跟随全局配置，
-            // 否则开关来回拨动后（显式值 == 全局默认）仍会被判为未保存修改。
-            trailing: theme.frosted == null || preset
-                ? null
-                : TextButton(
-                    onPressed: () => notifier.updateCurrentThemeSilent(
-                      theme.copyWith(clearFrosted: true),
-                    ),
-                    child: const Text('恢复默认'),
-                  ),
-          ),
-          ListTile(
-            enabled: !preset,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: AppIcon(icon: Icons.blur_on, color: scheme.primary),
-            title: const Text('磨砂玻璃'),
-            subtitle: const Text('总开关，关闭后以下三项均不生效'),
-            trailing: Switch(
-              value: frosted.enabled,
-              onChanged: onChanged((v) => set(enabled: v)),
-            ),
-          ),
-          const Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            enabled: !preset,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: AppIcon(icon: Icons.vertical_split, color: scheme.primary),
-            title: const Text('标题栏/导航栏磨砂'),
-            trailing: Switch(
-              value: frosted.appBar,
-              onChanged: onChanged((v) => set(appBar: v)),
-            ),
-          ),
-          // 卡片磨砂：Release 强制关闭并隐藏开关（效果存在闪灰黑问题，
-          // 见 FrostedState.cardsOn）；debug/profile 保留以便排查。
-          if (!kReleaseMode) ...[
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            ListTile(
-              enabled: !preset,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: XpSpacing.l,
-              ),
-              leading: AppIcon(
-                icon: Icons.style_outlined,
-                color: scheme.primary,
-              ),
-              title: const Text('卡片磨砂'),
-              subtitle: const Text('卡片表面白色磨砂（σ10 · 透明度 0.55）'),
-              trailing: Switch(
-                value: frosted.card,
-                onChanged: onChanged((v) => set(card: v)),
-              ),
-            ),
-          ],
-          const Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            enabled: !preset,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: AppIcon(
-              icon: Icons.article_outlined,
-              color: scheme.primary,
-            ),
-            title: const Text('弹窗磨砂'),
-            subtitle: const Text('弹窗表面白色磨砂（σ10 · 透明度 0.7）'),
-            trailing: Switch(
-              value: frosted.sheet,
-              onChanged: onChanged((v) => set(sheet: v)),
-            ),
-          ),
-        ],
+      child: XpParamRow(
+        leadingIcon: Icons.blur_on,
+        label: '液态玻璃 / 磨砂',
+        subtitle: floating
+            ? '悬浮导航栏 · ${glass.style.label} · 折射、液滴与高光可调'
+            : '横条导航栏 · 使用原本样式，无液滴效果',
+        value: glass.enabled ? '已开启' : '已关闭',
+        onTap: () => Navigator.of(
+          context,
+        ).push(XpRoute(builder: (_) => const LiquidGlassSettingsPage())),
       ),
     );
   }

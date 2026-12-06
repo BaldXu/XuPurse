@@ -105,7 +105,11 @@ class XpParamRow extends StatelessWidget {
               valueWidget!,
             ] else if (value != null) ...[
               const SizedBox(width: XpSpacing.m),
-              Flexible(
+              // 不能用 Flexible：它和左侧 Expanded 同为 flex 子项，会平分
+              // 剩余空间，导致右侧值停在中间而不是最右。这里用最大宽度
+              // 约束代替，超长值省略。
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 190),
                 child: Text(
                   value!,
                   maxLines: 1,

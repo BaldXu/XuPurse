@@ -2,7 +2,7 @@ name: xupurse
 description: "XuPurse - 个人记账软件"
 publish_to: 'none'
 
-version: 0.5.1+13
+version: 0.5.2+14
 
 environment:
   sdk: ^3.9.2
@@ -63,6 +63,10 @@ flutter:
   # 应用品牌图标（assets/icon/icon.png）：应用信息页固定展示，不参与图标包切换。
   assets:
     - assets/icon/
+
+  # 液态玻璃的光学着色器（P1 验证中）。
+  shaders:
+    - shaders/glass_panel.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

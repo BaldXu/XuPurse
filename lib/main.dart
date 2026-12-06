@@ -14,10 +14,12 @@ import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/icon_pack_provider.dart';
 import 'state/keyboard_haptic_provider.dart';
+import 'state/liquid_glass_provider.dart';
 import 'state/location_precision_provider.dart';
 import 'state/screen_orientation_provider.dart';
 import 'state/theme_provider.dart';
 import 'state/update_provider.dart';
+import 'ui/liquid_glass/glass_program.dart';
 import 'ui/pages/main_shell.dart';
 import 'ui/theme.dart';
 import 'ui/tokens/design_tokens.dart';
@@ -31,6 +33,7 @@ Future<void> main() async {
   await CurrencyService.init();
   await ThemeNotifier.init();
   await FrostedGlassNotifier.init();
+  await LiquidGlassNotifier.init();
   await TransitionBlurNotifier.init();
   await IconPackNotifier.init();
   await KeyboardHapticNotifier.init();
@@ -58,6 +61,9 @@ Future<void> main() async {
       child: const XuPurseApp(),
     ),
   );
+
+  // 先加载好玻璃着色器，首帧就能走折射，避免先渲染模糊再等重建。
+  await GlassProgram.load();
 
   // 定时备份检查：不阻塞首帧；失败静默（下次启动重试）。
   unawaited(AutoBackupService(manager).maybeRun());

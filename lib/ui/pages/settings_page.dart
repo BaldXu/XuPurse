@@ -13,6 +13,7 @@ import 'category_manage_page.dart';
 import 'currency_settings_page.dart';
 import 'default_account_page.dart';
 import 'ledger_manage_page.dart';
+import 'liquid_glass_settings_page.dart';
 import 'tag_manage_page.dart';
 import '../tokens/design_tokens.dart';
 
@@ -83,6 +84,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   '汇率设置',
                   subtitle: '本位币与汇率覆盖',
                   onTap: () => _push(context, const CurrencySettingsPage()),
+                ),
+                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                _entry(
+                  Icons.blur_on,
+                  '液态玻璃',
+                  subtitle: '悬浮导航栏 / 玻璃材质 / 折射',
+                  onTap: () => _push(context, const LiquidGlassSettingsPage()),
                 ),
                 const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
                 // 偏好开关行：无跳转，右侧直接切换。
