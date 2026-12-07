@@ -195,6 +195,7 @@ class _AppBarGlassPainter extends CustomPainter {
     vec4(28, 0, 0, 0, 0);
     vec4(32, 0, 0, 0, 90);
     vec4(36, 1.05, 1.02, 0, 1);
+    vec4(40, (config.surfaceProfile / 100).clamp(0.0, 1.0), 0, 0, 0);
 
     shader.setImageSampler(0, image);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);

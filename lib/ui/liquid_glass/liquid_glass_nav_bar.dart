@@ -58,7 +58,6 @@ class LiquidGlassNavBar extends StatefulWidget {
   /// 底栏背后一条的实时捕获（MainShell 提供）。
   final GlassCaptureController? capture;
 
-
   @override
   State<LiquidGlassNavBar> createState() => _LiquidGlassNavBarState();
 }
@@ -312,9 +311,6 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                   ),
                 ),
 
-
-
-
                 Positioned.fromRect(
                   rect: geometry.barRect,
                   child: Listener(
@@ -331,8 +327,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                         ).shift(-geometry.barRect.topLeft);
                         final radius = lensLocal.height / 2;
                         final center = lensLocal.center;
-                        final scale =
-                            1 + 0.12 * _liftValue.clamp(0.0, 1.0);
+                        final scale = 1 + 0.12 * _liftValue.clamp(0.0, 1.0);
                         final magnify = Matrix4.identity()
                           ..translateByDouble(center.dx, center.dy, 0, 1)
                           ..scaleByDouble(scale, scale, 1, 1)
@@ -487,8 +482,6 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
     }
     return _GlassTier.blur;
   }
-
-
 }
 
 enum _GlassTier { snapshot, blur, none }
@@ -633,9 +626,7 @@ class _GlassShadowPainter extends CustomPainter {
     final clip = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & size)
-      ..addRRect(
-        RRect.fromRectAndRadius(bar, Radius.circular(bar.height / 2)),
-      );
+      ..addRRect(RRect.fromRectAndRadius(bar, Radius.circular(bar.height / 2)));
     final lens = this.lens;
     if (lens != null) {
       clip.addRRect(
@@ -645,26 +636,30 @@ class _GlassShadowPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(clip);
 
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        bar.shift(const Offset(0, 7)),
-        Radius.circular(bar.height / 2),
-      ),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.10)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+    // 阴影只向下打：从胶囊上半部以下开始渐入，到画布底部之前渐隐。
+    // 旧实现 blur(14) + 下移 7，模糊会向上、向下各溢出约 14px，而条带
+    // 上下留白只有 8/16px，于是上下都被硬裁成一条突兀的暗边。
+    final top = bar.top + bar.height * 0.35;
+    final room = math.max(0.0, size.height - bar.bottom);
+    final depth = math.max(4.0, math.min(26.0, room - 6.0));
+    final shadowRect = Rect.fromLTRB(
+      bar.left,
+      top,
+      bar.right,
+      bar.bottom + depth,
     );
-    if (lens != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          lens.shift(const Offset(0, 5)),
-          Radius.circular(lens.height / 2),
-        ),
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.06)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-    }
+    final shader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x00000000), Color(0x1A000000), Color(0x00000000)],
+      stops: [0.0, 0.58, 1.0],
+    ).createShader(shadowRect);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(shadowRect, Radius.circular(bar.height / 2)),
+      Paint()
+        ..shader = shader
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
     canvas.restore();
   }
 
@@ -683,9 +678,7 @@ class _SnapshotGlassPainter extends CustomPainter {
     required this.config,
     required this.geometry,
     required this.capture,
-  }) : super(
-         repaint: Listenable.merge([state._motion, capture.revision]),
-       );
+  }) : super(repaint: Listenable.merge([state._motion, capture.revision]));
 
   final _LiquidGlassNavBarState state;
   final GlassConfig config;
@@ -767,6 +760,7 @@ class _SnapshotGlassPainter extends CustomPainter {
     vec4(32, glow.dx, glow.dy, 0.55 * state._glowValue, 90);
     // 模糊已在捕获层烘好。
     vec4(36, 1.05, 1.02, 0, 1);
+    vec4(40, (config.surfaceProfile / 100).clamp(0.0, 1.0), 0, 0, 0);
 
     shader.setImageSampler(0, image);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
@@ -787,10 +781,8 @@ class _LensClipper extends CustomClipper<Path> {
   final double radius;
 
   @override
-  Path getClip(Size size) => Path()
-    ..addRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
-    );
+  Path getClip(Size size) =>
+      Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
 
   @override
   bool shouldReclip(covariant _LensClipper oldClipper) =>
@@ -808,9 +800,7 @@ class _OutsideLensClipper extends CustomClipper<Path> {
   Path getClip(Size size) => Path()
     ..fillType = PathFillType.evenOdd
     ..addRect(Offset.zero & size)
-    ..addRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
-    );
+    ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
 
   @override
   bool shouldReclip(covariant _OutsideLensClipper oldClipper) =>

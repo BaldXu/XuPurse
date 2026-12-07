@@ -256,13 +256,11 @@ class MainShellState extends ConsumerState<MainShell> {
     // 捕获图里没有页面背景（背景画在 body 之外），用当前主题的页面背景填底，
     // 这样玻璃在空背景上也和页面同色，不会变成一块白。
     _capture.backgroundColor =
-        ref.watch(themeProvider).current.background ??
-        const Color(0xFFF7F8F6);
+        ref.watch(themeProvider).current.background ?? const Color(0xFFF7F8F6);
     // 只订阅导航栏这一项：滑块/参数变化不会重建四个页面。
     final glassStyle = ref.watch(
       liquidGlassProvider.select(
-        (config) =>
-            config.enabled && config.navGlass ? config.navStyle : null,
+        (config) => config.enabled ? config.navStyle : null,
       ),
     );
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。

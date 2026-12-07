@@ -23,6 +23,7 @@ uniform vec4 uLensOptics;
 uniform vec4 uLensLight; // rim strength, rim width, tint alpha, top shine
 uniform vec4 uGlow;      // touch center x,y, strength, reach
 uniform vec4 uAdjust;    // saturation, contrast, blur radius, -
+uniform vec4 uProfile;   // surface profile: 0 = arc, 1 = flat-top droplet
 
 uniform sampler2D uTexture;
 
@@ -98,10 +99,21 @@ vec4 shade(
         sdRoundRect(local - vec2(0.0, e), halfSize, radius)
   ) + vec2(1e-5));
 
-  float bevel = max(optics.y, 0.001);
+  // 0.8 次幂让前 1/4 档的「开始变平」更容易看出来，同时保证 0/100
+  // 两端仍然精确落在圆弧 / 平顶液滴上。
+  float profile = pow(clamp(uProfile.x, 0.0, 1.0), 0.8);
+
+  // 曲面轮廓：0 保持原来的整圈圆弧斜面；越大斜面越窄，中间越接近平面。
+  // 这里只改变曲面的分布，不提高折射强度上限，避免变成「单纯加折射」。
+  float bevelScale = mix(1.0, 0.46, profile);
+  float bevel = max(optics.y * bevelScale, 0.001);
   float edge = clamp(inset / bevel, 0.0, 1.0);
-  // Strongest lensing at the rim, fading to none across the bevel.
-  float bend = circleMap(1.0 - edge);
+
+  // edge=0 在边缘，edge=1 在斜面内侧。圆弧曲线在边缘最陡；
+  // 平顶液滴用 (1-edge)^3：内侧以零斜率接到平台，边缘圆润地收住。
+  float arcProfile = circleMap(1.0 - edge);
+  float flatTopProfile = pow(max(1.0 - edge, 0.0), 3.0);
+  float bend = mix(arcProfile, flatTopProfile, profile);
   vec2 shift = -normal * (optics.z * bend);
 
   vec3 color = blurred(point + shift);
@@ -132,7 +144,12 @@ vec4 shade(
     0.0,
     1.0
   );
-  color = mix(color, vec3(1.0), 0.05 * (1.0 - vertical) * (1.0 - tint.a));
+  // 平顶时把顶部那层「整体渐变反光」收进上边缘，中间不再有一层薄薄的
+  // 拱形高光；圆弧档仍用原来的整面渐变，保证 0 档观感不变。
+  float topEdge = (1.0 - smoothstep(0.0, bevel, inset)) *
+      smoothstep(0.0, bevel * 2.0, halfSize.y - local.y);
+  float topVeil = mix(1.0 - vertical, topEdge, profile);
+  color = mix(color, vec3(1.0), 0.05 * topVeil * (1.0 - tint.a));
   vec3 surface = mix(color, tint.rgb, tint.a);
 
   vec2 lightDir = normalize(vec2(light.z, light.w));
@@ -140,9 +157,13 @@ vec4 shade(
   float rimBand = 1.0 - smoothstep(0.0, max(light.y, 0.5), inset);
   float rim = light.x * rimBand * pow(facing, 2.2);
   float hairline = exp(-pow(inset / 0.7, 2.0)) * (0.05 + 0.40 * pow(facing, 1.2));
-  float top = topShine *
-      clamp((halfSize.y - local.y) / max(halfSize.y, 1.0), 0.0, 1.0) *
-      (0.55 + 0.45 * facing);
+  float topSurface = clamp(
+    (halfSize.y - local.y) / max(halfSize.y, 1.0),
+    0.0,
+    1.0
+  );
+  float topShape = mix(topSurface, topEdge, profile);
+  float top = topShine * topShape * (0.55 + 0.45 * facing);
   float glow = glowStrength *
       (1.0 - smoothstep(0.0, max(uGlow.w, 1.0), length(point - uGlow.xy)));
   float bottomShade = 0.06 * rimBand *

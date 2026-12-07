@@ -43,11 +43,11 @@ class GlassConfig {
     this.lensHighlight = 0.60,
     this.lens = true,
     this.deform = 0.60,
+    this.surfaceProfile = 0,
     this.spring = 1.0,
     this.haptics = true,
     this.appBarGlass = false,
     this.cardGlass = false,
-    this.navGlass = true,
   });
 
   /// 默认值：悬浮 + 清透玻璃，浅色 UI 下白雾不重。
@@ -87,6 +87,12 @@ class GlassConfig {
   /// 镜片拉伸/挤压幅度（0 = 刚体）。
   final double deform;
 
+  /// 曲面轮廓（0..100）。
+  ///
+  /// 0 = 现在自研的圆弧形；越大中间越平、弯曲越集中在边缘，
+  /// 100 = 明显平顶的液滴。只改变曲面形状，不改变折射强度上限。
+  final double surfaceProfile;
+
   /// 弹簧刚度倍率（0.6..1.6）。
   final double spring;
 
@@ -98,9 +104,6 @@ class GlassConfig {
 
   /// 卡片是否使用液态玻璃。
   final bool cardGlass;
-
-  /// 导航栏是否使用液态玻璃（横条栏同样生效）。
-  final bool navGlass;
 
   GlassConfig copyWith({
     bool? enabled,
@@ -116,11 +119,11 @@ class GlassConfig {
     double? lensHighlight,
     bool? lens,
     double? deform,
+    double? surfaceProfile,
     double? spring,
     bool? haptics,
     bool? appBarGlass,
     bool? cardGlass,
-    bool? navGlass,
   }) {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
@@ -136,11 +139,11 @@ class GlassConfig {
       lensHighlight: lensHighlight ?? this.lensHighlight,
       lens: lens ?? this.lens,
       deform: deform ?? this.deform,
+      surfaceProfile: surfaceProfile ?? this.surfaceProfile,
       spring: spring ?? this.spring,
       haptics: haptics ?? this.haptics,
       appBarGlass: appBarGlass ?? this.appBarGlass,
       cardGlass: cardGlass ?? this.cardGlass,
-      navGlass: navGlass ?? this.navGlass,
     );
   }
 
@@ -158,11 +161,11 @@ class GlassConfig {
     'lensHighlight': lensHighlight,
     'lens': lens,
     'deform': deform,
+    'surfaceProfile': surfaceProfile,
     'spring': spring,
     'haptics': haptics,
     'appBarGlass': appBarGlass,
     'cardGlass': cardGlass,
-    'navGlass': navGlass,
   };
 
   static GlassConfig fromJson(Map<String, Object?> json) {
@@ -186,16 +189,28 @@ class GlassConfig {
       refraction: number('refraction', defaults.refraction).clamp(0, 1),
       dispersion: number('dispersion', defaults.dispersion).clamp(0, 1),
       highlight: number('highlight', defaults.highlight).clamp(0, 1),
-      lensRefraction: number('lensRefraction', defaults.lensRefraction).clamp(0, 1),
-      lensDispersion: number('lensDispersion', defaults.lensDispersion).clamp(0, 1),
-      lensHighlight: number('lensHighlight', defaults.lensHighlight).clamp(0, 1),
+      lensRefraction: number(
+        'lensRefraction',
+        defaults.lensRefraction,
+      ).clamp(0, 1),
+      lensDispersion: number(
+        'lensDispersion',
+        defaults.lensDispersion,
+      ).clamp(0, 1),
+      lensHighlight: number(
+        'lensHighlight',
+        defaults.lensHighlight,
+      ).clamp(0, 1),
       lens: json['lens'] as bool? ?? defaults.lens,
       deform: number('deform', defaults.deform).clamp(0, 1),
+      surfaceProfile: number(
+        'surfaceProfile',
+        defaults.surfaceProfile,
+      ).clamp(0, 100),
       spring: number('spring', defaults.spring).clamp(0.6, 1.6),
       haptics: json['haptics'] as bool? ?? defaults.haptics,
       appBarGlass: json['appBarGlass'] as bool? ?? defaults.appBarGlass,
       cardGlass: json['cardGlass'] as bool? ?? defaults.cardGlass,
-      navGlass: json['navGlass'] as bool? ?? defaults.navGlass,
     );
   }
 
@@ -215,11 +230,11 @@ class GlassConfig {
       other.lensHighlight == lensHighlight &&
       other.lens == lens &&
       other.deform == deform &&
+      other.surfaceProfile == surfaceProfile &&
       other.spring == spring &&
       other.haptics == haptics &&
       other.appBarGlass == appBarGlass &&
-      other.cardGlass == cardGlass &&
-      other.navGlass == navGlass;
+      other.cardGlass == cardGlass;
 
   @override
   int get hashCode => Object.hash(
@@ -236,10 +251,10 @@ class GlassConfig {
     lensHighlight,
     lens,
     deform,
+    surfaceProfile,
     spring,
     haptics,
     appBarGlass,
     cardGlass,
-    navGlass,
   );
 }
