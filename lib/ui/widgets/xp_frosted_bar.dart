@@ -32,17 +32,45 @@ class XpFrostedContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surface = ColoredBox(
+      color: Colors.white.withValues(alpha: alpha),
+      child: child,
+    );
+    // 页面转场（整页缩放/位移）期间不建 BackdropFilter。
+    //
+    // 转场时整棵路由被 Transform 包裹，滤镜的背板不再只是「栏后一条」；
+    // 一旦页面上还有逐帧合成的玻璃层（液态玻璃底栏的 GlassCaptureHost 会在
+    // 合成阶段 toImageSync 把这一帧提前拍平），BackdropFilter(BlendMode.src)
+    // 就会把整页替换成模糊副本——表现为二级页返回一级页时整屏闪一下
+    // （2026-12-07 真机抓帧定位：液态玻璃底栏 + 磨砂标题栏同时开才复现）。
+    // 转场只有 400ms，且磨砂栏下基本是页面底色，这期间退化成纯半透明白
+    // 肉眼无差，转场结束立刻挂回模糊。
+    final route = ModalRoute.of(context);
+    final animation = route?.animation;
+    final secondaryAnimation = route?.secondaryAnimation;
     return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        blendMode: BlendMode.src,
-        child: ColoredBox(
-          color: Colors.white.withValues(alpha: alpha),
-          child: child,
-        ),
-      ),
+      child: animation == null
+          ? _blurred(surface)
+          : AnimatedBuilder(
+              animation: secondaryAnimation == null
+                  ? animation
+                  : Listenable.merge([animation, secondaryAnimation]),
+              child: surface,
+              builder: (context, child) {
+                final busy =
+                    animation.isAnimating ||
+                    (secondaryAnimation?.isAnimating ?? false);
+                return busy ? child! : _blurred(child!);
+              },
+            ),
     );
   }
+
+  Widget _blurred(Widget child) => BackdropFilter(
+    filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+    blendMode: BlendMode.src,
+    child: child,
+  );
 }
 
 /// 磨砂/玻璃壳:把任意 [PreferredSizeWidget](通常是 [AppBar])包成栏目。

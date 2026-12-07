@@ -55,11 +55,18 @@ class GlassCaptureHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 页面转场动画期间暂停捕获：合成阶段里的 toImageSync 会把这一帧提前
+    // 拍平，和页面里的 BackdropFilter（磨砂标题栏/磨砂卡片）叠加时会把整页
+    // 换成模糊副本（二级页返回时整屏闪一下的根因之一）。转场只有 400ms，
+    // 这期间底栏沿用上一帧的捕获图，肉眼看不出；转场结束立刻恢复。
+    final route = ModalRoute.of(context);
     return _GlassHost(
       controller: controller,
       stripHeight: stripHeight,
       captureTop: captureTop,
       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      routeAnimation: route?.animation,
+      routeSecondaryAnimation: route?.secondaryAnimation,
       child: child,
     );
   }
@@ -71,6 +78,8 @@ class _GlassHost extends SingleChildRenderObjectWidget {
     required this.stripHeight,
     required this.captureTop,
     required this.devicePixelRatio,
+    required this.routeAnimation,
+    required this.routeSecondaryAnimation,
     required Widget super.child,
   });
 
@@ -79,12 +88,18 @@ class _GlassHost extends SingleChildRenderObjectWidget {
   final bool captureTop;
   final double devicePixelRatio;
 
+  /// 本页所在路由的转场动画；正在播放时不捕获。
+  final Animation<double>? routeAnimation;
+  final Animation<double>? routeSecondaryAnimation;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderGlassHost(
     controller: controller,
     stripHeight: stripHeight,
     captureTop: captureTop,
     devicePixelRatio: devicePixelRatio,
+    routeAnimation: routeAnimation,
+    routeSecondaryAnimation: routeSecondaryAnimation,
   );
 
   @override
@@ -93,7 +108,9 @@ class _GlassHost extends SingleChildRenderObjectWidget {
       ..controller = controller
       ..stripHeight = stripHeight
       ..captureTop = captureTop
-      ..devicePixelRatio = devicePixelRatio;
+      ..devicePixelRatio = devicePixelRatio
+      ..routeAnimation = routeAnimation
+      ..routeSecondaryAnimation = routeSecondaryAnimation;
   }
 }
 
@@ -103,16 +120,22 @@ class _RenderGlassHost extends RenderProxyBox {
     required double stripHeight,
     required bool captureTop,
     required double devicePixelRatio,
+    Animation<double>? routeAnimation,
+    Animation<double>? routeSecondaryAnimation,
   }) : _controller = controller,
        _stripHeight = stripHeight,
        _captureTop = captureTop,
-       _devicePixelRatio = devicePixelRatio;
+       _devicePixelRatio = devicePixelRatio,
+       _routeAnimation = routeAnimation,
+       _routeSecondaryAnimation = routeSecondaryAnimation;
 
   final LayerHandle<_GlassHostLayer> _layer = LayerHandle<_GlassHostLayer>();
   GlassCaptureController _controller;
   double _stripHeight;
   bool _captureTop;
   double _devicePixelRatio;
+  Animation<double>? _routeAnimation;
+  Animation<double>? _routeSecondaryAnimation;
 
   set controller(GlassCaptureController value) {
     if (identical(value, _controller)) {
@@ -146,6 +169,20 @@ class _RenderGlassHost extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  set routeAnimation(Animation<double>? value) {
+    if (identical(value, _routeAnimation)) {
+      return;
+    }
+    _routeAnimation = value;
+  }
+
+  set routeSecondaryAnimation(Animation<double>? value) {
+    if (identical(value, _routeSecondaryAnimation)) {
+      return;
+    }
+    _routeSecondaryAnimation = value;
+  }
+
   @override
   bool get alwaysNeedsCompositing => true;
 
@@ -157,6 +194,8 @@ class _RenderGlassHost extends RenderProxyBox {
       ..stripHeight = _stripHeight
       ..captureTop = _captureTop
       ..devicePixelRatio = _devicePixelRatio
+      ..routeAnimation = _routeAnimation
+      ..routeSecondaryAnimation = _routeSecondaryAnimation
       ..origin = offset
       ..hostSize = size;
     context.pushLayer(layer, super.paint, offset);
@@ -175,8 +214,17 @@ class _GlassHostLayer extends ContainerLayer {
   double stripHeight = 0;
   bool captureTop = false;
   double devicePixelRatio = 1;
+
+  /// 本页所在路由的转场动画：正在播放时本帧不捕获，沿用上一帧的图。
+  /// （判定放在 addToScene 里，不依赖宿主是否重绘。）
+  Animation<double>? routeAnimation;
+  Animation<double>? routeSecondaryAnimation;
   Offset origin = Offset.zero;
   Size hostSize = Size.zero;
+
+  bool get _routeTransitionRunning =>
+      (routeAnimation?.isAnimating ?? false) ||
+      (routeSecondaryAnimation?.isAnimating ?? false);
 
   @override
   void addToScene(ui.SceneBuilder builder) {
@@ -186,7 +234,8 @@ class _GlassHostLayer extends ContainerLayer {
 
   void _capture() {
     final controller = this.controller;
-    if (controller == null ||
+    if (_routeTransitionRunning ||
+        controller == null ||
         hostSize.isEmpty ||
         stripHeight <= 0.1 ||
         stripHeight > hostSize.height + 0.5) {
