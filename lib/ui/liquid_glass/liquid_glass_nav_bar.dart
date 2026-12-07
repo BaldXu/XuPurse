@@ -761,6 +761,7 @@ class _SnapshotGlassPainter extends CustomPainter {
     // 模糊已在捕获层烘好。
     vec4(36, 1.05, 1.02, 0, 1);
     vec4(40, (config.surfaceProfile / 100).clamp(0.0, 1.0), 0, 0, 0);
+    vec4(44, config.surfaceReflection, config.reflectionRange, 0, 0);
 
     shader.setImageSampler(0, image);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);

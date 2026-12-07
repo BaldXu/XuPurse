@@ -43,6 +43,8 @@ class _LiquidGlassSettingsPageState
         refraction: clear ? 0.50 : 0.30,
         dispersion: clear ? 0.25 : 0.15,
         highlight: clear ? 0.50 : 0.45,
+        surfaceReflection: clear ? 0.55 : 0.35,
+        reflectionRange: clear ? 0.55 : 0.70,
       );
     }
 
@@ -223,6 +225,48 @@ class _LiquidGlassSettingsPageState
                     onChanged: (value) =>
                         update(config.copyWith(surfaceProfile: value)),
                   ),
+                  const XpParamDivider(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      XpSpacing.l,
+                      XpSpacing.s,
+                      XpSpacing.l,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '表面反射',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '跟随曲面轮廓联动；平坦中心不覆盖白色，反射聚在曲面带。',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _SliderRow(
+                    label: '反射强度',
+                    value: config.surfaceReflection,
+                    min: 0,
+                    max: 1,
+                    valueText: '${(config.surfaceReflection * 100).round()}%',
+                    onChanged: (value) =>
+                        update(config.copyWith(surfaceReflection: value)),
+                  ),
+                  _SliderRow(
+                    label: '反射范围',
+                    value: config.reflectionRange,
+                    min: 0,
+                    max: 1,
+                    valueText: '${(config.reflectionRange * 100).round()}%',
+                    onChanged: (value) =>
+                        update(config.copyWith(reflectionRange: value)),
+                  ),
                 ],
               ),
             ),
@@ -331,9 +375,9 @@ class _LiquidGlassSettingsPageState
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: XpSpacing.xs),
               child: Text(
-                'Web / 桌面端（Skia）没有 ImageFilter.shader，曲面轮廓、折射与'
-                '色散都不生效，只能看到模糊、白雾与高光；Android / iOS（Impeller）'
-                '会显示完整效果。',
+                'Web / 桌面端（Skia）没有 ImageFilter.shader，曲面轮廓、表面反射、'
+                '折射与色散都不生效，只能看到模糊、白雾与高光；Android / iOS'
+                '（Impeller）会显示完整效果。',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

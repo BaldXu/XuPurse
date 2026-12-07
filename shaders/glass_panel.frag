@@ -24,6 +24,7 @@ uniform vec4 uLensLight; // rim strength, rim width, tint alpha, top shine
 uniform vec4 uGlow;      // touch center x,y, strength, reach
 uniform vec4 uAdjust;    // saturation, contrast, blur radius, -
 uniform vec4 uProfile;   // surface profile: 0 = arc, 1 = flat-top droplet
+uniform vec4 uReflect;   // reflection strength, reflection range, -, -
 
 uniform sampler2D uTexture;
 
@@ -49,6 +50,22 @@ vec4 pageAt(vec2 point) {
 
 vec3 straight(vec4 color) {
   return color.a > 0.001 ? color.rgb / color.a : color.rgb;
+}
+
+// Soft studio environment for the glass surface reflection. Analytic, so the
+// reflection costs no extra texture fetch.
+vec3 environment(vec3 direction) {
+  float up = clamp(0.5 - direction.y * 0.5, 0.0, 1.0);
+  vec3 floorColor = vec3(0.33, 0.37, 0.47);
+  vec3 horizon = vec3(0.72, 0.78, 0.90);
+  vec3 sky = vec3(0.98, 0.99, 1.0);
+  vec3 color = mix(floorColor, horizon, smoothstep(0.0, 0.55, up));
+  color = mix(color, sky, smoothstep(0.50, 1.0, up));
+  float window = smoothstep(0.56, 0.70, up) *
+      (1.0 - smoothstep(0.78, 0.94, up));
+  color += vec3(0.22, 0.25, 0.30) * window;
+  color += vec3(0.03, 0.045, 0.075) * clamp(direction.x, 0.0, 1.0);
+  return color;
 }
 
 vec3 blurred(vec2 point) {
@@ -152,11 +169,58 @@ vec4 shade(
   color = mix(color, vec3(1.0), 0.05 * topVeil * (1.0 - tint.a));
   vec3 surface = mix(color, tint.rgb, tint.a);
 
-  vec2 lightDir = normalize(vec2(light.z, light.w));
+  // 表面反射：法线由和折射同一套 bend/bevel 推出，所以反射带会随
+  // 曲面轮廓一起变宽/收窄；中间平台 bend=0，fresnel=0，不会糊上一层白。
+  float reflectionStrength = clamp(uReflect.x, 0.0, 1.0);
+  if (reflectionStrength > 0.001) {
+    float reflectionRange = clamp(uReflect.y, 0.0, 1.0);
+    // 把 bend 稍微软化，让反射覆盖整个斜面而不只贴在最外一圈；
+    // 形状仍由 profile/bevel 控制，不会和折射呈现两套曲面。
+    float reflectBend = pow(
+      clamp(bend, 0.0, 1.0),
+      mix(1.0, 0.45, reflectionRange)
+    );
+    float slope = sqrt(reflectBend) * 2.8;
+    vec3 surfaceNormal = normalize(vec3(normal * slope, 1.0));
+    vec3 viewDirection = vec3(0.0, 0.0, 1.0);
+    vec3 mirror = reflect(-viewDirection, surfaceNormal);
+    // 主光压低一点：高光落在斜面肩部，而不是只擦过最外一圈。
+    vec3 lightDirection = normalize(vec3(uBarLight.zw, 0.55));
+    vec3 halfDirection = normalize(viewDirection + lightDirection);
+    float fresnel = pow(1.0 - clamp(surfaceNormal.z, 0.0, 1.0), 1.5);
+    float specularTight = pow(
+      max(dot(surfaceNormal, halfDirection), 0.0),
+      22.0
+    );
+    float specularSoft = pow(
+      max(dot(surfaceNormal, halfDirection), 0.0),
+      5.0
+    );
+    vec3 reflectedEnvironment = environment(mirror);
+    float reflectWidth = bevel * mix(0.9, 2.0, reflectionRange);
+    float reflectMask = 1.0 -
+        smoothstep(0.0, max(reflectWidth, 0.5), inset);
+    float weight = reflectionStrength * fresnel;
+    surface = mix(
+      surface,
+      reflectedEnvironment,
+      clamp(weight * 0.70, 0.0, 0.70)
+    );
+    surface += vec3(1.0) *
+        (specularTight * 1.10 + specularSoft * 0.22) * weight;
+    // 非常克制的内部环境反射：只在曲面带内加一点冷调亮度，不覆盖平台。
+    surface += reflectedEnvironment * (0.05 * reflectionStrength * reflectMask);
+  }
+
+  // 主光方向统一用底栏的灯光，镜片也共用，避免镜片高光跟着内部参数乱跑。
+  vec2 lightDir = normalize(uBarLight.zw + vec2(1e-5));
   float facing = clamp(dot(normal, lightDir), 0.0, 1.0);
   float rimBand = 1.0 - smoothstep(0.0, max(light.y, 0.5), inset);
-  float rim = light.x * rimBand * pow(facing, 2.2);
-  float hairline = exp(-pow(inset / 0.7, 2.0)) * (0.05 + 0.40 * pow(facing, 1.2));
+  // 反射越强，越少依赖原来那圈均匀的白色描边；让方向性的反射接管边缘。
+  float legacyHighlight = mix(1.0, 0.62, reflectionStrength);
+  float rim = light.x * rimBand * pow(facing, 2.2) * legacyHighlight;
+  float hairline = exp(-pow(inset / 0.7, 2.0)) *
+      (0.05 + 0.40 * pow(facing, 1.2)) * legacyHighlight;
   float topSurface = clamp(
     (halfSize.y - local.y) / max(halfSize.y, 1.0),
     0.0,

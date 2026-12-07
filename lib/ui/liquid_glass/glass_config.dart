@@ -44,6 +44,8 @@ class GlassConfig {
     this.lens = true,
     this.deform = 0.60,
     this.surfaceProfile = 0,
+    this.surfaceReflection = 0.55,
+    this.reflectionRange = 0.55,
     this.spring = 1.0,
     this.haptics = true,
     this.appBarGlass = false,
@@ -93,6 +95,14 @@ class GlassConfig {
   /// 100 = 明显平顶的液滴。只改变曲面形状，不改变折射强度上限。
   final double surfaceProfile;
 
+  /// 表面反射强度（0..1）。
+  ///
+  /// 与曲面轮廓共用同一套斜面数据：圆弧档反射带较宽，平顶档收在边缘。
+  final double surfaceReflection;
+
+  /// 表面反射范围（0..1）：越大反射越往平台内侧铺开。
+  final double reflectionRange;
+
   /// 弹簧刚度倍率（0.6..1.6）。
   final double spring;
 
@@ -120,6 +130,8 @@ class GlassConfig {
     bool? lens,
     double? deform,
     double? surfaceProfile,
+    double? surfaceReflection,
+    double? reflectionRange,
     double? spring,
     bool? haptics,
     bool? appBarGlass,
@@ -140,6 +152,8 @@ class GlassConfig {
       lens: lens ?? this.lens,
       deform: deform ?? this.deform,
       surfaceProfile: surfaceProfile ?? this.surfaceProfile,
+      surfaceReflection: surfaceReflection ?? this.surfaceReflection,
+      reflectionRange: reflectionRange ?? this.reflectionRange,
       spring: spring ?? this.spring,
       haptics: haptics ?? this.haptics,
       appBarGlass: appBarGlass ?? this.appBarGlass,
@@ -162,6 +176,8 @@ class GlassConfig {
     'lens': lens,
     'deform': deform,
     'surfaceProfile': surfaceProfile,
+    'surfaceReflection': surfaceReflection,
+    'reflectionRange': reflectionRange,
     'spring': spring,
     'haptics': haptics,
     'appBarGlass': appBarGlass,
@@ -207,6 +223,14 @@ class GlassConfig {
         'surfaceProfile',
         defaults.surfaceProfile,
       ).clamp(0, 100),
+      surfaceReflection: number(
+        'surfaceReflection',
+        defaults.surfaceReflection,
+      ).clamp(0, 1),
+      reflectionRange: number(
+        'reflectionRange',
+        defaults.reflectionRange,
+      ).clamp(0, 1),
       spring: number('spring', defaults.spring).clamp(0.6, 1.6),
       haptics: json['haptics'] as bool? ?? defaults.haptics,
       appBarGlass: json['appBarGlass'] as bool? ?? defaults.appBarGlass,
@@ -231,6 +255,8 @@ class GlassConfig {
       other.lens == lens &&
       other.deform == deform &&
       other.surfaceProfile == surfaceProfile &&
+      other.surfaceReflection == surfaceReflection &&
+      other.reflectionRange == reflectionRange &&
       other.spring == spring &&
       other.haptics == haptics &&
       other.appBarGlass == appBarGlass &&
@@ -252,6 +278,8 @@ class GlassConfig {
     lens,
     deform,
     surfaceProfile,
+    surfaceReflection,
+    reflectionRange,
     spring,
     haptics,
     appBarGlass,
