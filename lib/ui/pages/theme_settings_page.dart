@@ -972,16 +972,22 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
 
   Widget _buildLiquidGlassSection() {
     final glass = ref.watch(liquidGlassProvider);
-    final floating = glass.enabled && glass.navStyle == GlassNavStyle.floating;
+    final floating = glass.navStyle == GlassNavStyle.floating;
+    final String subtitle;
+    if (!floating) {
+      subtitle = '横条导航栏 · 不叠加液态玻璃，只跟随磨砂玻璃开关';
+    } else if (glass.enabled) {
+      subtitle = '悬浮导航栏 · ${glass.style.label} · 折射、液滴与高光可调';
+    } else {
+      subtitle = '悬浮导航栏 · 磨砂胶囊（液态玻璃已关闭）';
+    }
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: XpParamRow(
         leadingIcon: Icons.blur_on,
         label: '液态玻璃 / 磨砂',
-        subtitle: floating
-            ? '悬浮导航栏 · ${glass.style.label} · 折射、液滴与高光可调'
-            : '横条导航栏 · 使用原本样式，无液滴效果',
+        subtitle: subtitle,
         value: glass.enabled ? '已开启' : '已关闭',
         onTap: () => Navigator.of(
           context,

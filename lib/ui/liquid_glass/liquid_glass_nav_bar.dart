@@ -11,6 +11,7 @@ import 'glass_config.dart';
 import 'glass_geometry.dart';
 import 'glass_program.dart';
 import 'glass_spring.dart';
+import '../widgets/xp_frosted_bar.dart';
 
 /// 一个导航项。
 @immutable
@@ -26,13 +27,15 @@ class LiquidGlassNavItem {
   final String label;
 }
 
-/// 悬浮液态玻璃底栏（正式版）。
+/// 悬浮底栏（正式版）。
 ///
-/// 渲染分三档：
+/// 渲染分四档：
 /// - 捕获层可用（移动端）：`GlassCaptureHost` 每帧在合成阶段把底栏背后一条
 ///   重画成已模糊的离屏图，本组件用 [GlassProgram] 采样它，做折射/色散/高光；
 /// - Web / 无着色器：退化为 `BackdropFilter` + 白雾 + 描边高光，不弯曲；
-/// - 关闭总开关：退回实心胶囊。
+/// - 关闭液态玻璃总开关：**保持同一胶囊形态**，退化为磨砂胶囊
+///   （`XpFrostedContainer`，固定白色高斯模糊，与全站磨砂栏同款）。
+///   注意别再退化成实心胶囊或横条导航栏——那会让「悬浮 + 关闭」变成另一种栏。
 ///
 /// 交互：点击/按住拖动跟手、松手按速度投影吸附、边界橡皮筋、跨 tab 触感，
 /// 页面切换只通过 [onIndexChanged] 通知，拖动过程中不重建页面。
@@ -322,6 +325,11 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                     child: AnimatedBuilder(
                       animation: _motion,
                       builder: (context, child) {
+                        // 液态玻璃关闭时不做镜片放大/裁切：图标原样绘制，
+                        // 只有后面那层磨砂胶囊和选中药丸在动。
+                        if (!widget.config.enabled) {
+                          return child!;
+                        }
                         final lensLocal = _lensAt(
                           geometry,
                         ).shift(-geometry.barRect.topLeft);
@@ -416,23 +424,29 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
       }
     }
 
-    if (tier == _GlassTier.none) {
+    if (tier == _GlassTier.frosted) {
+      final scheme = Theme.of(context).colorScheme;
+      final barRadius = BorderRadius.circular(geometry.barHeight / 2);
       return Stack(
         children: [
           Positioned.fill(child: shadow),
+          // 磨砂胶囊：和全站磨砂栏同一套固定白色高斯模糊（XpFrostedContainer），
+          // 只是裁成胶囊形状；不建折射着色器、不采样捕获图。
           Positioned.fromRect(
             rect: geometry.barRect,
-            child: _SolidCapsule(
-              height: geometry.barHeight,
-              color: Theme.of(context).colorScheme.surface,
+            child: ClipRRect(
+              borderRadius: barRadius,
+              child: const XpFrostedContainer(sigma: 18),
             ),
           ),
           if (widget.config.lens)
             Positioned.fromRect(
               rect: lens,
-              child: _SolidCapsule(
-                height: lens.height,
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(lens.height / 2),
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.88),
+                ),
               ),
             ),
         ],
@@ -472,7 +486,8 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
 
   _GlassTier get _tier {
     if (!widget.config.enabled) {
-      return _GlassTier.none;
+      // 关闭液态玻璃 ≠ 换成横条栏：保持悬浮胶囊，退化为磨砂材质。
+      return _GlassTier.frosted;
     }
     // 折射用「静止截图 + 画笔着色器」，坐标完全可控；滚动中或没有截图时
     // 退回模糊胶囊，避免逐帧截图。
@@ -484,7 +499,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
   }
 }
 
-enum _GlassTier { snapshot, blur, none }
+enum _GlassTier { snapshot, blur, frosted }
 
 class _NavItemView extends StatelessWidget {
   const _NavItemView({
@@ -595,21 +610,6 @@ class _TintCapsule extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.35 + 0.4 * highlight),
         ),
       ),
-    );
-  }
-}
-
-class _SolidCapsule extends StatelessWidget {
-  const _SolidCapsule({required this.height, required this.color});
-
-  final double height;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(height / 2);
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: radius, color: color),
     );
   }
 }

@@ -87,12 +87,34 @@ class _LiquidGlassSettingsPageState
                   Text(
                     config.navStyle == GlassNavStyle.floating
                         ? '悬浮胶囊实时采样背景，下面的材质与曲面参数只对它生效。'
-                        : '使用以前的横条底部导航栏；液态玻璃不生效，下面的设置会隐藏。',
+                        : '使用以前的横条底部导航栏；它不叠加液态玻璃，只跟随「磨砂玻璃」总开关。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          // 总开关两种形态都保留（横条下置灰），避免切换样式时开关整块消失。
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: XpParamRow(
+              label: '液态玻璃',
+              subtitle: config.navStyle == GlassNavStyle.classic
+                  ? '横条导航栏不使用液态玻璃；切回「悬浮导航栏」后按此开关生效'
+                  : config.enabled
+                  ? '悬浮胶囊内实时折射背景，可调下面的材质与曲面参数'
+                  : '已关闭：底栏退回同形态的磨砂胶囊，不建折射着色器',
+              leadingIcon: Icons.blur_on,
+              showChevron: false,
+              valueWidget: Switch(
+                value: config.enabled,
+                onChanged: config.navStyle == GlassNavStyle.classic
+                    ? null
+                    : (value) => update(config.copyWith(enabled: value)),
               ),
             ),
           ),
@@ -109,21 +131,6 @@ class _LiquidGlassSettingsPageState
               ),
             ),
           ] else ...[
-            const SizedBox(height: XpSpacing.m),
-            XpCard(
-              padding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: XpParamRow(
-                label: '液态玻璃',
-                subtitle: '关闭后底栏退回实心胶囊，不创建模糊层',
-                leadingIcon: Icons.blur_on,
-                showChevron: false,
-                valueWidget: Switch(
-                  value: config.enabled,
-                  onChanged: (value) => update(config.copyWith(enabled: value)),
-                ),
-              ),
-            ),
             const SizedBox(height: XpSpacing.m),
             _PreviewCard(
               config: config,

@@ -8,11 +8,11 @@ import '../layout/lazy_indexed_stack.dart';
 import '../liquid_glass/glass_capture_host.dart';
 import '../liquid_glass/glass_config.dart';
 import '../liquid_glass/liquid_glass_nav_bar.dart';
-import '../liquid_glass/liquid_glass_surface.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_fab.dart';
+import '../widgets/xp_frosted_bar.dart';
 import 'accounts_page.dart';
 import 'bookkeeping_page.dart';
 import 'home_page.dart';
@@ -22,13 +22,19 @@ import 'statistics_page.dart';
 /// 主导航壳：明细 / 资产 / 统计 / 我的。
 ///
 /// IndexedStack 保持各页状态。自适应：
-/// - 窄屏（手机竖屏）：液态玻璃悬浮胶囊，或原来的横条 NavigationBar
+/// - 窄屏（手机竖屏）：悬浮胶囊，或原来的横条 NavigationBar
 ///   （设置 → 液态玻璃 → 导航栏样式）；
 /// - 宽屏（桌面横屏）：左侧带文字标签的宽侧栏。
 ///
-/// 悬浮模式下页面 body 包一层 [GlassCaptureHost]：每帧在合成阶段把底栏
-/// 背后的一条重画成模糊图，底栏着色器直接采样。滚动时背景是实时的，
-/// 不会出现上一页残留或明显滞后。
+/// **形态与液态玻璃开关相互正交**（2026-12 修正）：
+/// - 悬浮胶囊：液态玻璃开 = 折射玻璃；关 = 同一胶囊形态的磨砂玻璃。
+///   关掉液态玻璃不再回退成横条栏（以前是 `enabled ? navStyle : null`，
+///   于是「悬浮 + 关闭」被错误地渲染成横条栏）。
+/// - 横条导航栏：永远不叠加液态玻璃，只跟随「磨砂玻璃」总开关。
+///
+/// 悬浮 + 液态玻璃开时页面 body 包一层 [GlassCaptureHost]：每帧在合成阶段
+/// 把底栏背后的一条重画成模糊图，底栏着色器直接采样。滚动时背景是实时的，
+/// 不会出现上一页残留或明显滞后。磨砂胶囊只用 `BackdropFilter`，不需要捕获。
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -180,16 +186,20 @@ class MainShellState extends ConsumerState<MainShell> {
     );
   }
 
-  /// 窄屏：液态玻璃悬浮胶囊，或横条导航栏（横条也可以套液态玻璃）。
-  Widget _buildNarrow(GlassNavStyle? glassStyle) {
+  /// 窄屏：悬浮胶囊（玻璃或磨砂）或原来的横条导航栏。
+  Widget _buildNarrow({
+    required GlassNavStyle navStyle,
+    required bool glassEnabled,
+    required bool classicFrosted,
+  }) {
     final body = LazyIndexedStack(index: _index, pages: _pages);
-    final floating = glassStyle == GlassNavStyle.floating;
-    final classicGlass = glassStyle == GlassNavStyle.classic;
+    final floating = navStyle == GlassNavStyle.floating;
     return Scaffold(
-      // 玻璃覆盖在内容之上；Scaffold 会把底部栏高度注入 body 的
-      // MediaQuery.padding.bottom，页面现有的底部安全距会自动生效。
-      extendBody: floating || classicGlass,
-      body: floating
+      // 悬浮胶囊与磨砂横条都覆盖在内容之上；Scaffold 会把底部栏高度注入
+      // body 的 MediaQuery.padding.bottom，页面现有的底部安全距会自动生效。
+      extendBody: floating || classicFrosted,
+      body: floating && glassEnabled
+          // 捕获层只给折射着色器用；磨砂胶囊直接 BackdropFilter 即可。
           ? GlassCaptureHost(
               controller: _capture,
               stripHeight: _stripHeight,
@@ -198,12 +208,14 @@ class MainShellState extends ConsumerState<MainShell> {
           : body,
       bottomNavigationBar: floating
           ? _buildGlassNav()
-          : _buildClassicNav(glass: classicGlass),
+          : _buildClassicNav(frosted: classicFrosted),
       floatingActionButton: _index == 0 ? _buildFab() : null,
     );
   }
 
-  /// 悬浮液态玻璃导航栏：只订阅玻璃配置，拖滑块时只重建这颗子树。
+  /// 悬浮胶囊：液态玻璃开时是折射玻璃，关时由 [LiquidGlassNavBar] 退化为
+  /// 同形态的磨砂胶囊（不再换成横条栏，见类注释）。
+  /// 只订阅玻璃配置，拖滑块时只重建这颗子树。
   Widget _buildGlassNav() {
     return Consumer(
       builder: (context, ref, _) {
@@ -219,13 +231,14 @@ class MainShellState extends ConsumerState<MainShell> {
     );
   }
 
-  /// 原来的横条底部导航栏；[glass] 为 true 时套一层液态玻璃。
-  Widget _buildClassicNav({required bool glass}) {
+  /// 原来的横条底部导航栏：**不叠加液态玻璃**，只跟随磨砂玻璃总开关。
+  Widget _buildClassicNav({required bool frosted}) {
     final nav = NavigationBar(
       selectedIndex: _index,
       onDestinationSelected: _selectTab,
-      backgroundColor: glass ? Colors.transparent : null,
-      elevation: glass ? 0 : null,
+      backgroundColor: frosted ? Colors.transparent : null,
+      surfaceTintColor: frosted ? Colors.transparent : null,
+      elevation: frosted ? 0 : null,
       destinations: [
         for (var i = 0; i < _labels.length; i++)
           NavigationDestination(
@@ -235,20 +248,10 @@ class MainShellState extends ConsumerState<MainShell> {
           ),
       ],
     );
-    if (!glass) {
+    if (!frosted) {
       return nav;
     }
-    return Consumer(
-      builder: (context, ref, _) {
-        final config = ref.watch(liquidGlassProvider);
-        return LiquidGlassSurface(
-          config: config,
-          shape: const RoundedRectangleBorder(),
-          minTint: 0.25,
-          child: nav,
-        );
-      },
-    );
+    return RepaintBoundary(child: XpFrostedContainer(child: nav));
   }
 
   @override
@@ -257,17 +260,27 @@ class MainShellState extends ConsumerState<MainShell> {
     // 这样玻璃在空背景上也和页面同色，不会变成一块白。
     _capture.backgroundColor =
         ref.watch(themeProvider).current.background ?? const Color(0xFFF7F8F6);
-    // 只订阅导航栏这一项：滑块/参数变化不会重建四个页面。
-    final glassStyle = ref.watch(
-      liquidGlassProvider.select(
-        (config) => config.enabled ? config.navStyle : null,
-      ),
+    // 只订阅导航栏相关项：滑块/参数变化不会重建四个页面。
+    final navStyle = ref.watch(
+      liquidGlassProvider.select((config) => config.navStyle),
+    );
+    final glassEnabled = ref.watch(
+      liquidGlassProvider.select((config) => config.enabled),
+    );
+    final classicFrosted = ref.watch(
+      frostedGlassProvider.select((state) => state.barsOn),
     );
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kWideBreakpoint;
-        return wide ? _buildWide() : _buildNarrow(glassStyle);
+        return wide
+            ? _buildWide()
+            : _buildNarrow(
+                navStyle: navStyle,
+                glassEnabled: glassEnabled,
+                classicFrosted: classicFrosted,
+              );
       },
     );
   }
