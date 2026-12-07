@@ -10,6 +10,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_markdown.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 
@@ -117,6 +118,62 @@ class _AboutPageState extends ConsumerState<AboutPage>
     if (!found) showXpSnack(context, '已是最新版本');
   }
 
+  /// 「版本特性说明」：把 Release 正文（Markdown）放进只读弹窗。
+  ///
+  /// 正文随检查更新的那次 GitHub 请求一起返回（`AppRelease.body`），
+  /// 点开不再发网络请求；没写正文时给一句兜底文案。
+  Future<void> _showReleaseNotes() async {
+    final release = ref.read(updateProvider).release;
+    if (release == null) return;
+    final body = release.body.trim();
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    await showXpDialog<void>(
+      context: context,
+      title: '${release.displayVersion} 版本特性',
+      maxWidth: 440,
+      contentWidget: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        ),
+        child: SelectionArea(
+          child: SingleChildScrollView(
+            child: body.isEmpty
+                ? Text(
+                    '该版本没有提供更新说明，可点下方「打开发布页」查看完整内容。',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                : XpMarkdown(data: body),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            Navigator.pop(context);
+            final ok = await ref
+                .read(updateProvider.notifier)
+                .openReleasePageInBrowser();
+            if (!ok && mounted) {
+              showXpSnack(
+                context,
+                '打开发布页失败，请手动访问 GitHub Releases',
+                error: true,
+              );
+            }
+          },
+          child: const Text('打开发布页'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('知道了'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -181,6 +238,7 @@ class _AboutPageState extends ConsumerState<AboutPage>
                       currentVersion: _version,
                       onDownload: _onDownload,
                       onInstall: _onInstall,
+                      onShowNotes: _showReleaseNotes,
                     )
                   else
                     Text(
@@ -208,12 +266,14 @@ class _UpdateCard extends StatelessWidget {
     required this.currentVersion,
     required this.onDownload,
     required this.onInstall,
+    required this.onShowNotes,
   });
 
   final UpdateState update;
   final String currentVersion;
   final Future<void> Function() onDownload;
   final Future<void> Function() onInstall;
+  final VoidCallback onShowNotes;
 
   @override
   Widget build(BuildContext context) {
@@ -274,6 +334,37 @@ class _UpdateCard extends StatelessWidget {
             const SizedBox(height: XpSpacing.xs),
             _InfoRow(label: '安装包大小', value: _formatSize(update.total)),
           ],
+          const SizedBox(height: XpSpacing.s),
+          // 「版本特性说明」：整行可点，打开 Release 正文弹窗。
+          InkWell(
+            onTap: onShowNotes,
+            borderRadius: BorderRadius.circular(XpRadius.s),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: XpSpacing.xs),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.article_outlined,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '版本特性说明',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: XpSpacing.xl),
           if (downloading) ...[
             ClipRRect(

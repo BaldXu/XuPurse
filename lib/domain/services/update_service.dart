@@ -34,6 +34,7 @@ class AppRelease {
     this.apkUrl,
     this.apkSize = 0,
     this.title = '',
+    this.body = '',
     this.publishedAt,
   });
 
@@ -54,6 +55,9 @@ class AppRelease {
 
   /// 发布标题（如「v0.5.0 — 检查更新」）。
   final String title;
+
+  /// 发布正文：GitHub Release 里写的 Markdown 更新说明；没写正文时为空串。
+  final String body;
 
   final DateTime? publishedAt;
 
@@ -86,6 +90,7 @@ class AppRelease {
       apkUrl: apk?['browser_download_url'] as String?,
       apkSize: (apk?['size'] as num?)?.toInt() ?? 0,
       title: (json['name'] as String?)?.trim() ?? '',
+      body: (json['body'] as String?)?.trim() ?? '',
       publishedAt: DateTime.tryParse((json['published_at'] as String?) ?? ''),
     );
   }
