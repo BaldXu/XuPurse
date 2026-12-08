@@ -134,11 +134,21 @@ abstract final class XpMotion {
   /// 容器（卡片展开、sheet）
   static const Duration container = Duration(milliseconds: 350);
 
-  /// 页面转场
+  /// 页面转场（返回/退出）
   static const Duration page = Duration(milliseconds: 450);
+
+  /// 页面转场进场（SharedAxis 横向推进，时长略长更从容）
+  static const Duration pageEnter = Duration(milliseconds: 650);
+
+  /// 页面转场退出/返回
+  static const Duration pageExit = Duration(milliseconds: 550);
 
   /// 进入一律 easeOut
   static const Curve easeOut = Curves.easeOutCubic;
+
+  /// 页面转场曲线：对称缓动（慢起—加速—慢收）。用 easeOutCubic 时前 30% 时间
+  /// 就走完 65% 进度，加时长只会拉长静止尾巴，观感依旧"快"。
+  static const Curve pageCurve = Curves.easeInOutCubic;
 
   /// 退出一律 easeIn
   static const Curve easeIn = Curves.easeInCubic;

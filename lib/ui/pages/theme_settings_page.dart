@@ -263,8 +263,6 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             _buildIconSection(current),
             const SizedBox(height: XpSpacing.m),
             _buildLiquidGlassSection(),
-            const SizedBox(height: XpSpacing.m),
-            _buildTransitionSection(current),
           ],
         ),
       ),
@@ -992,54 +990,6 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
         onTap: () => Navigator.of(
           context,
         ).push(XpRoute(builder: (_) => const LiquidGlassSettingsPage())),
-      ),
-    );
-  }
-
-  // ── 转场动效 ──────────────────────────────────────────────────
-
-  Widget _buildTransitionSection(AppTheme theme) {
-    final scheme = Theme.of(context).colorScheme;
-    final preset = theme.isPreset;
-    final blurOn = ref.watch(transitionBlurProvider);
-    final notifier = ref.read(themeProvider.notifier);
-    return XpCard(
-      padding: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          _sectionTitle(
-            '转场动效',
-            // 主题显式配置过转场才可「恢复默认」：置回 null 跟随全局配置
-            trailing: theme.transitionBlur == null || preset
-                ? null
-                : TextButton(
-                    onPressed: () => notifier.updateCurrentThemeSilent(
-                      theme.copyWith(clearTransitionBlur: true),
-                    ),
-                    child: const Text('恢复默认'),
-                  ),
-          ),
-          ListTile(
-            enabled: !preset,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: AppIcon(
-              icon: Icons.motion_photos_on_outlined,
-              color: scheme.primary,
-            ),
-            title: const Text('实时模糊动效'),
-            subtitle: const Text('页面切换时旧页后退的实时高斯模糊；关闭后更省 GPU'),
-            trailing: Switch(
-              value: blurOn,
-              // 预览模式：只改内存态，保存才落盘
-              onChanged: preset
-                  ? null
-                  : (v) => notifier.updateCurrentThemeSilent(
-                      theme.copyWith(transitionBlur: v),
-                    ),
-            ),
-          ),
-        ],
       ),
     );
   }

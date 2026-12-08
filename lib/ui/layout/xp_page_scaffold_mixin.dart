@@ -391,8 +391,10 @@ class XpRoute<T> extends MaterialPageRoute<T> {
   Animation<double> createAnimation() {
     return CurvedAnimation(
       parent: controller!,
-      curve: XpMotion.easeOut,
-      reverseCurve: XpMotion.easeOut,
+      // 页面转场用对称缓动（慢起—加速—慢收）：easeOutCubic 前段太冲，
+      // 650ms 下"动完"只需约 380ms，余下都是静止尾巴，观感仍显快。
+      curve: XpMotion.pageCurve,
+      reverseCurve: XpMotion.pageCurve,
     );
   }
 }

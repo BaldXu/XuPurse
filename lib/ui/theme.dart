@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/theme_provider.dart';
@@ -37,23 +38,83 @@ class _ZeroTransitionPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-/// 页面转场选型说明（见 pageTransitionsTheme）：
-/// 统一由 [XpPageTransitionsBuilder] 承担「整页」双层级转场（2026-09-22 第三轮）：
+/// 页面转场：官方 `animations` 包的 SharedAxis（Material Motion 共享轴）。
+///
+/// 横向共享轴：新页沿 x 轴从右推进 + 淡入，旧页同时向左退出 + 淡出，
+/// 两页共用一条轴线，视觉上像"同一平面里滑动"。
+///
+/// 时长：进场 [XpMotion.pageEnter]（650ms）、返回 [XpMotion.pageExit]（500ms）。
+/// 曲线由 `XpRoute` 的 [XpMotion.pageCurve]（easeInOutCubic）提供。
+class _XpSharedAxisPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _XpSharedAxisPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => XpMotion.pageEnter;
+
+  @override
+  Duration get reverseTransitionDuration => XpMotion.pageExit;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T>? route,
+    BuildContext? context,
+    Animation<double> animation,
+    Animation<double>? secondaryAnimation,
+    Widget child,
+  ) {
+    return SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation:
+          secondaryAnimation ?? const AlwaysStoppedAnimation<double>(0),
+      transitionType: SharedAxisTransitionType.horizontal,
+      // 加大推进距离：SharedAxis 内建位移只有 30dp（太含蓄），这里再叠一段，
+      // 让"新页推入"有实感。只跟随本页 animation（旧页 animation 恒为 1，
+      // 附加位移为 0，不影响旧页）。
+      child: _SharedAxisSlideBoost(animation: animation, child: child),
+    );
+  }
+}
+
+/// 在 SharedAxis 的 30dp 之上再叠加一段横向位移（进场向右归位、退场向右离开）。
+class _SharedAxisSlideBoost extends AnimatedWidget {
+  const _SharedAxisSlideBoost({
+    required Animation<double> animation,
+    required this.child,
+  }) : super(listenable: animation);
+
+  /// 附加位移（dp）。合计位移 ≈ 30 + 该值。
+  static const double _extraDp = 48;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = (listenable as Animation<double>).value;
+    return Transform.translate(
+      offset: Offset(_extraDp * (1 - v), 0),
+      child: child,
+    );
+  }
+}
+
+/// ── 旧版转场（保留作回滚路径，当前未启用）──────────────────────────
+///
+/// 2026-12-08 起生效的是上方 [_XpSharedAxisPageTransitionsBuilder]；
+/// 这套自研「双层级」转场（新页滑入 + 旧页缩小后退 + 变暗 + 模糊）实测在
+/// 1080p@3x 上 push 20.4ms / pop 34.9ms（一帧预算 16.7ms），旧页逐帧缩放会
+/// 强制整屏重栅格化，已停用。回滚方式：把 `pageTransitionsTheme` 里的 builder
+/// 换回 [XpPageTransitionsBuilder]。
+///
+/// 说明（保留原文）：
 /// - 新页（本路由 animation）：整页从右滑入（含 AppBar，消除旧版「栏先闪现、
-///   内容后滑」的割裂感）+ 轻微放大（0.98→1.0，前景靠近感）；曲线 easeOutCubic
-///   由 [XpRoute] 提供（进入/返回同曲线），builder 直接消费。
+///   内容后滑」的割裂感）+ 轻微放大（0.98→1.0，前景靠近感）。
 /// - 旧页（secondaryAnimation，本路由被新页覆盖时）：Scale 1.0→0.96 + 轻微左移
 ///   + 变暗遮罩 + 轻微模糊，产生「旧页后退、新页进入前景」的空间层级感。
 /// - 返回 / 系统返回 / App 返回按钮都走同一 animation 反向，视觉天然一致。
-/// 性能：旧页模糊 sigma 为独立常量（[XpMotion.pageExitBlur]），掉帧时置 0 退化
-/// 为 Scale + Translate + Dim；磨砂开启时转场期间 BackdropFilter 会重算模糊
-/// 快照（已知成本，磨砂默认关闭，见 FrostedGlassNotifier 注释）。
-/// 动画关闭（设置 / 系统 reduce-motion）时 theme 选用
-/// [_ZeroTransitionPageTransitionsBuilder]：零时长零移动；转场时长由各 builder
-/// 的 transitionDuration 决定（此处 400ms / 关闭时 0ms），与路由层正交，
-/// 避免「关动画后仍等待 400ms」。
+/// - 动画关闭（设置 / 系统 reduce-motion）时 theme 选用
+///   [_ZeroTransitionPageTransitionsBuilder]：零时长零移动。
 
-/// 页面转场 builder：整页双层级转场（新页滑入 + 旧页后退），全站唯一入口。
+/// 旧版整页双层级转场（停用，见上）。
 class XpPageTransitionsBuilder extends PageTransitionsBuilder {
   const XpPageTransitionsBuilder();
 
@@ -350,7 +411,7 @@ ThemeData _buildAppTheme(
         for (final platform in TargetPlatform.values)
           platform: !animOn
               ? const _ZeroTransitionPageTransitionsBuilder()
-              : const XpPageTransitionsBuilder(),
+              : const _XpSharedAxisPageTransitionsBuilder(),
       },
     ),
   );
