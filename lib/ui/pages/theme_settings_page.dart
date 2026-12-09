@@ -975,7 +975,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
     if (!floating) {
       subtitle = '横条导航栏 · 不叠加液态玻璃，只跟随磨砂玻璃开关';
     } else if (glass.enabled) {
-      subtitle = '悬浮导航栏 · ${glass.style.label} · 折射、液滴与高光可调';
+      subtitle = '悬浮导航栏 · 折射、色散与液滴可调';
     } else {
       subtitle = '悬浮导航栏 · 磨砂胶囊（液态玻璃已关闭）';
     }

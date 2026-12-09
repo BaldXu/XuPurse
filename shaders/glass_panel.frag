@@ -116,21 +116,39 @@ vec4 shade(
         sdRoundRect(local - vec2(0.0, e), halfSize, radius)
   ) + vec2(1e-5));
 
-  // 0.8 次幂让前 1/4 档的「开始变平」更容易看出来，同时保证 0/100
-  // 两端仍然精确落在圆弧 / 平顶液滴上。
-  float profile = pow(clamp(uProfile.x, 0.0, 1.0), 0.8);
+  // 曲面轮廓 = 一个弹性球体被水平平面逐渐压扁的连续形变。
+  //
+  // squeeze 是压缩程度：0 = 原始圆弧，1 = 压得最扁。用 smoothstep 而不是
+  // 线性，拖动滑块时形变速率在两端连续；整个轮廓只由这一个参数驱动，
+  // 不存在「换一档阈值」的跳变。
+  float squeeze = clamp(uProfile.x, 0.0, 1.0);
+  squeeze = squeeze * squeeze * (3.0 - 2.0 * squeeze);
 
-  // 曲面轮廓：0 保持原来的整圈圆弧斜面；越大斜面越窄，中间越接近平面。
-  // 这里只改变曲面的分布，不提高折射强度上限，避免变成「单纯加折射」。
-  float bevelScale = mix(1.0, 0.46, profile);
+  // 接触面（中央平坦区）随挤压大面积铺开；斜面同时收窄并贴到最外缘。
+  // 曲率全部集中在一圈很窄的「唇边」上，而不是把圆弧削掉一截。
+  float plateau = 0.78 * squeeze;
+  float bevelScale = mix(1.0, 0.92, squeeze);
   float bevel = max(optics.y * bevelScale, 0.001);
   float edge = clamp(inset / bevel, 0.0, 1.0);
 
-  // edge=0 在边缘，edge=1 在斜面内侧。圆弧曲线在边缘最陡；
-  // 平顶液滴用 (1-edge)^3：内侧以零斜率接到平台，边缘圆润地收住。
-  float arcProfile = circleMap(1.0 - edge);
-  float flatTopProfile = pow(max(1.0 - edge, 0.0), 3.0);
-  float bend = mix(arcProfile, flatTopProfile, profile);
+  // 过渡带坐标：x = 0 在平坦区边缘，x = 1 在外缘。
+  // plateau 以内的部分是完全水平的接触面（bend = 0）。
+  float x = clamp((1.0 - plateau - edge) / max(1.0 - plateau, 1e-3), 0.0, 1.0);
+
+  // 高度曲线的斜率：x^k 在平坦区边缘的值、一阶导、二阶导都为 0，
+  // 因此平顶接唇边时位置/切线/曲率都连续；k 越大曲率越往最外缘挤，
+  // 形成「大平顶 + 贴边急转」的轮廓，而不是一条斜肩。
+  float k = mix(2.5, 5.5, squeeze);
+  float elastic = pow(x, k);
+  // 唇边增强：只在最外缘 1/4 段叠一点额外弯曲，让极边缘的折射/色散
+  // 明显强于中段（苹果玻璃边缘那圈强扭曲感）。smoothstep 在平坦区
+  // 一侧为 0，不破坏平顶处的连续性。
+  elastic *= 1.0 + 0.35 * squeeze * smoothstep(0.62, 1.0, x);
+
+  // 0 档精确保持原来的圆弧；随着挤压，圆弧平滑地让位给唇边轮廓，
+  // 不是把圆弧和另一条曲线硬拼在一起。
+  float arc = circleMap(1.0 - edge);
+  float bend = mix(arc, elastic, squeeze);
   vec2 shift = -normal * (optics.z * bend);
 
   vec3 color = blurred(point + shift);
@@ -161,11 +179,11 @@ vec4 shade(
     0.0,
     1.0
   );
-  // 平顶时把顶部那层「整体渐变反光」收进上边缘，中间不再有一层薄薄的
+  // 压扁时把顶部那层「整体渐变反光」收进上边缘，中间不再有一层薄薄的
   // 拱形高光；圆弧档仍用原来的整面渐变，保证 0 档观感不变。
   float topEdge = (1.0 - smoothstep(0.0, bevel, inset)) *
       smoothstep(0.0, bevel * 2.0, halfSize.y - local.y);
-  float topVeil = mix(1.0 - vertical, topEdge, profile);
+  float topVeil = mix(1.0 - vertical, topEdge, squeeze);
   color = mix(color, vec3(1.0), 0.05 * topVeil * (1.0 - tint.a));
   vec3 surface = mix(color, tint.rgb, tint.a);
 
@@ -175,7 +193,7 @@ vec4 shade(
   if (reflectionStrength > 0.001) {
     float reflectionRange = clamp(uReflect.y, 0.0, 1.0);
     // 把 bend 稍微软化，让反射覆盖整个斜面而不只贴在最外一圈；
-    // 形状仍由 profile/bevel 控制，不会和折射呈现两套曲面。
+    // 形状仍由 squeeze/bevel 控制，不会和折射呈现两套曲面。
     float reflectBend = pow(
       clamp(bend, 0.0, 1.0),
       mix(1.0, 0.45, reflectionRange)
@@ -226,7 +244,7 @@ vec4 shade(
     0.0,
     1.0
   );
-  float topShape = mix(topSurface, topEdge, profile);
+  float topShape = mix(topSurface, topEdge, squeeze);
   float top = topShine * topShape * (0.55 + 0.45 * facing);
   float glow = glowStrength *
       (1.0 - smoothstep(0.0, max(uGlow.w, 1.0), length(point - uGlow.xy)));

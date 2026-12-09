@@ -46,7 +46,7 @@ class LiquidGlassSurface extends StatelessWidget {
     final tint = config.tint.clamp(0.0, 0.85).toDouble();
     final sigma = config.blur.clamp(0.0, 30.0).toDouble();
     final alpha = tint < minTint ? minTint : tint;
-    final highlight = config.highlight.clamp(0.0, 1.0);
+    final highlight = GlassConfig.edgeHighlight;
     final radius = _radiusOf(shape);
     final surface = DecoratedBox(
           decoration: BoxDecoration(

@@ -462,7 +462,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
             height: geometry.barHeight,
             blur: widget.config.blur,
             tint: widget.config.tint,
-            highlight: widget.config.highlight,
+            highlight: GlassConfig.edgeHighlight,
           ),
         ),
         if (widget.config.lens)
@@ -471,7 +471,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
             child: _TintCapsule(
               height: lens.height,
               tint: (widget.config.tint + 0.16).clamp(0.0, 0.6),
-              highlight: widget.config.highlight,
+              highlight: GlassConfig.edgeHighlight,
             ),
           ),
       ],
@@ -709,9 +709,16 @@ class _SnapshotGlassPainter extends CustomPainter {
     final shader = program.fragmentShader();
     final bar = geometry.barRect;
     final refraction = config.refraction;
-    final dispersion = config.dispersion;
-    final highlight = config.highlight;
+    const highlight = GlassConfig.edgeHighlight;
     final showLens = config.lens;
+    // 用户可见值 0..1；代码层强度按 GlassConfig 的上限倍率放大
+    // （折射 150%、色散 200%），斜面宽度只跟随 0..1 档增长。
+    final bevelRefraction = refraction.clamp(0.0, 1.0);
+    final refractionPx = 22 * config.refractionStrength;
+    final dispersionPx = 6 * config.dispersionStrength;
+    final lensBevelRefraction = config.lensRefraction.clamp(0.0, 1.0);
+    final lensRefractionPx = 24 * config.lensRefractionStrength;
+    final lensDispersionPx = 6 * config.lensDispersionStrength;
 
     void vec4(int index, double x, double y, double z, double w) {
       shader.setFloat(index, x);
@@ -725,9 +732,9 @@ class _SnapshotGlassPainter extends CustomPainter {
     vec4(
       8,
       bar.height / 2,
-      18 + 22 * refraction,
-      22 * refraction,
-      6.0 * dispersion,
+      18 + 22 * bevelRefraction,
+      refractionPx,
+      dispersionPx,
     );
     vec4(12, 1, 1, 1, config.tint);
     vec4(16, 0.45 * highlight, 0.6 + 0.4 * highlight, -0.35, -1.0);
@@ -744,9 +751,9 @@ class _SnapshotGlassPainter extends CustomPainter {
     vec4(
       24,
       lens.height / 2,
-      16 + 10 * config.lensRefraction,
-      -24 * config.lensRefraction * lift,
-      6.0 * config.lensDispersion * lift,
+      16 + 10 * lensBevelRefraction,
+      -lensRefractionPx * lift,
+      lensDispersionPx * lift,
     );
     vec4(
       28,

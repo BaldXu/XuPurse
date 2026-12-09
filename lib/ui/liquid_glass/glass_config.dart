@@ -1,18 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-/// 液态玻璃的材质预设。
-enum GlassStyle {
-  /// 清透：低模糊、强折射，最接近 iOS 26 的 clear 玻璃。
-  clear('清透'),
-
-  /// 磨砂：高模糊、弱折射，接近原来的磨砂栏。
-  frosted('磨砂');
-
-  const GlassStyle(this.label);
-
-  final String label;
-}
-
 /// 底部导航栏的形态。
 enum GlassNavStyle {
   /// 悬浮胶囊（液态玻璃）。
@@ -32,12 +19,10 @@ class GlassConfig {
   const GlassConfig({
     this.enabled = true,
     this.navStyle = GlassNavStyle.floating,
-    this.style = GlassStyle.clear,
     this.blur = 30,
     this.tint = 0.08,
     this.refraction = 0.50,
     this.dispersion = 0.25,
-    this.highlight = 0.50,
     this.lensRefraction = 0.90,
     this.lensDispersion = 0.35,
     this.lensHighlight = 0.60,
@@ -52,12 +37,20 @@ class GlassConfig {
     this.cardGlass = false,
   });
 
-  /// 默认值：悬浮 + 清透玻璃，浅色 UI 下白雾不重。
+  /// 默认值：悬浮胶囊 + 默认材质，浅色 UI 下白雾不重。
   static const GlassConfig defaults = GlassConfig();
+
+  /// 用户可见的折射强度是 0..1，代码层实际上限是 150%。
+  static const double refractionCap = 1.5;
+
+  /// 用户可见的色散强度是 0..1，代码层实际上限是 200%。
+  static const double dispersionCap = 2.0;
+
+  /// 边缘高光固定值（调节项已从设置页移除）。
+  static const double edgeHighlight = 0.70;
 
   final bool enabled;
   final GlassNavStyle navStyle;
-  final GlassStyle style;
 
   /// 背景模糊半径（dp）。
   final double blur;
@@ -65,19 +58,16 @@ class GlassConfig {
   /// 表面白雾不透明度（0 = 全透明玻璃）。
   final double tint;
 
-  /// 边缘折射强度（0..1）。
+  /// 折射强度（用户可见 0..1，代码层按 [refractionCap] 放大）。
   final double refraction;
 
-  /// 边缘色散强度（0..1）。
+  /// 色散强度（用户可见 0..1，代码层按 [dispersionCap] 放大）。
   final double dispersion;
 
-  /// 边缘高光强度（0..1）。
-  final double highlight;
-
-  /// 液滴（选中镜片）的折射强度。
+  /// 液滴（选中镜片）的折射强度（用户可见 0..1）。
   final double lensRefraction;
 
-  /// 液滴的色散强度。
+  /// 液滴的色散强度（用户可见 0..1）。
   final double lensDispersion;
 
   /// 液滴的边缘高光强度。
@@ -89,10 +79,11 @@ class GlassConfig {
   /// 镜片拉伸/挤压幅度（0 = 刚体）。
   final double deform;
 
-  /// 曲面轮廓（0..100）。
+  /// 球体受平面挤压的程度（0..100）。
   ///
-  /// 0 = 现在自研的圆弧形；越大中间越平、弯曲越集中在边缘，
-  /// 100 = 明显平顶的液滴。只改变曲面形状，不改变折射强度上限。
+  /// 0 = 原始圆弧；数值越大，中央平坦区越大，过渡带按弹性球体受压的
+  /// 轮廓重新计算（曲率连续、曲率集中到最外缘的圆角唇边）。只改变曲面
+  /// 形状，不改变折射强度上限。
   final double surfaceProfile;
 
   /// 表面反射强度（0..1）。
@@ -115,15 +106,25 @@ class GlassConfig {
   /// 卡片是否使用液态玻璃。
   final bool cardGlass;
 
+  /// 底栏/标题栏的实际折射强度（0..1.5）。
+  double get refractionStrength => refraction * refractionCap;
+
+  /// 底栏/标题栏的实际色散强度（0..2）。
+  double get dispersionStrength => dispersion * dispersionCap;
+
+  /// 液滴的实际折射强度（0..1.5）。
+  double get lensRefractionStrength => lensRefraction * refractionCap;
+
+  /// 液滴的实际色散强度（0..2）。
+  double get lensDispersionStrength => lensDispersion * dispersionCap;
+
   GlassConfig copyWith({
     bool? enabled,
     GlassNavStyle? navStyle,
-    GlassStyle? style,
     double? blur,
     double? tint,
     double? refraction,
     double? dispersion,
-    double? highlight,
     double? lensRefraction,
     double? lensDispersion,
     double? lensHighlight,
@@ -140,12 +141,10 @@ class GlassConfig {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
       navStyle: navStyle ?? this.navStyle,
-      style: style ?? this.style,
       blur: blur ?? this.blur,
       tint: tint ?? this.tint,
       refraction: refraction ?? this.refraction,
       dispersion: dispersion ?? this.dispersion,
-      highlight: highlight ?? this.highlight,
       lensRefraction: lensRefraction ?? this.lensRefraction,
       lensDispersion: lensDispersion ?? this.lensDispersion,
       lensHighlight: lensHighlight ?? this.lensHighlight,
@@ -164,12 +163,10 @@ class GlassConfig {
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     'navStyle': navStyle.name,
-    'style': style.name,
     'blur': blur,
     'tint': tint,
     'refraction': refraction,
     'dispersion': dispersion,
-    'highlight': highlight,
     'lensRefraction': lensRefraction,
     'lensDispersion': lensDispersion,
     'lensHighlight': lensHighlight,
@@ -196,15 +193,12 @@ class GlassConfig {
         (item) => item.name == json['navStyle'],
         orElse: () => defaults.navStyle,
       ),
-      style: GlassStyle.values.firstWhere(
-        (item) => item.name == json['style'],
-        orElse: () => defaults.style,
-      ),
       blur: number('blur', defaults.blur).clamp(0, 40),
       tint: number('tint', defaults.tint).clamp(0, 0.6),
+      // 旧版本存过 0..2 的「加强档」；UI 已改回 0..1，
+      // 读取时统一收回 0..1，强度上限由代码层倍率负责。
       refraction: number('refraction', defaults.refraction).clamp(0, 1),
       dispersion: number('dispersion', defaults.dispersion).clamp(0, 1),
-      highlight: number('highlight', defaults.highlight).clamp(0, 1),
       lensRefraction: number(
         'lensRefraction',
         defaults.lensRefraction,
@@ -243,12 +237,10 @@ class GlassConfig {
       other is GlassConfig &&
       other.enabled == enabled &&
       other.navStyle == navStyle &&
-      other.style == style &&
       other.blur == blur &&
       other.tint == tint &&
       other.refraction == refraction &&
       other.dispersion == dispersion &&
-      other.highlight == highlight &&
       other.lensRefraction == lensRefraction &&
       other.lensDispersion == lensDispersion &&
       other.lensHighlight == lensHighlight &&
@@ -266,12 +258,10 @@ class GlassConfig {
   int get hashCode => Object.hash(
     enabled,
     navStyle,
-    style,
     blur,
     tint,
     refraction,
     dispersion,
-    highlight,
     lensRefraction,
     lensDispersion,
     lensHighlight,

@@ -166,6 +166,13 @@ class _AppBarGlassPainter extends CustomPainter {
     }
     final shader = program.fragmentShader();
 
+    final refraction = config.refraction;
+    // 和底栏同一套映射：用户可见 0..1 档，代码层按上限倍率放大
+    // （折射 150%、色散 200%）；斜面宽度只跟随 0..1 档增长。
+    final bevelRefraction = refraction.clamp(0.0, 1.0);
+    final refractionPx = 22 * config.refractionStrength;
+    final dispersionPx = 6 * config.dispersionStrength;
+
     void vec4(int index, double x, double y, double z, double w) {
       shader.setFloat(index, x);
       shader.setFloat(index + 1, y);
@@ -175,18 +182,12 @@ class _AppBarGlassPainter extends CustomPainter {
 
     vec4(0, pageSize.width, pageSize.height, 0, 0);
     vec4(4, 0, 0, size.width, size.height);
-    vec4(
-      8,
-      0,
-      18 + 22 * config.refraction,
-      22 * config.refraction,
-      6.0 * config.dispersion,
-    );
+    vec4(8, 0, 18 + 22 * bevelRefraction, refractionPx, dispersionPx);
     vec4(12, 1, 1, 1, config.tint);
     vec4(
       16,
-      0.45 * config.highlight,
-      0.6 + 0.4 * config.highlight,
+      0.45 * GlassConfig.edgeHighlight,
+      0.6 + 0.4 * GlassConfig.edgeHighlight,
       -0.35,
       -1.0,
     );

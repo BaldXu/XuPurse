@@ -34,20 +34,6 @@ class _LiquidGlassSettingsPageState
 
     void update(GlassConfig next) => notifier.update(next);
 
-    GlassConfig withMaterial(GlassStyle style) {
-      final clear = style == GlassStyle.clear;
-      return config.copyWith(
-        style: style,
-        blur: clear ? 30 : 34,
-        tint: clear ? 0.0 : 0.28,
-        refraction: clear ? 0.50 : 0.30,
-        dispersion: clear ? 0.25 : 0.15,
-        highlight: clear ? 0.50 : 0.45,
-        surfaceReflection: clear ? 0.55 : 0.35,
-        reflectionRange: clear ? 0.55 : 0.70,
-      );
-    }
-
     return buildXpScaffold(
       appBar: AppBar(title: const Text('液态玻璃')),
       body: ListView(
@@ -150,29 +136,12 @@ class _LiquidGlassSettingsPageState
                       XpSpacing.l,
                       XpSpacing.s,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '玻璃材质',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: XpSpacing.s),
-                        XpSlidingSegmented<GlassStyle>(
-                          selected: config.style,
-                          onChanged: (value) => update(withMaterial(value)),
-                          items: const [
-                            XpSegmentedItem(
-                              value: GlassStyle.clear,
-                              label: '清透',
-                            ),
-                            XpSegmentedItem(
-                              value: GlassStyle.frosted,
-                              label: '磨砂',
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '玻璃材质',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
                     ),
                   ),
                   const XpParamDivider(),
@@ -203,15 +172,6 @@ class _LiquidGlassSettingsPageState
                         update(config.copyWith(dispersion: value)),
                   ),
                   _SliderRow(
-                    label: '边缘高光',
-                    value: config.highlight,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.highlight * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(highlight: value)),
-                  ),
-                  _SliderRow(
                     label: '表面白雾',
                     value: config.tint,
                     min: 0,
@@ -227,10 +187,26 @@ class _LiquidGlassSettingsPageState
                     valueText:
                         '${config.surfaceProfile.round()} · '
                         '${_profileStage(config.surfaceProfile)}',
-                    startLabel: '圆弧',
-                    endLabel: '平顶液滴',
+                    startLabel: '原始圆弧',
+                    endLabel: '压扁球体',
                     onChanged: (value) =>
                         update(config.copyWith(surfaceProfile: value)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      XpSpacing.l,
+                      0,
+                      XpSpacing.l,
+                      XpSpacing.s,
+                    ),
+                    child: Text(
+                      '把玻璃当成弹性球体：平坦区扩大时，曲率会重新分布到'
+                      '最外缘，形成大平顶和贴边急转的圆角，而不是把圆弧'
+                      '直接切平。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                   const XpParamDivider(),
                   Padding(
@@ -405,10 +381,10 @@ class _LiquidGlassSettingsPageState
 
 String _profileStage(double value) {
   if (value < 12.5) return '圆弧';
-  if (value < 37.5) return '开始变平';
-  if (value < 62.5) return '平坦区明显';
-  if (value < 87.5) return '接近平顶液滴';
-  return '平顶液滴';
+  if (value < 37.5) return '开始受压';
+  if (value < 62.5) return '平坦区扩大';
+  if (value < 87.5) return '明显压扁';
+  return '接近压扁';
 }
 
 /// 预览卡高度（dp）。
