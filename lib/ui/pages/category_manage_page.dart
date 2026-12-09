@@ -13,6 +13,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/category_icon_picker.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_fab.dart';
+import '../widgets/xp_param_row.dart';
 import '../widgets/xp_snack.dart';
 import '../../state/providers.dart';
 import '../tokens/design_tokens.dart';
@@ -138,7 +139,12 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
       }
     }
     return ReorderableListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        XpSpacing.s,
+        XpSpacing.l,
+        96,
+      ),
       // 关掉桌面端默认的拖拽把手，统一「长按整行」拖动（手机/桌面手势一致）。
       buildDefaultDragHandles: false,
       header: rows.length > 1 ? _buildDragHint(context) : null,
@@ -149,36 +155,64 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
         final category = row.category;
         final isParent = row.parentId == null;
         final childCount = childrenByParent[category.id]?.length ?? 0;
+        // 组 = 一个一级分类 + 它展开出来的子分类；组内行拼成一张圆角卡，
+        // 组与组之间留 8dp，与全站「分组卡列表」同一套视觉。
+        final isGroupStart = isParent;
+        final isGroupEnd = i + 1 >= rows.length || rows[i + 1].parentId == null;
         return Column(
           key: ValueKey('${isParent ? 'p' : 'c'}-${category.id}'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            ReorderableDelayedDragStartListener(
-              index: i,
-              child: _SwipeRevealTile(
-                onDelete: () => _delete(category),
-                child: _CategoryTile(
-                  category: category,
-                  indent: !isParent,
-                  childCount: childCount,
-                  expanded: isParent && _expanded.contains(category.id),
-                  onToggleExpand: isParent
-                      ? () => _toggleExpand(category.id)
-                      : null,
-                  // 一级分类：点击整行 = 展开/收起（无子分类时进编辑）；
-                  // 子分类：点击整行 = 编辑。
-                  onTap: isParent
-                      ? (childCount > 0
+            if (isGroupStart && i > 0) const SizedBox(height: XpSpacing.s),
+            _CategoryGroupSurface(
+              isFirst: isGroupStart,
+              isLast: isGroupEnd,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ReorderableDelayedDragStartListener(
+                    index: i,
+                    child: _SwipeRevealTile(
+                      onDelete: () => _delete(category),
+                      child: _CategoryTile(
+                        category: category,
+                        indent: !isParent,
+                        childCount: childCount,
+                        expanded: isParent && _expanded.contains(category.id),
+                        onToggleExpand: isParent
                             ? () => _toggleExpand(category.id)
-                            : null)
-                      : () => _edit(category),
-                  onEdit: () => _edit(category),
-                ),
+                            : null,
+                        // 一级分类：点击整行 = 展开/收起（无子分类时进编辑）；
+                        // 子分类：点击整行 = 编辑。
+                        onTap: isParent
+                            ? (childCount > 0
+                                  ? () => _toggleExpand(category.id)
+                                  : null)
+                            : () => _edit(category),
+                        onEdit: () => _edit(category),
+                      ),
+                    ),
+                  ),
+                  if (!isGroupEnd)
+                    Padding(
+                      // 分隔线对齐下一行文字左缘（子分类行比一级行再缩进 28）。
+                      padding: EdgeInsets.only(
+                        left:
+                            kXpParamDividerIndentWithLeading +
+                            (i + 1 < rows.length && rows[i + 1].parentId != null
+                                ? 28
+                                : 0),
+                      ),
+                      child: Divider(
+                        height: 1,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
+                    ),
+                ],
               ),
             ),
-            // 分组分隔线：仅当下一行是另一个一级分类时画（与旧列表一致，末组不收尾）。
-            if (i + 1 < rows.length && rows[i + 1].parentId == null)
-              const Divider(height: 1),
           ],
         );
       },
@@ -189,12 +223,8 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
   Widget _buildDragHint(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        XpSpacing.l,
-        XpSpacing.s,
-        XpSpacing.l,
-        XpSpacing.m,
-      ),
+      // 左右沿用列表自身 padding，这里只补上下留白。
+      padding: const EdgeInsets.only(top: XpSpacing.xs, bottom: XpSpacing.s),
       child: Row(
         children: [
           Icon(
@@ -617,44 +647,106 @@ class _CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final color = _parseColor(category.color ?? '#4D3C77');
     final isParent = category.parentId == null;
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      // 一二级分类左右统一留 15dp 内边距，子分类在此基础再缩进。
-      contentPadding: EdgeInsets.only(left: indent ? 15 + 24 : 15, right: 15),
-      leading: CircleAvatar(
-        radius: 16,
-        backgroundColor: color.withValues(alpha: 0.15),
-        // 用分类自己配置的图标（未配置时由 AppIcon 兜底默认图标）。
-        child: AppIcon(name: category.icon, size: 16, color: color),
-      ),
-      title: Text(category.name),
-      subtitle: isParent
-          ? Text(childCount > 0 ? '$childCount 个子分类' : '一级分类')
-          : const Text('子分类'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isParent && childCount > 0)
-            IconButton(
-              onPressed: onToggleExpand,
-              tooltip: expanded ? '收起子分类' : '展开子分类',
-              visualDensity: VisualDensity.compact,
-              icon: AnimatedRotation(
-                turns: expanded ? 0.25 : 0,
-                duration: XpMotion.micro,
-                child: const Icon(Icons.chevron_right, size: 22),
+      child: Padding(
+        // 子分类在一级分类的文字列下缩进（一级行左 16，子分类再 +28）。
+        padding: EdgeInsets.only(
+          left: indent ? XpSpacing.l + 28 : XpSpacing.l,
+          right: XpSpacing.s,
+          top: XpSpacing.m,
+          bottom: XpSpacing.m,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: ShapeDecoration(
+                color: color.withValues(alpha: 0.12),
+                shape: XpShape.smooth(
+                  borderRadius: BorderRadius.circular(XpRadius.s),
+                ),
+              ),
+              // 用分类自己配置的图标（未配置时由 AppIcon 兜底默认图标）。
+              child: AppIcon(name: category.icon, size: 20, color: color),
+            ),
+            const SizedBox(width: XpSpacing.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(category.name, style: textTheme.bodyLarge),
+                  const SizedBox(height: 1),
+                  Text(
+                    isParent
+                        ? (childCount > 0 ? '$childCount 个子分类' : '一级分类')
+                        : '子分类',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-          IconButton(
-            onPressed: onEdit,
-            tooltip: '编辑',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-          ),
-        ],
+            if (isParent && childCount > 0)
+              IconButton(
+                onPressed: onToggleExpand,
+                tooltip: expanded ? '收起子分类' : '展开子分类',
+                visualDensity: VisualDensity.compact,
+                color: scheme.onSurfaceVariant,
+                icon: AnimatedRotation(
+                  turns: expanded ? 0.25 : 0,
+                  duration: XpMotion.micro,
+                  child: const Icon(Icons.chevron_right, size: 22),
+                ),
+              ),
+            IconButton(
+              onPressed: onEdit,
+              tooltip: '编辑',
+              visualDensity: VisualDensity.compact,
+              color: scheme.onSurfaceVariant,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// 分类分组卡的表面：一组（一级分类 + 其展开的子分类）拼成一张圆角卡。
+///
+/// 行是 ReorderableListView 的独立 item，所以每行各自一层表面、同色无边，
+/// 只有组的首尾行带圆角——视觉上是连续的一张卡。
+class _CategoryGroupSurface extends StatelessWidget {
+  const _CategoryGroupSurface({
+    required this.isFirst,
+    required this.isLast,
+    required this.child,
+  });
+
+  final bool isFirst;
+  final bool isLast;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cardTheme = Theme.of(context).cardTheme;
+    return Material(
+      color: cardTheme.color,
+      clipBehavior: Clip.antiAlias,
+      shape: XpShape.smooth(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(isFirst ? XpRadius.m : 0),
+          bottom: Radius.circular(isLast ? XpRadius.m : 0),
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -706,7 +798,10 @@ class _SwipeRevealTileState extends State<_SwipeRevealTile>
 
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final cardTheme = Theme.of(context).cardTheme;
+    // 前景表面必须不透明：左滑时它要盖住背后的红色删除按钮。颜色取卡片色，
+    // 否则行会变成页面底色、比所在的分组卡「挖了个洞」。
+    final bg = cardTheme.color ?? Theme.of(context).cardColor;
     return GestureDetector(
       onHorizontalDragUpdate: _onUpdate,
       onHorizontalDragEnd: _onEnd,

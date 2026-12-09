@@ -8,7 +8,9 @@ import '../../domain/services/currency_service.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_fab.dart';
@@ -48,32 +50,40 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
               ),
             );
           }
-          return ListView.builder(
-            itemCount: tags.length,
-            itemBuilder: (context, i) {
-              final tag = tags[i];
-              final colorHex = tag.color ?? '#4D3C77';
-              return ListTile(
-                leading: CircleAvatar(
-                  radius: 16,
-                  backgroundColor: _parseColor(
-                    colorHex,
-                  ).withValues(alpha: 0.15),
-                  child: AppIcon(
-                    icon: Icons.label,
-                    size: 16,
-                    color: _parseColor(colorHex),
-                  ),
+          // 与全站管理页一致：分组卡 + 图标色块行 + 发丝分隔线。
+          final sorted = [...tags]..sort(
+            (a, b) => a.sort != b.sort
+                ? a.sort.compareTo(b.sort)
+                : a.name.compareTo(b.name),
+          );
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(
+              XpSpacing.l,
+              XpSpacing.s,
+              XpSpacing.l,
+              96,
+            ),
+            children: [
+              XpCard(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < sorted.length; i++) ...[
+                      if (i > 0)
+                        const XpParamDivider(
+                          indent: kXpParamDividerIndentWithLeading,
+                        ),
+                      _TagRow(
+                        tag: sorted[i],
+                        onEdit: () => _showForm(context, ref, sorted[i]),
+                        onDelete: () => _delete(context, ref, sorted[i]),
+                      ),
+                    ],
+                  ],
                 ),
-                title: Text(tag.name),
-                subtitle: Text(
-                  '排序 ${tag.sort}${tag.groupId != null ? ' · 分组' : ''}',
-                ),
-                trailing: const Icon(Icons.edit_outlined, size: 18),
-                onTap: () => _showForm(context, ref, tag),
-                onLongPress: () => _delete(context, ref, tag),
-              );
-            },
+              ),
+            ],
           );
         },
       ),
@@ -110,6 +120,78 @@ Color _parseColor(String color) {
   final hex = color.replaceFirst('#', '');
   final value = int.tryParse(hex, radix: 16) ?? 0x4D3C77;
   return Color(0xFF000000 | value);
+}
+
+/// 标签行：标签色图标色块 + 名称/记账币种 + 删除。
+///
+/// 与全站管理列表行同规格（36 图标块 / 12 间距 / 14 行文字）。
+class _TagRow extends StatelessWidget {
+  const _TagRow({
+    required this.tag,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Tag tag;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final color = _parseColor(tag.color ?? '#4D3C77');
+
+    return InkWell(
+      onTap: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: XpSpacing.l,
+          vertical: XpSpacing.m,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: ShapeDecoration(
+                color: color.withValues(alpha: 0.12),
+                shape: XpShape.smooth(
+                  borderRadius: BorderRadius.circular(XpRadius.s),
+                ),
+              ),
+              child: AppIcon(icon: Icons.label, size: 20, color: color),
+            ),
+            const SizedBox(width: XpSpacing.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tag.name, style: textTheme.bodyLarge),
+                  const SizedBox(height: 1),
+                  Text(
+                    tag.preferCurrency == null
+                        ? '记账币种跟随账户'
+                        : '记账币种 ${tag.preferCurrency}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onDelete,
+              tooltip: '删除标签',
+              visualDensity: VisualDensity.compact,
+              color: scheme.onSurfaceVariant,
+              icon: const Icon(Icons.delete_outline, size: 20),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TagFormSheet extends ConsumerStatefulWidget {

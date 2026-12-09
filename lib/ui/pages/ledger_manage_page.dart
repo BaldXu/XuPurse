@@ -7,7 +7,9 @@ import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
@@ -107,41 +109,29 @@ class _LendList extends ConsumerWidget {
             title: '暂无借贷记录',
           );
         }
-        return ListView.builder(
-          itemCount: lends.length,
-          itemBuilder: (context, i) {
-            final l = lends[i];
-            final isLend = l.type == 'lend';
-            final color = isLend
-                ? XpSemanticColors.expense
-                : XpSemanticColors.income;
-            return ListTile(
-              leading: AppIcon(
-                icon: isLend ? Icons.north_east : Icons.south_west,
-                color: color,
+        return _ledgerCard([
+          for (final l in lends)
+            _LedgerTile(
+              icon: l.type == 'lend' ? Icons.north_east : Icons.south_west,
+              accent: l.type == 'lend'
+                  ? XpSemanticColors.expense
+                  : XpSemanticColors.income,
+              title:
+                  '${l.type == 'lend' ? '借出' : '收回'} ${formatYuan(l.amount)}',
+              subtitle: [
+                _accountName(ref, l.accountId),
+                if (l.interest != 0) '利息 ${formatYuan(l.interest)}',
+                if (l.comment != null) l.comment!,
+              ].join(' · '),
+              onDelete: () => _confirmDelete(
+                context,
+                ref,
+                () => ref.read(ledgerRepoProvider).deleteLend(l.id),
+                title: '借贷',
+                detail: '金额 ${formatYuan(l.amount)}。',
               ),
-              title: Text(
-                '${isLend ? '借出' : '收回'} ${formatYuan(l.amount)}',
-                style: TextStyle(color: color, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                '${_accountName(ref, l.accountId)}'
-                '${l.interest != 0 ? ' · 利息 ${formatYuan(l.interest)}' : ''}'
-                '${l.comment != null ? ' · ${l.comment}' : ''}',
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                onPressed: () => _confirmDelete(
-                  context,
-                  ref,
-                  () => ref.read(ledgerRepoProvider).deleteLend(l.id),
-                  title: '借贷',
-                  detail: '金额 ${formatYuan(l.amount)}。',
-                ),
-              ),
-            );
-          },
-        );
+            ),
+        ]);
       },
     );
   }
@@ -168,30 +158,23 @@ class _ReimbursementList extends ConsumerWidget {
             title: '暂无报销记录',
           );
         }
-        return ListView.builder(
-          itemCount: items.length,
-          itemBuilder: (context, i) {
-            final r = items[i];
-            return ListTile(
-              leading: const AppIcon(icon: Icons.assignment_return),
-              title: Text('报销 ${formatYuan(r.amount)}'),
-              subtitle: Text(
-                '${_accountName(ref, r.reimbursementAccountId ?? r.accountId ?? '')}'
-                '${r.ended ? ' · 已结束' : ' · 进行中'}',
+        return _ledgerCard([
+          for (final r in items)
+            _LedgerTile(
+              icon: Icons.assignment_return,
+              title: '报销 ${formatYuan(r.amount)}',
+              subtitle:
+                  '${_accountName(ref, r.reimbursementAccountId ?? r.accountId ?? '')}'
+                  ' · ${r.ended ? '已结束' : '进行中'}',
+              onDelete: () => _confirmDelete(
+                context,
+                ref,
+                () => ref.read(ledgerRepoProvider).deleteReimbursement(r.id),
+                title: '报销',
+                detail: '金额 ${formatYuan(r.amount)}。',
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                onPressed: () => _confirmDelete(
-                  context,
-                  ref,
-                  () => ref.read(ledgerRepoProvider).deleteReimbursement(r.id),
-                  title: '报销',
-                  detail: '金额 ${formatYuan(r.amount)}。',
-                ),
-              ),
-            );
-          },
-        );
+            ),
+        ]);
       },
     );
   }
@@ -215,30 +198,24 @@ class _RefundList extends ConsumerWidget {
         if (items.isEmpty) {
           return const XpEmptyState(icon: Icons.replay, title: '暂无退款记录');
         }
-        return ListView.builder(
-          itemCount: items.length,
-          itemBuilder: (context, i) {
-            final r = items[i];
-            return ListTile(
-              leading: const AppIcon(icon: Icons.replay),
-              title: Text('退款 ${formatYuan(r.amount)}'),
-              subtitle: Text(
-                '关联账单 '
-                '${r.billId.length > 8 ? r.billId.substring(0, 8) : r.billId}…',
+        return _ledgerCard([
+          for (final r in items)
+            _LedgerTile(
+              icon: Icons.replay,
+              accent: XpSemanticColors.income,
+              title: '退款 ${formatYuan(r.amount)}',
+              subtitle:
+                  '关联账单 '
+                  '${r.billId.length > 8 ? r.billId.substring(0, 8) : r.billId}…',
+              onDelete: () => _confirmDelete(
+                context,
+                ref,
+                () => ref.read(ledgerRepoProvider).deleteRefund(r.id),
+                title: '退款',
+                detail: '金额 ${formatYuan(r.amount)}，关联账单保留。',
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                onPressed: () => _confirmDelete(
-                  context,
-                  ref,
-                  () => ref.read(ledgerRepoProvider).deleteRefund(r.id),
-                  title: '退款',
-                  detail: '金额 ${formatYuan(r.amount)}，关联账单保留。',
-                ),
-              ),
-            );
-          },
-        );
+            ),
+        ]);
       },
     );
   }
@@ -265,34 +242,136 @@ class _InstalmentList extends ConsumerWidget {
             title: '暂无分期记录',
           );
         }
-        return ListView.builder(
-          itemCount: items.length,
-          itemBuilder: (context, i) {
-            final r = items[i];
-            return ListTile(
-              leading: const AppIcon(icon: Icons.calendar_month),
-              title: Text(
-                '分期 ${formatYuan(r.totalAmount)}'
-                '${r.serviceFee != 0 ? ' + 服务费 ${formatYuan(r.serviceFee)}' : ''}',
+        return _ledgerCard([
+          for (final r in items)
+            _LedgerTile(
+              icon: Icons.calendar_month,
+              title:
+                  '分期 ${formatYuan(r.totalAmount)}'
+                  '${r.serviceFee != 0 ? ' + 服务费 ${formatYuan(r.serviceFee)}' : ''}',
+              subtitle:
+                  '${r.periods} 期 · ${_accountName(ref, r.accountId)}'
+                  '${r.accountMonth != null ? ' · ${r.accountMonth}' : ''}',
+              onDelete: () => _confirmDelete(
+                context,
+                ref,
+                () => ref.read(ledgerRepoProvider).deleteInstalment(r.id),
+                title: '分期',
+                detail: '总额 ${formatYuan(r.totalAmount)}，${r.periods} 期。',
               ),
-              subtitle: Text(
-                '${r.periods} 期 · ${_accountName(ref, r.accountId)}'
-                '${r.accountMonth != null ? ' · ${r.accountMonth}' : ''}',
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                onPressed: () => _confirmDelete(
-                  context,
-                  ref,
-                  () => ref.read(ledgerRepoProvider).deleteInstalment(r.id),
-                  title: '分期',
-                  detail: '总额 ${formatYuan(r.totalAmount)}，${r.periods} 期。',
-                ),
-              ),
-            );
-          },
-        );
+            ),
+        ]);
       },
+    );
+  }
+}
+
+/// 台账列表容器：与全站管理页一致的分组卡（卡片 + 发丝分隔线）。
+Widget _ledgerCard(List<Widget> rows) {
+  return ListView(
+    padding: const EdgeInsets.fromLTRB(
+      XpSpacing.l,
+      XpSpacing.s,
+      XpSpacing.l,
+      XpSpacing.l,
+    ),
+    children: [
+      XpCard(
+        padding: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                const XpParamDivider(
+                  indent: kXpParamDividerIndentWithLeading,
+                ),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// 台账行：图标色块 + 金额标题（tabular，语义色）+ 副标题 + 删除。
+class _LedgerTile extends StatelessWidget {
+  const _LedgerTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onDelete,
+    this.accent,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onDelete;
+
+  /// 强调色（借出=支出色 / 收回=收入色 / 退款=收入色）；默认主色。
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final color = accent ?? scheme.primary;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: XpSpacing.l,
+        vertical: XpSpacing.m,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: ShapeDecoration(
+              color: color.withValues(alpha: 0.12),
+              shape: XpShape.smooth(
+                borderRadius: BorderRadius.circular(XpRadius.s),
+              ),
+            ),
+            child: AppIcon(icon: icon, size: 20, color: color),
+          ),
+          const SizedBox(width: XpSpacing.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodyLarge?.copyWith(
+                    color: accent == null ? null : color,
+                    fontWeight: FontWeight.w600,
+                  ).tabular,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onDelete,
+            tooltip: '删除记录',
+            visualDensity: VisualDensity.compact,
+            color: scheme.onSurfaceVariant,
+            icon: const Icon(Icons.delete_outline, size: 20),
+          ),
+        ],
+      ),
     );
   }
 }
