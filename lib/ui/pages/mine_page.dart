@@ -1,30 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils/amount.dart';
+import '../../data/repositories/book_stats_repository.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../../state/update_provider.dart';
+import '../../state/user_profile_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_skeleton.dart';
+import '../widgets/xp_snack.dart';
+import '../widgets/xp_user_avatar.dart';
 import 'about_page.dart';
 import 'ai_settings_page.dart';
+import 'all_features_page.dart';
 import 'bill_lists_page.dart';
 import 'book_manage_page.dart';
+import 'budget_manage_page.dart';
+import 'category_manage_page.dart';
+import 'currency_settings_page.dart';
 import 'data_manage_page.dart';
 import 'help/help_index_page.dart';
+import 'ledger_manage_page.dart';
+import 'preference_page.dart';
 import 'report/report_list_page.dart';
 import 'report/report_providers.dart';
-import 'settings_page.dart';
+import 'tag_manage_page.dart';
 import 'theme_settings_page.dart';
+import 'user_profile_page.dart';
 
-/// 我的页：用户卡（当前账本 + 本位币 + 总资产）→ 分组设置列表。
+/// 我的页，四个区域：
 ///
-/// 分组用 XpCard + 图标色块（primary 低透明度底 + primary 前景），
-/// 行间 Divider 从文字处缩进（对齐系统设置样式）。
+/// 1. 用户卡（专属样式，仅展示）：用户名 / 头像 / 坚持记账天数 / 账单条数；
+/// 2. 功能宫格：账本、分类、标签、汇率、预算、业务记录、消费清单、报告汇总；
+/// 3. 设置卡：主题外观 / 数据管理 / AI 设置 / 偏好设置；
+/// 4. 应用信息卡（专属样式）：应用信息 / 说明。
+///
+/// 分类原则：**处理或查看业务对象的进功能区**（含分类、标签、汇率这类
+/// 直接决定数据口径的配置），**只影响外观/操作习惯的进设置区**。
 class MinePage extends ConsumerStatefulWidget {
   const MinePage({super.key});
 
@@ -45,22 +61,16 @@ class _MinePageState extends ConsumerState<MinePage>
         body: const XpSkeletonPage(),
       );
     }
-    final total = ref.watch(totalAssetsProvider).value ?? 0;
-    final baseCurrency = ref.watch(baseCurrencyProvider).value ?? 'CNY';
-    // 检查更新结果：有新版时在「应用信息」右侧显示 NEW 角标。
+    final stats = ref.watch(userStatsProvider).value ?? const UserStats.empty();
     final update = ref.watch(updateProvider);
-    final newVersion = update.release?.displayVersion;
-    // 当前账本名（账本可新建/切换/删除，不能硬编码 'XuPurse'）
-    final bookName = ref.watch(currentBookProvider).value?.name ?? 'XuPurse';
-    // 报告汇总入口门槛：未达门槛（记账不足 10 条或跨度不足一周）不渲染入口。
-    final showReport = ref.watch(reportGateProvider).value?.unlocked ?? false;
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
+    final reportUnlocked =
+        ref.watch(reportGateProvider).value?.unlocked ?? false;
     final appBar = AppBar(title: const Text('我的'));
     // 磨砂穿透：滚动内容从磨砂栏后穿过，栏内模糊可见。
     final bleedTop = ref.watch(frostedGlassProvider).barsOn
         ? xpFrostedBleedTop(context, appBar)
         : 0.0;
+    final features = _features(reportUnlocked);
 
     return buildXpScaffold(
       appBar: appBar,
@@ -68,7 +78,6 @@ class _MinePageState extends ConsumerState<MinePage>
       body: ListView(
         // 顶部穿透留白随内容滚出（可从磨砂栏后穿过）；底部留穿透
         // 导航栏的高度(extendBody 注入的 MediaQuery bottom)。
-        // 顶部另加 10dp 空白：内容整体下移，与 AppBar 拉开一点距离。
         padding: EdgeInsets.fromLTRB(
           XpSpacing.l,
           bleedTop + 10,
@@ -76,54 +85,27 @@ class _MinePageState extends ConsumerState<MinePage>
           32 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          // ── 用户卡：账本身份 + 总资产概览 ──
-          _UserCard(bookName: bookName, currency: baseCurrency, total: total),
-          const SizedBox(height: XpSpacing.m),
+          // ── 区 1：用户卡（仅展示，点头像进用户设置；本卡不加分组标题） ──
+          _ProfileCard(stats: stats),
+          const SizedBox(height: XpSpacing.l),
 
-          // ── 分组：通用 ──
-          _SectionLabel('通用'),
+          // ── 区 2：功能宫格 ──
+          const _SectionLabel('功能'),
           XpCard(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(
+              horizontal: XpSpacing.xs,
+              vertical: XpSpacing.xs,
+            ),
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _Entry(
-                  icon: Icons.account_balance_outlined,
-                  title: '账本管理',
-                  subtitle: '新建、切换、删除账本',
-                  onTap: () => _push(context, const BookManagePage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.folder_open_outlined,
-                  title: '数据管理',
-                  subtitle: '第三方数据导入、全量备份',
-                  onTap: () => _push(context, const DataManagePage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.receipt_long_outlined,
-                  title: '消费清单',
-                  subtitle: '把一次旅行、一次装修的消费归到一起',
-                  onTap: () => _push(context, const BillListsPage()),
-                ),
-                // 报告汇总：达到展示门槛（≥10 条记账 且 跨度 > 1 周）才出现
-                if (showReport) ...[
-                  _EntryDivider(),
-                  _Entry(
-                    icon: Icons.insights_outlined,
-                    title: '报告汇总',
-                    subtitle: '年度收支、资产变动与趋势',
-                    onTap: () => _push(context, const ReportListPage()),
-                  ),
-                ],
-              ],
+            child: XpFeatureGrid(
+              items: features,
+              onMore: () => _push(AllFeaturesPage(items: features)),
             ),
           ),
           const SizedBox(height: XpSpacing.l),
 
-          // ── 分组：偏好 ──
-          _SectionLabel('偏好'),
+          // ── 区 3：设置 ──
+          const _SectionLabel('设置'),
           XpCard(
             padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
@@ -132,142 +114,141 @@ class _MinePageState extends ConsumerState<MinePage>
                 _Entry(
                   icon: Icons.palette_outlined,
                   title: '主题外观',
-                  subtitle: '克莱因蓝主题与自定义外观',
-                  onTap: () => _push(context, const ThemeSettingsPage()),
+                  subtitle: '主题、图标风格、磨砂与转场',
+                  onTap: () => _push(const ThemeSettingsPage()),
                 ),
                 _EntryDivider(),
                 _Entry(
-                  icon: Icons.settings_outlined,
-                  title: '设置',
-                  subtitle: '分类、标签、预算、业务记录、汇率',
-                  onTap: () => _push(context, const SettingsPage()),
+                  icon: Icons.folder_open_outlined,
+                  title: '数据管理',
+                  subtitle: '第三方导入、备份与恢复',
+                  onTap: () => _push(const DataManagePage()),
                 ),
                 _EntryDivider(),
                 _Entry(
                   icon: Icons.smart_toy_outlined,
                   title: 'AI 设置',
                   subtitle: '接入 AI 助手分析财务数据',
-                  onTap: () => _push(context, const AiSettingsPage()),
+                  onTap: () => _push(const AiSettingsPage()),
+                ),
+                _EntryDivider(),
+                _Entry(
+                  icon: Icons.tune,
+                  title: '偏好设置',
+                  subtitle: '默认账户、键盘震动、旋转与位置',
+                  onTap: () => _push(const PreferencePage()),
                 ),
               ],
             ),
           ),
           const SizedBox(height: XpSpacing.l),
 
-          // ── 分组：关于 ──
-          _SectionLabel('关于'),
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _Entry(
-                  icon: Icons.info_outline,
-                  title: '应用信息',
-                  subtitle: update.hasUpdate && newVersion != null
-                      ? '发现新版本 $newVersion'
-                      : '版本与关于',
-                  trailing: update.hasUpdate ? const _NewBadge() : null,
-                  onTap: () => _push(context, const AboutPage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.menu_book_outlined,
-                  title: '说明',
-                  subtitle: '定位、AI 等使用说明',
-                  onTap: () => _push(context, const HelpIndexPage()),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: XpSpacing.xl),
-          // 版本脚注
-          Center(
-            child: Text(
-              'XuPurse · 一本干净的账',
-              style: textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
+          // ── 区 4：应用信息 ──
+          const _SectionLabel('关于'),
+          _AppInfoCard(update: update),
         ],
       ),
     );
   }
 
-  void _push(BuildContext context, Widget page) {
+  /// 功能区（与「全部功能」页共用同一份数据）。
+  ///
+  /// 报告汇总不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
+  List<XpFeatureItem> _features(bool reportUnlocked) => [
+    XpFeatureItem(
+      title: '账本管理',
+      icon: Icons.menu_book_outlined,
+      onTap: () => _push(const BookManagePage()),
+    ),
+    XpFeatureItem(
+      title: '分类管理',
+      icon: Icons.category_outlined,
+      onTap: () => _push(const CategoryManagePage()),
+    ),
+    XpFeatureItem(
+      title: '标签管理',
+      icon: Icons.label_outline,
+      onTap: () => _push(const TagManagePage()),
+    ),
+    XpFeatureItem(
+      title: '汇率设置',
+      icon: Icons.currency_exchange,
+      onTap: () => _push(const CurrencySettingsPage()),
+    ),
+    XpFeatureItem(
+      title: '预算管理',
+      icon: Icons.savings_outlined,
+      onTap: () => _push(const BudgetManagePage()),
+    ),
+    XpFeatureItem(
+      title: '业务记录',
+      icon: Icons.handshake_outlined,
+      onTap: () => _push(const LedgerManagePage()),
+    ),
+    XpFeatureItem(
+      title: '消费清单',
+      icon: Icons.receipt_long_outlined,
+      onTap: () => _push(const BillListsPage()),
+    ),
+    XpFeatureItem(
+      title: '报告汇总',
+      icon: Icons.insights_outlined,
+      enabled: reportUnlocked,
+      onTap: () {
+        if (!reportUnlocked) {
+          showXpSnack(context, '记账满 10 条、跨度超过一周后解锁');
+          return;
+        }
+        _push(const ReportListPage());
+      },
+    ),
+  ];
+
+  void _push(Widget page) {
     Navigator.of(context).push(XpRoute(builder: (_) => page));
   }
 }
 
-/// 用户卡：左侧账本名 + 本位币徽标，右侧总资产（tabular 大金额）。
-class _UserCard extends StatelessWidget {
-  const _UserCard({
-    required this.bookName,
-    required this.currency,
-    required this.total,
-  });
+/// 区 1 用户卡：横向居中的身份 + 累计记账天数/条数（纯展示）。
+class _ProfileCard extends ConsumerWidget {
+  const _ProfileCard({required this.stats});
 
-  final String bookName;
-  final String currency;
-  final int total;
+  final UserStats stats;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    // 本位币符号：CNY 用 ¥，其他币种直接显示代码（与记账弹窗一致）。
-    final symbol = currency == 'CNY' ? '¥' : currency;
+    final profile = ref.watch(userProfileProvider);
 
     return XpCard(
-      padding: const EdgeInsets.all(XpSpacing.xl),
-      child: Row(
+      padding: const EdgeInsets.symmetric(
+        horizontal: XpSpacing.xl,
+        vertical: XpSpacing.xl,
+      ),
+      child: Column(
         children: [
-          // 头像位：首字母色块
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
-            foregroundColor: colorScheme.primary,
-            child: Text(
-              bookName.characters.first.toUpperCase(),
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+          Text(
+            profile.displayName,
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          XpUserAvatar(
+            onTap: () => Navigator.of(context).push(
+              XpRoute(builder: (_) => const UserProfilePage()),
             ),
           ),
-          const SizedBox(width: XpSpacing.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(bookName, style: textTheme.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  '本位币 $currency',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: XpSpacing.m),
+          Text(
+            '坚持记账的第 ${stats.keepDays} 天',
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '总资产',
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '$symbol${formatYuan(total)}',
-                style: textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700)
-                    .tabular,
-              ),
-            ],
+          const SizedBox(height: XpSpacing.xs),
+          Text(
+            '已记录 ${stats.billCount} 条账单',
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -275,7 +256,48 @@ class _UserCard extends StatelessWidget {
   }
 }
 
-/// 分组小标题。
+/// 区 4 应用信息卡：应用信息 / 说明两行。
+class _AppInfoCard extends StatelessWidget {
+  const _AppInfoCard({required this.update});
+
+  final UpdateState update;
+
+  @override
+  Widget build(BuildContext context) {
+    final newVersion = update.release?.displayVersion;
+
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          _Entry(
+            icon: Icons.info_outline,
+            title: '应用信息',
+            subtitle: update.hasUpdate && newVersion != null
+                ? '发现新版本 $newVersion'
+                : '版本与更新说明',
+            trailing: update.hasUpdate ? const _NewBadge() : null,
+            onTap: () => Navigator.of(context).push(
+              XpRoute(builder: (_) => const AboutPage()),
+            ),
+          ),
+          _EntryDivider(),
+          _Entry(
+            icon: Icons.menu_book_outlined,
+            title: '说明',
+            subtitle: '定位、AI 等使用说明',
+            onTap: () => Navigator.of(context).push(
+              XpRoute(builder: (_) => const HelpIndexPage()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 分组小标题（卡片左上角外侧，用户卡不参与）。
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
 

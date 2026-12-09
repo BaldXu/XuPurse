@@ -9,6 +9,7 @@ import '../data/repositories/account_repository.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/bill_location_repository.dart';
 import '../data/repositories/bill_list_repository.dart';
+import '../data/repositories/book_stats_repository.dart';
 import '../data/repositories/ledger_repository.dart';
 import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
@@ -67,11 +68,36 @@ final refundRepoProvider = Provider(
   (ref) => RefundRepository(ref.watch(dbProvider)),
 );
 
+/// 每账本账单统计仓库（全局库 book_stats）。
+final bookStatsRepoProvider = Provider(
+  (ref) => BookStatsRepository(ref.watch(databaseManagerProvider)),
+);
+
+/// 我的页用户卡统计：跨账本账单总条数 + 首条账单时间。
+///
+/// 首次构建时回填「已登记但没有统计行」的账本（全局库 v1→v2 升级一次性），
+/// 之后读的全是 O(1) 的聚合缓存，与账单量无关。
+final userStatsProvider = StreamProvider<UserStats>((ref) {
+  final repo = ref.watch(bookStatsRepoProvider);
+  return _watchUserStats(repo);
+});
+
+Stream<UserStats> _watchUserStats(BookStatsRepository repo) async* {
+  await repo.ensureReady();
+  yield* repo.watchUserStats();
+}
+
 // ---------- Service ----------
 
-final billServiceProvider = Provider(
-  (ref) => BillService(ref.watch(dbProvider)),
-);
+final billServiceProvider = Provider((ref) {
+  final db = ref.watch(dbProvider);
+  final bookId = ref.watch(databaseManagerProvider).currentBookId;
+  final statsRepo = ref.watch(bookStatsRepoProvider);
+  return BillService(
+    db,
+    stats: bookId == null ? null : BookStatsSink(statsRepo, db, bookId),
+  );
+});
 final accountServiceProvider = Provider(
   (ref) => AccountService(ref.watch(dbProvider)),
 );
@@ -93,9 +119,15 @@ final refundTotalsProvider = StreamProvider<Map<String, int>>(
 );
 
 /// 第三方导入引擎
-final importServiceProvider = Provider(
-  (ref) => ImportService(ref.watch(dbProvider)),
-);
+final importServiceProvider = Provider((ref) {
+  final db = ref.watch(dbProvider);
+  final bookId = ref.watch(databaseManagerProvider).currentBookId;
+  final statsRepo = ref.watch(bookStatsRepoProvider);
+  return ImportService(
+    db,
+    stats: bookId == null ? null : BookStatsSink(statsRepo, db, bookId),
+  );
+});
 
 /// 多币种服务（状态 = 当前生效汇率表）
 final currencyServiceProvider =

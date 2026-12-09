@@ -5,35 +5,33 @@ import '../../state/keyboard_haptic_provider.dart';
 import '../../state/location_precision_provider.dart';
 import '../../state/screen_orientation_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
+import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
-import 'budget_manage_page.dart';
-import 'category_manage_page.dart';
-import 'currency_settings_page.dart';
 import 'default_account_page.dart';
-import 'ledger_manage_page.dart';
-import 'liquid_glass_settings_page.dart';
-import 'tag_manage_page.dart';
-import '../tokens/design_tokens.dart';
 
-/// 设置页：基础数据与偏好入口（默认账户/分类/标签/预算/业务记录/汇率）。
-class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+/// 偏好设置页：记账默认值 + 交互偏好。
+///
+/// 分类/标签/预算/业务记录/汇率已上移到「我的」页功能宫格，这里只留
+/// 与「怎么记账、怎么操作」有关的偏好项。
+class PreferencePage extends ConsumerStatefulWidget {
+  const PreferencePage({super.key});
 
   @override
-  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<PreferencePage> createState() => _PreferencePageState();
 }
 
-class _SettingsPageState extends ConsumerState<SettingsPage>
-    with XpPageScaffold<SettingsPage> {
+class _PreferencePageState extends ConsumerState<PreferencePage>
+    with XpPageScaffold<PreferencePage> {
   @override
   Widget build(BuildContext context) {
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
+
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(title: const Text('偏好设置')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           XpSpacing.l,
@@ -42,57 +40,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           32,
         ),
         children: [
+          const _SectionLabel('记账偏好'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: XpParamRow(
+              leadingIcon: Icons.account_balance_wallet_outlined,
+              label: '默认账户',
+              subtitle: '记账时自动带出的收 / 支账户',
+              onTap: () => _push(context, const DefaultAccountPage()),
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+          const _SectionLabel('交互偏好'),
           XpCard(
             padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                _entry(
-                  Icons.account_balance_wallet_outlined,
-                  '默认账户',
-                  subtitle: '记账时自动带出的收 / 支账户',
-                  onTap: () => _push(context, const DefaultAccountPage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.category_outlined,
-                  '分类管理',
-                  onTap: () => _push(context, const CategoryManagePage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.label_outline,
-                  '标签管理',
-                  onTap: () => _push(context, const TagManagePage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.savings_outlined,
-                  '预算管理',
-                  onTap: () => _push(context, const BudgetManagePage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.handshake_outlined,
-                  '业务记录',
-                  subtitle: '借贷 / 报销 / 退款 / 分期',
-                  onTap: () => _push(context, const LedgerManagePage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.currency_exchange,
-                  '汇率设置',
-                  subtitle: '本位币与汇率覆盖',
-                  onTap: () => _push(context, const CurrencySettingsPage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-                _entry(
-                  Icons.blur_on,
-                  '液态玻璃',
-                  subtitle: '悬浮导航栏 / 玻璃材质 / 折射',
-                  onTap: () => _push(context, const LiquidGlassSettingsPage()),
-                ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
                 // 偏好开关行：无跳转，右侧直接切换。
                 XpParamRow(
                   leadingIcon: Icons.vibration,
@@ -155,10 +120,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               title: Text(option.label),
               subtitle: Text(option.hint),
               trailing: option == current
-                  ? Icon(
-                      Icons.check,
-                      color: Theme.of(sheetCtx).colorScheme.primary,
-                    )
+                  ? Icon(Icons.check, color: Theme.of(sheetCtx).colorScheme.primary)
                   : null,
               onTap: () => Navigator.of(sheetCtx).pop(option),
             ),
@@ -170,21 +132,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     await ref.read(locationPrecisionProvider.notifier).set(picked);
   }
 
-  Widget _entry(
-    IconData icon,
-    String title, {
-    String? subtitle,
-    VoidCallback? onTap,
-  }) {
-    return XpParamRow(
-      leadingIcon: icon,
-      label: title,
-      subtitle: subtitle,
-      onTap: onTap,
-    );
-  }
-
   void _push(BuildContext context, Widget page) {
     Navigator.of(context).push(XpRoute(builder: (_) => page));
+  }
+}
+
+/// 分组小标题。
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.xs,
+        0,
+        XpSpacing.xs,
+        XpSpacing.s,
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
   }
 }

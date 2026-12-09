@@ -5,6 +5,7 @@ import '../../core/utils/account_name.dart';
 import '../../core/utils/bill_extra.dart';
 import '../../core/utils/ids.dart';
 import '../database/app_database.dart';
+import '../repositories/book_stats_repository.dart';
 import 'db_reader.dart';
 import 'id_mapping.dart';
 import 'import_models.dart';
@@ -21,9 +22,12 @@ import 'zhouhu_parser.dart';
 /// - [write]：把预览结果在单个事务内写库（账单以第三方权威余额为准，不触发
 ///   余额自动加减），末尾统一落表 import_mappings 保证幂等。
 class ImportService {
-  ImportService(this._db);
+  ImportService(this._db, {this.stats});
 
   final AppDatabase _db;
+
+  /// 我的页统计缓存写入口（可选；测试不传）。
+  final BookStatsSink? stats;
 
   /// 解析并映射，产出预览结果（不写库）。
   Future<ImportPreview> preview({
@@ -343,6 +347,13 @@ class ImportService {
       // 10. 映射写回（幂等保证）
       await idMapper.flush();
     });
+
+    // 批量写入后统计缓存整算一次（逐条增量对导入没有意义）。
+    try {
+      await stats?.rebuild();
+    } catch (_) {
+      // 派生数据，失败不影响导入结果。
+    }
 
     return ImportWriteResult(
       created: created,

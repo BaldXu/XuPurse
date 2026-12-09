@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils/ids.dart';
 import '../database/app_database.dart';
 import '../database/database_manager.dart';
+import '../repositories/book_stats_repository.dart';
 import 'encryption_service.dart';
 
 /// 恢复方式。
@@ -281,6 +282,12 @@ class RestoreService {
         data['year_reports'],
       );
     });
+    // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
+    try {
+      await BookStatsRepository(_mgr).rebuild(db, bookId);
+    } catch (_) {
+      // 派生数据，失败不影响恢复结果；下次进我的页会惰性回填。
+    }
   }
 
   /// 通用批量插入：drift 数据类 fromJson → 显式 Companion（null 视为缺省）。

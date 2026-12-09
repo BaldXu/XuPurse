@@ -7,6 +7,7 @@ import '../../core/utils/ids.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/bill_repository.dart';
+import '../../data/repositories/book_stats_repository.dart';
 import '../../data/repositories/refund_repository.dart';
 import '../../data/repositories/snapshot_repository.dart';
 
@@ -15,13 +16,26 @@ import '../../data/repositories/snapshot_repository.dart';
 ///
 /// 所有写操作在单事务内完成：账单 + 余额 + 快照同生共死（单一数据源红线）。
 class BillService {
-  BillService(this._db)
+  BillService(this._db, {this.stats})
     : _accounts = AccountRepository(_db),
       _bills = BillRepository(_db),
       _refunds = RefundRepository(_db),
       _snapshots = SnapshotRepository(_db);
 
   final AppDatabase _db;
+
+  /// 我的页用户卡统计缓存（可选；测试与无全局库场景不传）。
+  final BookStatsSink? stats;
+
+  /// 统计是派生数据：写失败不能影响记账本身，静默忽略（可整算修复）。
+  Future<void> _recordStats(Future<void>? op) async {
+    if (op == null) return;
+    try {
+      await op;
+    } catch (_) {
+      // 忽略：book_stats 可随时通过 BookStatsRepository.rebuild 重算。
+    }
+  }
   final AccountRepository _accounts;
   final BillRepository _bills;
   final RefundRepository _refunds;
@@ -124,6 +138,7 @@ class BillService {
       }
       if (tagIds.isNotEmpty) await _bills.setBillTags(billId, tagIds);
     });
+    await _recordStats(stats?.billAdded(time));
     return billId;
   }
 
@@ -276,6 +291,7 @@ class BillService {
       }
       if (tagIds != null) await _bills.setBillTags(id, tagIds);
     });
+    await _recordStats(stats?.billTimeChanged(newTime));
   }
 
   /// 删除账单：反向恢复余额 + 快照失效 + 删除账单/转账扩展/标签关联，单事务。
@@ -317,6 +333,7 @@ class BillService {
       await (_db.delete(_db.refunds)..where((t) => t.billId.equals(id))).go();
       await _bills.delete(id);
     });
+    await _recordStats(stats?.billRemoved(old.time));
   }
 
   /// 全量余额重算（算法三，危险操作）。

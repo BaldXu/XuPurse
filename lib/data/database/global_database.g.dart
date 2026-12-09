@@ -412,15 +412,340 @@ class BooksCompanion extends UpdateCompanion<Book> {
   }
 }
 
+class $BookStatsTable extends BookStats
+    with TableInfo<$BookStatsTable, BookStat> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BookStatsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _billCountMeta = const VerificationMeta(
+    'billCount',
+  );
+  @override
+  late final GeneratedColumn<int> billCount = GeneratedColumn<int>(
+    'bill_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _firstBillTimeMeta = const VerificationMeta(
+    'firstBillTime',
+  );
+  @override
+  late final GeneratedColumn<int> firstBillTime = GeneratedColumn<int>(
+    'first_bill_time',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    bookId,
+    billCount,
+    firstBillTime,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'book_stats';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookStat> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('bill_count')) {
+      context.handle(
+        _billCountMeta,
+        billCount.isAcceptableOrUnknown(data['bill_count']!, _billCountMeta),
+      );
+    }
+    if (data.containsKey('first_bill_time')) {
+      context.handle(
+        _firstBillTimeMeta,
+        firstBillTime.isAcceptableOrUnknown(
+          data['first_bill_time']!,
+          _firstBillTimeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bookId};
+  @override
+  BookStat map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookStat(
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      billCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bill_count'],
+      )!,
+      firstBillTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}first_bill_time'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BookStatsTable createAlias(String alias) {
+    return $BookStatsTable(attachedDatabase, alias);
+  }
+}
+
+class BookStat extends DataClass implements Insertable<BookStat> {
+  final String bookId;
+  final int billCount;
+  final int? firstBillTime;
+  final int updatedAt;
+  const BookStat({
+    required this.bookId,
+    required this.billCount,
+    this.firstBillTime,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['book_id'] = Variable<String>(bookId);
+    map['bill_count'] = Variable<int>(billCount);
+    if (!nullToAbsent || firstBillTime != null) {
+      map['first_bill_time'] = Variable<int>(firstBillTime);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  BookStatsCompanion toCompanion(bool nullToAbsent) {
+    return BookStatsCompanion(
+      bookId: Value(bookId),
+      billCount: Value(billCount),
+      firstBillTime: firstBillTime == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstBillTime),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory BookStat.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookStat(
+      bookId: serializer.fromJson<String>(json['bookId']),
+      billCount: serializer.fromJson<int>(json['billCount']),
+      firstBillTime: serializer.fromJson<int?>(json['firstBillTime']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bookId': serializer.toJson<String>(bookId),
+      'billCount': serializer.toJson<int>(billCount),
+      'firstBillTime': serializer.toJson<int?>(firstBillTime),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  BookStat copyWith({
+    String? bookId,
+    int? billCount,
+    Value<int?> firstBillTime = const Value.absent(),
+    int? updatedAt,
+  }) => BookStat(
+    bookId: bookId ?? this.bookId,
+    billCount: billCount ?? this.billCount,
+    firstBillTime: firstBillTime.present
+        ? firstBillTime.value
+        : this.firstBillTime,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  BookStat copyWithCompanion(BookStatsCompanion data) {
+    return BookStat(
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      billCount: data.billCount.present ? data.billCount.value : this.billCount,
+      firstBillTime: data.firstBillTime.present
+          ? data.firstBillTime.value
+          : this.firstBillTime,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookStat(')
+          ..write('bookId: $bookId, ')
+          ..write('billCount: $billCount, ')
+          ..write('firstBillTime: $firstBillTime, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(bookId, billCount, firstBillTime, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookStat &&
+          other.bookId == this.bookId &&
+          other.billCount == this.billCount &&
+          other.firstBillTime == this.firstBillTime &&
+          other.updatedAt == this.updatedAt);
+}
+
+class BookStatsCompanion extends UpdateCompanion<BookStat> {
+  final Value<String> bookId;
+  final Value<int> billCount;
+  final Value<int?> firstBillTime;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const BookStatsCompanion({
+    this.bookId = const Value.absent(),
+    this.billCount = const Value.absent(),
+    this.firstBillTime = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookStatsCompanion.insert({
+    required String bookId,
+    this.billCount = const Value.absent(),
+    this.firstBillTime = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : bookId = Value(bookId),
+       updatedAt = Value(updatedAt);
+  static Insertable<BookStat> custom({
+    Expression<String>? bookId,
+    Expression<int>? billCount,
+    Expression<int>? firstBillTime,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bookId != null) 'book_id': bookId,
+      if (billCount != null) 'bill_count': billCount,
+      if (firstBillTime != null) 'first_bill_time': firstBillTime,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookStatsCompanion copyWith({
+    Value<String>? bookId,
+    Value<int>? billCount,
+    Value<int?>? firstBillTime,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return BookStatsCompanion(
+      bookId: bookId ?? this.bookId,
+      billCount: billCount ?? this.billCount,
+      firstBillTime: firstBillTime ?? this.firstBillTime,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (billCount.present) {
+      map['bill_count'] = Variable<int>(billCount.value);
+    }
+    if (firstBillTime.present) {
+      map['first_bill_time'] = Variable<int>(firstBillTime.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookStatsCompanion(')
+          ..write('bookId: $bookId, ')
+          ..write('billCount: $billCount, ')
+          ..write('firstBillTime: $firstBillTime, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$GlobalDatabase extends GeneratedDatabase {
   _$GlobalDatabase(QueryExecutor e) : super(e);
   $GlobalDatabaseManager get managers => $GlobalDatabaseManager(this);
   late final $BooksTable books = $BooksTable(this);
+  late final $BookStatsTable bookStats = $BookStatsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [books];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [books, bookStats];
 }
 
 typedef $$BooksTableCreateCompanionBuilder =
@@ -638,10 +963,192 @@ typedef $$BooksTableProcessedTableManager =
       Book,
       PrefetchHooks Function()
     >;
+typedef $$BookStatsTableCreateCompanionBuilder =
+    BookStatsCompanion Function({
+      required String bookId,
+      Value<int> billCount,
+      Value<int?> firstBillTime,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$BookStatsTableUpdateCompanionBuilder =
+    BookStatsCompanion Function({
+      Value<String> bookId,
+      Value<int> billCount,
+      Value<int?> firstBillTime,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$BookStatsTableFilterComposer
+    extends Composer<_$GlobalDatabase, $BookStatsTable> {
+  $$BookStatsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get billCount => $composableBuilder(
+    column: $table.billCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get firstBillTime => $composableBuilder(
+    column: $table.firstBillTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BookStatsTableOrderingComposer
+    extends Composer<_$GlobalDatabase, $BookStatsTable> {
+  $$BookStatsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get billCount => $composableBuilder(
+    column: $table.billCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get firstBillTime => $composableBuilder(
+    column: $table.firstBillTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BookStatsTableAnnotationComposer
+    extends Composer<_$GlobalDatabase, $BookStatsTable> {
+  $$BookStatsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bookId =>
+      $composableBuilder(column: $table.bookId, builder: (column) => column);
+
+  GeneratedColumn<int> get billCount =>
+      $composableBuilder(column: $table.billCount, builder: (column) => column);
+
+  GeneratedColumn<int> get firstBillTime => $composableBuilder(
+    column: $table.firstBillTime,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$BookStatsTableTableManager
+    extends
+        RootTableManager<
+          _$GlobalDatabase,
+          $BookStatsTable,
+          BookStat,
+          $$BookStatsTableFilterComposer,
+          $$BookStatsTableOrderingComposer,
+          $$BookStatsTableAnnotationComposer,
+          $$BookStatsTableCreateCompanionBuilder,
+          $$BookStatsTableUpdateCompanionBuilder,
+          (
+            BookStat,
+            BaseReferences<_$GlobalDatabase, $BookStatsTable, BookStat>,
+          ),
+          BookStat,
+          PrefetchHooks Function()
+        > {
+  $$BookStatsTableTableManager(_$GlobalDatabase db, $BookStatsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BookStatsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BookStatsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BookStatsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> bookId = const Value.absent(),
+                Value<int> billCount = const Value.absent(),
+                Value<int?> firstBillTime = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookStatsCompanion(
+                bookId: bookId,
+                billCount: billCount,
+                firstBillTime: firstBillTime,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bookId,
+                Value<int> billCount = const Value.absent(),
+                Value<int?> firstBillTime = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BookStatsCompanion.insert(
+                bookId: bookId,
+                billCount: billCount,
+                firstBillTime: firstBillTime,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BookStatsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$GlobalDatabase,
+      $BookStatsTable,
+      BookStat,
+      $$BookStatsTableFilterComposer,
+      $$BookStatsTableOrderingComposer,
+      $$BookStatsTableAnnotationComposer,
+      $$BookStatsTableCreateCompanionBuilder,
+      $$BookStatsTableUpdateCompanionBuilder,
+      (BookStat, BaseReferences<_$GlobalDatabase, $BookStatsTable, BookStat>),
+      BookStat,
+      PrefetchHooks Function()
+    >;
 
 class $GlobalDatabaseManager {
   final _$GlobalDatabase _db;
   $GlobalDatabaseManager(this._db);
   $$BooksTableTableManager get books =>
       $$BooksTableTableManager(_db, _db.books);
+  $$BookStatsTableTableManager get bookStats =>
+      $$BookStatsTableTableManager(_db, _db.bookStats);
 }

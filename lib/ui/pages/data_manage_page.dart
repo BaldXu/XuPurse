@@ -48,6 +48,11 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
     await db.customStatement('DELETE FROM import_mappings');
     // 重置为默认分类/账户种子
     await ref.read(databaseManagerProvider).seedBook(db);
+    // 统计缓存整算一次（清空后条数与首条时间为空）。
+    final bookId = ref.read(databaseManagerProvider).currentBookId;
+    if (bookId != null) {
+      await ref.read(bookStatsRepoProvider).rebuild(db, bookId);
+    }
     // 失效时间下界缓存：清空后最早账单时间变化，首页日期选择器/趋势页
     // 自定义范围下界需重新计算（FutureProvider 只 watch repo 身份不 watch 数据）。
     ref.invalidate(minBillTimeProvider);

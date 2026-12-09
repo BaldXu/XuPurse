@@ -15,6 +15,20 @@ class Books extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 每账本账单统计缓存（全局库，我的页用户卡用）。
+///
+/// 只存「每账本一行」的聚合，跨账本 SUM / MIN 即得用户总条数与首条账单时间；
+/// 记账时 O(1) 增量更新，避免每次打开 App 全表遍历。派生数据，可随时重算。
+class BookStats extends Table {
+  TextColumn get bookId => text()();
+  IntColumn get billCount => integer().withDefault(const Constant(0))();
+  IntColumn get firstBillTime => integer().nullable()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {bookId};
+}
+
 /// 账户（三类：fund/record/debt）
 @TableIndex(name: 'idx_accounts_category', columns: {#category, #enabled})
 class Accounts extends Table {

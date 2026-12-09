@@ -19,6 +19,7 @@ import 'state/location_precision_provider.dart';
 import 'state/screen_orientation_provider.dart';
 import 'state/theme_provider.dart';
 import 'state/update_provider.dart';
+import 'state/user_profile_provider.dart';
 import 'ui/liquid_glass/glass_program.dart';
 import 'ui/pages/main_shell.dart';
 import 'ui/theme.dart';
@@ -45,6 +46,7 @@ Future<void> main() async {
   await AiScopeNotifier.init();
   await AiChatNotifier.init();
   await AutoBackupNotifier.init();
+  await UserProfileNotifier.init();
 
   // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开第一个账本
   final manager = DatabaseManager();

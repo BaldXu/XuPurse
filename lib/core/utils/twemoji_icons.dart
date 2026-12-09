@@ -293,6 +293,7 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.keyboard_alt_outlined: 'keyboard',
   Icons.merge_type: 'merge_type',
   Icons.download_done: 'download_done',
+  Icons.grid_view_outlined: 'filter', // 「更多功能」宫格入口
   Icons.call_made: 'north_east',
   Icons.call_received: 'south_west',
 };

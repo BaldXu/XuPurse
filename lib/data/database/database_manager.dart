@@ -149,6 +149,10 @@ class DatabaseManager {
     await (globalDb.delete(
       globalDb.books,
     )..where((t) => t.id.equals(bookId))).go();
+    // 统计缓存随账本一起清掉，否则我的页跨账本聚合会继续算进已删账本。
+    await (globalDb.delete(
+      globalDb.bookStats,
+    )..where((t) => t.bookId.equals(bookId))).go();
     if (_currentBookId == bookId) _currentBookId = null;
   }
 

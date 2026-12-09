@@ -62,6 +62,9 @@ class AppDatabase extends _$AppDatabase {
       "SELECT name, type FROM sqlite_master "
       "WHERE type IN ('table', 'view', 'trigger') AND name NOT LIKE 'sqlite_%'",
     ).get();
+    // 先关外键再逐表 DROP：父表（如 bills）先被删掉时，后面删子表会触发
+    // SQLite 重解析 schema 并因悬空 FK 报错（no such table: main.bills）。
+    await customStatement('PRAGMA foreign_keys = OFF');
     for (final row in rows) {
       final name = row.data['name'] as String;
       final type = row.data['type'] as String;
@@ -69,6 +72,7 @@ class AppDatabase extends _$AppDatabase {
     }
     // 重置版本号，确保下次打开触发 onCreate 重建全部表结构。
     await customStatement('PRAGMA user_version = 0');
+    await customStatement('PRAGMA foreign_keys = ON');
   }
 
   @override
