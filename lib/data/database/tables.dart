@@ -387,6 +387,83 @@ class ImportMappings extends Table {
   ];
 }
 
+/// 自动记账待确认账单（账本库）。
+///
+/// 自动采集（无障碍 / 通知 / OCR）只往这张表写「候选」，**绝不直接写 bills**：
+/// 统计 SQL 全部依赖 `BillRepository._excludedSql` 排除特定账单，一旦 bills 里
+/// 出现「未确认」行，余额、快照、首页、统计、报告的口径全线要改，风险极高。
+/// 用户确认后才经 `BillService.addBill()` 正式入账，并回写 [billId]。
+///
+/// 金额一律万分之元；识别失败的字段留 null，由 UI 标红提示补全。
+class AutoCaptureDrafts extends Table {
+  TextColumn get id => text()();
+
+  /// 去重指纹：有单号 `tx:<app>:<单号>`，否则 `fp:<app>:<金额>:<商户>:<分钟>:<类型>`。
+  TextColumn get fingerprint => text()();
+
+  /// 采集来源：accessibility / notification / ocr / manual。
+  TextColumn get sourceType => text()();
+
+  /// 来源应用包名（如 com.tencent.mm）。
+  TextColumn get sourceApp => text().nullable()();
+
+  /// 来源应用展示名（微信 / 支付宝）。
+  TextColumn get appLabel => text().nullable()();
+
+  IntColumn get amount => integer().nullable()();
+
+  TextColumn get merchant => text().nullable()();
+
+  IntColumn get time => integer().nullable()();
+
+  /// expense / income / refund / unknown
+  TextColumn get type => text().withDefault(const Constant('unknown'))();
+
+  /// 交易单号（有则去重优先级最高）。
+  TextColumn get txId => text().nullable()();
+
+  /// 页面备注/转账附言（如「转账」或用户识别的订单备注）。
+  TextColumn get note => text().nullable()();
+
+  /// 规则近似匹配的建议分类名（只是建议，不自动入账）。
+  TextColumn get suggestedCategoryName => text().nullable()();
+
+  /// 建议分数 0-100，低置信度则不写入建议名。
+  IntColumn get suggestedCategoryScore => integer().withDefault(const Constant(0))();
+
+  /// 原始识别文本（用于人工核对；截断存储，可关）。
+  TextColumn get rawText => text().nullable()();
+
+  /// 识别置信度 0-100。
+  IntColumn get confidence => integer().withDefault(const Constant(0))();
+
+  /// 缺失字段 JSON 数组，如 ["merchant","time"]。
+  TextColumn get missingFields => text().nullable()();
+
+  /// 采集状态（见 AutoCaptureStatus）：ok / nodes_unreadable / secure_window /
+  /// ocr_skipped 等，用于状态页与命中率统计。
+  TextColumn get captureStatus => text().withDefault(const Constant('ok'))();
+
+  /// pending / confirmed / ignored / duplicate
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+
+  /// 确认入账后的账单 id。
+  TextColumn get billId => text().nullable()();
+
+  IntColumn get capturedAt => integer()();
+
+  /// 参与合并的来源 JSON（如 ["accessibility","notification"]）。
+  TextColumn get mergedFrom => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {fingerprint},
+  ];
+}
+
 /// 年度报告汇总缓存（账本库内，一年一行）。
 ///
 /// 纯派生数据：全部字段都可由 bills + balance_snapshots 重算，因此不做增量

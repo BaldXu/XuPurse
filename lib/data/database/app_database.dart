@@ -31,6 +31,7 @@ part 'app_database.g.dart';
     Budgets,
     ImportMappings,
     YearReports,
+    AutoCaptureDrafts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -51,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -141,6 +142,22 @@ WHERE NOT EXISTS (
   SELECT 1 FROM bill_list_sections s WHERE s.list_id = l.id
 )
 ''');
+      }
+      if (from < 7) {
+        // v7：自动记账待确认账单表（候选池，确认后才进 bills）。
+        await m.createTable(autoCaptureDrafts);
+      }
+      if (from < 8) {
+        // v8：待确认候选增加页面备注与近似分类建议，均不自动确认入账。
+        await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.note);
+        await m.addColumn(
+          autoCaptureDrafts,
+          autoCaptureDrafts.suggestedCategoryName,
+        );
+        await m.addColumn(
+          autoCaptureDrafts,
+          autoCaptureDrafts.suggestedCategoryScore,
+        );
       }
     },
   );

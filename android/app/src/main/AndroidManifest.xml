@@ -48,6 +48,23 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- 自动记账（一级采集）：无障碍服务读取支付结果页面的文字节点，
+             生成「待确认账单」，用户确认后才入账。服务不截屏、不联网、
+             不采集交易无关内容；监听范围由 App 内的目标应用开关动态决定
+             （serviceInfo.packageNames），未启用的应用系统层就不投递事件。 -->
+        <service
+            android:name=".auto.AutoCaptureAccessibilityService"
+            android:exported="true"
+            android:label="@string/auto_capture_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/auto_capture_service" />
+        </service>
+
         <!-- 应用内更新：把下载到 Android/data/<包名>/files/updates 的 APK
              以 content:// 形式交给系统安装器（Android 7+ 禁止 file:// 直传）。 -->
         <provider

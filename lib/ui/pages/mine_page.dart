@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ import '../widgets/xp_user_avatar.dart';
 import 'about_page.dart';
 import 'ai_settings_page.dart';
 import 'all_features_page.dart';
+import 'auto_capture_page.dart';
 import 'bill_lists_page.dart';
 import 'book_manage_page.dart';
 import 'budget_manage_page.dart';
@@ -153,6 +155,8 @@ class _MinePageState extends ConsumerState<MinePage>
 
   /// 功能区（与「全部功能」页共用同一份数据）。
   ///
+  /// 宫格一屏最多 8 格，超过 8 个时第 8 格换成「更多」（见 XpFeatureGrid），
+  /// 因此**前 7 个是高优先级入口**，其余的自动落到「更多功能」页。
   /// 报告汇总不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
   List<XpFeatureItem> _features(bool reportUnlocked) => [
     XpFeatureItem(
@@ -175,16 +179,13 @@ class _MinePageState extends ConsumerState<MinePage>
       icon: Icons.currency_exchange,
       onTap: () => _push(const CurrencySettingsPage()),
     ),
-    XpFeatureItem(
-      title: '预算管理',
-      icon: Icons.savings_outlined,
-      onTap: () => _push(const BudgetManagePage()),
-    ),
-    XpFeatureItem(
-      title: '业务记录',
-      icon: Icons.handshake_outlined,
-      onTap: () => _push(const LedgerManagePage()),
-    ),
+    // 自动记账还在打磨期：release 包不暴露入口，只在 debug/profile 里可见。
+    if (!kReleaseMode)
+      XpFeatureItem(
+        title: '自动记账',
+        icon: Icons.auto_mode,
+        onTap: () => _push(const AutoCapturePage()),
+      ),
     XpFeatureItem(
       title: '消费清单',
       icon: Icons.receipt_long_outlined,
@@ -201,6 +202,17 @@ class _MinePageState extends ConsumerState<MinePage>
         }
         _push(const ReportListPage());
       },
+    ),
+    // 以下两项收进「更多功能」：功能会继续变多，低优先级入口往后放。
+    XpFeatureItem(
+      title: '预算管理',
+      icon: Icons.savings_outlined,
+      onTap: () => _push(const BudgetManagePage()),
+    ),
+    XpFeatureItem(
+      title: '业务记录',
+      icon: Icons.handshake_outlined,
+      onTap: () => _push(const LedgerManagePage()),
     ),
   ];
 
@@ -234,9 +246,9 @@ class _ProfileCard extends ConsumerWidget {
           ),
           const SizedBox(height: XpSpacing.m),
           XpUserAvatar(
-            onTap: () => Navigator.of(context).push(
-              XpRoute(builder: (_) => const UserProfilePage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(XpRoute(builder: (_) => const UserProfilePage())),
           ),
           const SizedBox(height: XpSpacing.m),
           Text(
@@ -278,18 +290,18 @@ class _AppInfoCard extends StatelessWidget {
                 ? '发现新版本 $newVersion'
                 : '版本与更新说明',
             trailing: update.hasUpdate ? const _NewBadge() : null,
-            onTap: () => Navigator.of(context).push(
-              XpRoute(builder: (_) => const AboutPage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(XpRoute(builder: (_) => const AboutPage())),
           ),
           _EntryDivider(),
           _Entry(
             icon: Icons.menu_book_outlined,
             title: '说明',
             subtitle: '定位、AI 等使用说明',
-            onTap: () => Navigator.of(context).push(
-              XpRoute(builder: (_) => const HelpIndexPage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(XpRoute(builder: (_) => const HelpIndexPage())),
           ),
         ],
       ),

@@ -1,0 +1,197 @@
+/// 自动记账待确认账单仓库。
+///
+/// 只操作 `auto_capture_drafts`：候选永不直接进 `bills`，用户确认后才由
+/// `BillService.addBill()` 正式入账并回写 billId。
+library;
+
+import 'package:drift/drift.dart';
+
+import '../../core/utils/ids.dart';
+import '../../domain/auto_capture/auto_capture_models.dart';
+import '../database/app_database.dart';
+
+/// 待确认账单状态。
+abstract final class DraftStatus {
+  static const String pending = 'pending';
+  static const String confirmed = 'confirmed';
+  static const String ignored = 'ignored';
+  static const String duplicate = 'duplicate';
+}
+
+class AutoCaptureRepository {
+  AutoCaptureRepository(this._db);
+
+  final AppDatabase _db;
+
+  /// 待确认列表（新抓取的在前）。
+  Stream<List<AutoCaptureDraft>> watchPending() {
+    return (_db.select(_db.autoCaptureDrafts)
+          ..where((t) => t.status.equals(DraftStatus.pending))
+          ..orderBy([(t) => OrderingTerm.desc(t.capturedAt)]))
+        .watch();
+  }
+
+  Future<List<AutoCaptureDraft>> pending() {
+    return (_db.select(_db.autoCaptureDrafts)
+          ..where((t) => t.status.equals(DraftStatus.pending))
+          ..orderBy([(t) => OrderingTerm.desc(t.capturedAt)]))
+        .get();
+  }
+
+  Future<AutoCaptureDraft?> findByFingerprint(String fingerprint) {
+    return (_db.select(_db.autoCaptureDrafts)
+          ..where((t) => t.fingerprint.equals(fingerprint))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<AutoCaptureDraft?> byId(String id) {
+    return (_db.select(_db.autoCaptureDrafts)
+          ..where((t) => t.id.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  /// 写入一条候选（fingerprint 唯一，冲突由调用方先查）。
+  Future<void> insert(
+    TransactionCandidate candidate, {
+    required String fingerprint,
+  }) {
+    final now = nowMs();
+    return _db
+        .into(_db.autoCaptureDrafts)
+        .insert(
+          AutoCaptureDraftsCompanion.insert(
+            id: genId(),
+            fingerprint: fingerprint,
+            sourceType: 'accessibility',
+            sourceApp: Value(candidate.sourceApp),
+            appLabel: Value(candidate.appLabel),
+            amount: Value(candidate.amount),
+            merchant: Value(candidate.merchant),
+            time: Value(candidate.time),
+            type: Value(candidate.type),
+            txId: Value(candidate.txId),
+            note: Value(candidate.note),
+            suggestedCategoryName: Value(candidate.categoryName),
+            suggestedCategoryScore: Value(candidate.categoryMatchScore),
+            rawText: Value(candidate.rawText),
+            confidence: Value(candidate.confidence),
+            missingFields: Value(candidate.missingFields.join(',')),
+            captureStatus: Value(candidate.captureStatus),
+            capturedAt: candidate.capturedAt == 0 ? now : candidate.capturedAt,
+            mergedFrom: Value('["accessibility"]'),
+          ),
+        );
+  }
+
+  /// 多源合并：只补空缺字段，不覆盖已有值（节点文本 > OCR > 通知）。
+  Future<void> mergeMissing(
+    AutoCaptureDraft existing,
+    TransactionCandidate candidate,
+  ) async {
+    final merged = <String>{
+      ..._splitMerged(existing.mergedFrom),
+      'accessibility',
+    };
+    await (_db.update(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(existing.id))).write(
+      AutoCaptureDraftsCompanion(
+        amount: existing.amount == null
+            ? Value(candidate.amount)
+            : const Value.absent(),
+        merchant: existing.merchant == null
+            ? Value(candidate.merchant)
+            : const Value.absent(),
+        time: existing.time == null
+            ? Value(candidate.time)
+            : const Value.absent(),
+        txId: existing.txId == null
+            ? Value(candidate.txId)
+            : const Value.absent(),
+        note: existing.note == null
+            ? Value(candidate.note)
+            : const Value.absent(),
+        suggestedCategoryName: existing.suggestedCategoryName == null
+            ? Value(candidate.categoryName)
+            : const Value.absent(),
+        suggestedCategoryScore: Value(
+          candidate.categoryMatchScore > existing.suggestedCategoryScore
+              ? candidate.categoryMatchScore
+              : existing.suggestedCategoryScore,
+        ),
+        confidence: Value(
+          candidate.confidence > existing.confidence
+              ? candidate.confidence
+              : existing.confidence,
+        ),
+        missingFields: Value(_missingOf(existing, candidate)),
+        mergedFrom: Value('[${merged.map((e) => '"$e"').join(',')}]'),
+      ),
+    );
+  }
+
+  Future<void> updateStatus(
+    String id, {
+    required String status,
+    String? billId,
+  }) {
+    return (_db.update(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(id))).write(
+      AutoCaptureDraftsCompanion(
+        status: Value(status),
+        billId: billId == null ? const Value.absent() : Value(billId),
+      ),
+    );
+  }
+
+  Future<void> deleteById(String id) {
+    return (_db.delete(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(id))).go();
+  }
+
+  /// 用户手动编辑候选（金额/商户/时间/类型）后落库。
+  Future<void> updateFields(
+    String id, {
+    int? amount,
+    String? merchant,
+    int? time,
+    String? type,
+  }) {
+    return (_db.update(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(id))).write(
+      AutoCaptureDraftsCompanion(
+        amount: Value(amount),
+        merchant: Value(merchant),
+        time: Value(time),
+        type: type == null ? const Value.absent() : Value(type),
+      ),
+    );
+  }
+
+  List<String> _splitMerged(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    return raw
+        .replaceAll('[', '')
+        .replaceAll(']', '')
+        .replaceAll('"', '')
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  String _missingOf(AutoCaptureDraft existing, TransactionCandidate candidate) {
+    final missing = <String>[
+      if ((existing.amount ?? candidate.amount) == null) 'amount',
+      if ((existing.merchant ?? candidate.merchant) == null) 'merchant',
+      if ((existing.time ?? candidate.time) == null) 'time',
+      if ((existing.txId ?? candidate.txId) == null) 'txId',
+    ];
+    return missing.join(',');
+  }
+}

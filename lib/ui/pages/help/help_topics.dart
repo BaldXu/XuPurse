@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 
 import 'ai_help_page.dart';
+import 'auto_capture_help_page.dart';
 import 'location_help_page.dart';
 
 /// 一条「说明」：说明列表页据此渲染条目，点击进入 [buildPage] 指向的说明页。
@@ -52,6 +54,16 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
     // 与「AI 设置 → 配置AI有什么用？」是同一页面，别另写一份。
     buildPage: () => const AiHelpPage(),
   ),
+  // 自动记账还在打磨期：release 包里功能入口与这条说明一起隐藏。
+  if (!kReleaseMode)
+    HelpTopic(
+      id: 'auto-capture',
+      icon: Icons.auto_mode,
+      title: '自动记账说明',
+      subtitle: '支持范围、为什么不支持微信、隐私边界',
+      // 与「自动记账 → 说明」卡片是同一页面，别另写一份。
+      buildPage: () => const AutoCaptureHelpPage(),
+    ),
 ];
 
 /// 按 id 取一条说明（未来深链/程序化跳转用）。

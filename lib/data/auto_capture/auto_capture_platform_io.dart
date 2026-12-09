@@ -1,0 +1,69 @@
+/// 自动记账原生通道（Android 实现）。
+///
+/// 通道 `xupurse/auto_capture`，见 `AutoCaptureBridge.kt`：
+/// - status：权限/连接/队列/最近抓取与最近一次被丢弃原因
+/// - setConfig：总开关 + 目标应用包名白名单（立即写进 serviceInfo）
+/// - drain：取出采集事件（JSON 行）并清空原生队列
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import '../../domain/auto_capture/auto_capture_models.dart';
+
+const MethodChannel _channel = MethodChannel('xupurse/auto_capture');
+
+class AutoCapturePlatform {
+  const AutoCapturePlatform._();
+
+  static Future<AutoCaptureStatus> status() async {
+    final map = await _channel.invokeMapMethod<Object?, Object?>('status');
+    return map == null
+        ? AutoCaptureStatus.unsupported
+        : AutoCaptureStatus.fromMap(map);
+  }
+
+  static Future<AutoCaptureStatus> setConfig({
+    required bool enabled,
+    required List<String> targets,
+  }) async {
+    final map = await _channel.invokeMapMethod<Object?, Object?>('setConfig', {
+      'enabled': enabled,
+      'targets': targets,
+    });
+    return map == null
+        ? AutoCaptureStatus.unsupported
+        : AutoCaptureStatus.fromMap(map);
+  }
+
+  /// 取出并清空原生队列（一行一个 JSON 事件）。
+  static Future<List<NativeCaptureEvent>> drain() async {
+    final raw = await _channel.invokeMethod<String>('drain') ?? '';
+    final events = <NativeCaptureEvent>[];
+    for (final line in const LineSplitter().convert(raw)) {
+      final text = line.trim();
+      if (text.isEmpty) continue;
+      try {
+        final json = jsonDecode(text);
+        if (json is Map) {
+          events.add(NativeCaptureEvent.fromJson(Map<String, dynamic>.from(json)));
+        }
+      } catch (_) {
+        // 单行坏了不影响其它事件（原生写文件可能被中途截断）。
+      }
+    }
+    return events;
+  }
+
+  static Future<void> clearQueue() => _channel.invokeMethod<void>('clearQueue');
+
+  static Future<bool> openAccessibilitySettings() async =>
+      await _channel.invokeMethod<bool>('openSettings') ?? false;
+
+  static Future<bool> openAppDetails() async =>
+      await _channel.invokeMethod<bool>('openAppDetails') ?? false;
+
+  static Future<bool> openBatterySettings() async =>
+      await _channel.invokeMethod<bool>('openBatterySettings') ?? false;
+}

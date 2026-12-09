@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自动记账无障碍服务配置。
+
+  能力边界（刻意收窄）：
+  - 只声明三种事件：窗口切换（主力）、窗口内容变化（用于 debounce 计时，
+    不逐条处理）、多窗口变化。
+  - 不声明 canTakeScreenshot：OCR 属于后续阶段，届时再单独评估与授权，
+    避免服务在系统设置里显示用不到的能力。
+  - packageNames 不写死：运行时按用户在 App 内启用的目标应用动态设置
+    （见 AutoCaptureAccessibilityService.applyTargets），未启用的应用
+    系统层就不会投递事件。
+  - flagIncludeNotImportantViews：微信/支付宝会把装饰性容器的
+    importantForAccessibility 标成 no，加上该 flag 才能读到里面的文字。
+    节点数会变多，由代码侧的 300 节点上限兜住。
+  - isAccessibilityTool=true：Android 14（API 34）起新增
+    accessibilityDataSensitive，被标记的 View 只对声明为「无障碍工具」的
+    服务开放；未声明的服务拿到的 root 为 null / 节点树为空。微信支付
+    结果页正是这种情况（真机实测：服务收到事件但读到 0 个文字节点）。
+    参考 MASTG-KNOW-0143。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/auto_capture_service_desc"
+    android:isAccessibilityTool="true"
+    android:notificationTimeout="200"
+    android:settingsActivity="com.xupurse.xupurse.MainActivity" />

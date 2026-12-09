@@ -11636,6 +11636,1213 @@ class YearReportsCompanion extends UpdateCompanion<YearReport> {
   }
 }
 
+class $AutoCaptureDraftsTable extends AutoCaptureDrafts
+    with TableInfo<$AutoCaptureDraftsTable, AutoCaptureDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AutoCaptureDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceTypeMeta = const VerificationMeta(
+    'sourceType',
+  );
+  @override
+  late final GeneratedColumn<String> sourceType = GeneratedColumn<String>(
+    'source_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceAppMeta = const VerificationMeta(
+    'sourceApp',
+  );
+  @override
+  late final GeneratedColumn<String> sourceApp = GeneratedColumn<String>(
+    'source_app',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _appLabelMeta = const VerificationMeta(
+    'appLabel',
+  );
+  @override
+  late final GeneratedColumn<String> appLabel = GeneratedColumn<String>(
+    'app_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _merchantMeta = const VerificationMeta(
+    'merchant',
+  );
+  @override
+  late final GeneratedColumn<String> merchant = GeneratedColumn<String>(
+    'merchant',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<int> time = GeneratedColumn<int>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('unknown'),
+  );
+  static const VerificationMeta _txIdMeta = const VerificationMeta('txId');
+  @override
+  late final GeneratedColumn<String> txId = GeneratedColumn<String>(
+    'tx_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _suggestedCategoryNameMeta =
+      const VerificationMeta('suggestedCategoryName');
+  @override
+  late final GeneratedColumn<String> suggestedCategoryName =
+      GeneratedColumn<String>(
+        'suggested_category_name',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _suggestedCategoryScoreMeta =
+      const VerificationMeta('suggestedCategoryScore');
+  @override
+  late final GeneratedColumn<int> suggestedCategoryScore = GeneratedColumn<int>(
+    'suggested_category_score',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _rawTextMeta = const VerificationMeta(
+    'rawText',
+  );
+  @override
+  late final GeneratedColumn<String> rawText = GeneratedColumn<String>(
+    'raw_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<int> confidence = GeneratedColumn<int>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _missingFieldsMeta = const VerificationMeta(
+    'missingFields',
+  );
+  @override
+  late final GeneratedColumn<String> missingFields = GeneratedColumn<String>(
+    'missing_fields',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _captureStatusMeta = const VerificationMeta(
+    'captureStatus',
+  );
+  @override
+  late final GeneratedColumn<String> captureStatus = GeneratedColumn<String>(
+    'capture_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ok'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _billIdMeta = const VerificationMeta('billId');
+  @override
+  late final GeneratedColumn<String> billId = GeneratedColumn<String>(
+    'bill_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _capturedAtMeta = const VerificationMeta(
+    'capturedAt',
+  );
+  @override
+  late final GeneratedColumn<int> capturedAt = GeneratedColumn<int>(
+    'captured_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mergedFromMeta = const VerificationMeta(
+    'mergedFrom',
+  );
+  @override
+  late final GeneratedColumn<String> mergedFrom = GeneratedColumn<String>(
+    'merged_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    fingerprint,
+    sourceType,
+    sourceApp,
+    appLabel,
+    amount,
+    merchant,
+    time,
+    type,
+    txId,
+    note,
+    suggestedCategoryName,
+    suggestedCategoryScore,
+    rawText,
+    confidence,
+    missingFields,
+    captureStatus,
+    status,
+    billId,
+    capturedAt,
+    mergedFrom,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'auto_capture_drafts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AutoCaptureDraft> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fingerprintMeta);
+    }
+    if (data.containsKey('source_type')) {
+      context.handle(
+        _sourceTypeMeta,
+        sourceType.isAcceptableOrUnknown(data['source_type']!, _sourceTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceTypeMeta);
+    }
+    if (data.containsKey('source_app')) {
+      context.handle(
+        _sourceAppMeta,
+        sourceApp.isAcceptableOrUnknown(data['source_app']!, _sourceAppMeta),
+      );
+    }
+    if (data.containsKey('app_label')) {
+      context.handle(
+        _appLabelMeta,
+        appLabel.isAcceptableOrUnknown(data['app_label']!, _appLabelMeta),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    }
+    if (data.containsKey('merchant')) {
+      context.handle(
+        _merchantMeta,
+        merchant.isAcceptableOrUnknown(data['merchant']!, _merchantMeta),
+      );
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('tx_id')) {
+      context.handle(
+        _txIdMeta,
+        txId.isAcceptableOrUnknown(data['tx_id']!, _txIdMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('suggested_category_name')) {
+      context.handle(
+        _suggestedCategoryNameMeta,
+        suggestedCategoryName.isAcceptableOrUnknown(
+          data['suggested_category_name']!,
+          _suggestedCategoryNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('suggested_category_score')) {
+      context.handle(
+        _suggestedCategoryScoreMeta,
+        suggestedCategoryScore.isAcceptableOrUnknown(
+          data['suggested_category_score']!,
+          _suggestedCategoryScoreMeta,
+        ),
+      );
+    }
+    if (data.containsKey('raw_text')) {
+      context.handle(
+        _rawTextMeta,
+        rawText.isAcceptableOrUnknown(data['raw_text']!, _rawTextMeta),
+      );
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    }
+    if (data.containsKey('missing_fields')) {
+      context.handle(
+        _missingFieldsMeta,
+        missingFields.isAcceptableOrUnknown(
+          data['missing_fields']!,
+          _missingFieldsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('capture_status')) {
+      context.handle(
+        _captureStatusMeta,
+        captureStatus.isAcceptableOrUnknown(
+          data['capture_status']!,
+          _captureStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('bill_id')) {
+      context.handle(
+        _billIdMeta,
+        billId.isAcceptableOrUnknown(data['bill_id']!, _billIdMeta),
+      );
+    }
+    if (data.containsKey('captured_at')) {
+      context.handle(
+        _capturedAtMeta,
+        capturedAt.isAcceptableOrUnknown(data['captured_at']!, _capturedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_capturedAtMeta);
+    }
+    if (data.containsKey('merged_from')) {
+      context.handle(
+        _mergedFromMeta,
+        mergedFrom.isAcceptableOrUnknown(data['merged_from']!, _mergedFromMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {fingerprint},
+  ];
+  @override
+  AutoCaptureDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AutoCaptureDraft(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      )!,
+      sourceType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_type'],
+      )!,
+      sourceApp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_app'],
+      ),
+      appLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_label'],
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      ),
+      merchant: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchant'],
+      ),
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      txId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tx_id'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      suggestedCategoryName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}suggested_category_name'],
+      ),
+      suggestedCategoryScore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}suggested_category_score'],
+      )!,
+      rawText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_text'],
+      ),
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}confidence'],
+      )!,
+      missingFields: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}missing_fields'],
+      ),
+      captureStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}capture_status'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      billId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bill_id'],
+      ),
+      capturedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}captured_at'],
+      )!,
+      mergedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merged_from'],
+      ),
+    );
+  }
+
+  @override
+  $AutoCaptureDraftsTable createAlias(String alias) {
+    return $AutoCaptureDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class AutoCaptureDraft extends DataClass
+    implements Insertable<AutoCaptureDraft> {
+  final String id;
+
+  /// 去重指纹：有单号 `tx:<app>:<单号>`，否则 `fp:<app>:<金额>:<商户>:<分钟>:<类型>`。
+  final String fingerprint;
+
+  /// 采集来源：accessibility / notification / ocr / manual。
+  final String sourceType;
+
+  /// 来源应用包名（如 com.tencent.mm）。
+  final String? sourceApp;
+
+  /// 来源应用展示名（微信 / 支付宝）。
+  final String? appLabel;
+  final int? amount;
+  final String? merchant;
+  final int? time;
+
+  /// expense / income / refund / unknown
+  final String type;
+
+  /// 交易单号（有则去重优先级最高）。
+  final String? txId;
+
+  /// 页面备注/转账附言（如「转账」或用户识别的订单备注）。
+  final String? note;
+
+  /// 规则近似匹配的建议分类名（只是建议，不自动入账）。
+  final String? suggestedCategoryName;
+
+  /// 建议分数 0-100，低置信度则不写入建议名。
+  final int suggestedCategoryScore;
+
+  /// 原始识别文本（用于人工核对；截断存储，可关）。
+  final String? rawText;
+
+  /// 识别置信度 0-100。
+  final int confidence;
+
+  /// 缺失字段 JSON 数组，如 ["merchant","time"]。
+  final String? missingFields;
+
+  /// 采集状态（见 AutoCaptureStatus）：ok / nodes_unreadable / secure_window /
+  /// ocr_skipped 等，用于状态页与命中率统计。
+  final String captureStatus;
+
+  /// pending / confirmed / ignored / duplicate
+  final String status;
+
+  /// 确认入账后的账单 id。
+  final String? billId;
+  final int capturedAt;
+
+  /// 参与合并的来源 JSON（如 ["accessibility","notification"]）。
+  final String? mergedFrom;
+  const AutoCaptureDraft({
+    required this.id,
+    required this.fingerprint,
+    required this.sourceType,
+    this.sourceApp,
+    this.appLabel,
+    this.amount,
+    this.merchant,
+    this.time,
+    required this.type,
+    this.txId,
+    this.note,
+    this.suggestedCategoryName,
+    required this.suggestedCategoryScore,
+    this.rawText,
+    required this.confidence,
+    this.missingFields,
+    required this.captureStatus,
+    required this.status,
+    this.billId,
+    required this.capturedAt,
+    this.mergedFrom,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['fingerprint'] = Variable<String>(fingerprint);
+    map['source_type'] = Variable<String>(sourceType);
+    if (!nullToAbsent || sourceApp != null) {
+      map['source_app'] = Variable<String>(sourceApp);
+    }
+    if (!nullToAbsent || appLabel != null) {
+      map['app_label'] = Variable<String>(appLabel);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<int>(amount);
+    }
+    if (!nullToAbsent || merchant != null) {
+      map['merchant'] = Variable<String>(merchant);
+    }
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<int>(time);
+    }
+    map['type'] = Variable<String>(type);
+    if (!nullToAbsent || txId != null) {
+      map['tx_id'] = Variable<String>(txId);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || suggestedCategoryName != null) {
+      map['suggested_category_name'] = Variable<String>(suggestedCategoryName);
+    }
+    map['suggested_category_score'] = Variable<int>(suggestedCategoryScore);
+    if (!nullToAbsent || rawText != null) {
+      map['raw_text'] = Variable<String>(rawText);
+    }
+    map['confidence'] = Variable<int>(confidence);
+    if (!nullToAbsent || missingFields != null) {
+      map['missing_fields'] = Variable<String>(missingFields);
+    }
+    map['capture_status'] = Variable<String>(captureStatus);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || billId != null) {
+      map['bill_id'] = Variable<String>(billId);
+    }
+    map['captured_at'] = Variable<int>(capturedAt);
+    if (!nullToAbsent || mergedFrom != null) {
+      map['merged_from'] = Variable<String>(mergedFrom);
+    }
+    return map;
+  }
+
+  AutoCaptureDraftsCompanion toCompanion(bool nullToAbsent) {
+    return AutoCaptureDraftsCompanion(
+      id: Value(id),
+      fingerprint: Value(fingerprint),
+      sourceType: Value(sourceType),
+      sourceApp: sourceApp == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceApp),
+      appLabel: appLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appLabel),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      merchant: merchant == null && nullToAbsent
+          ? const Value.absent()
+          : Value(merchant),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
+      type: Value(type),
+      txId: txId == null && nullToAbsent ? const Value.absent() : Value(txId),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      suggestedCategoryName: suggestedCategoryName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suggestedCategoryName),
+      suggestedCategoryScore: Value(suggestedCategoryScore),
+      rawText: rawText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawText),
+      confidence: Value(confidence),
+      missingFields: missingFields == null && nullToAbsent
+          ? const Value.absent()
+          : Value(missingFields),
+      captureStatus: Value(captureStatus),
+      status: Value(status),
+      billId: billId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(billId),
+      capturedAt: Value(capturedAt),
+      mergedFrom: mergedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mergedFrom),
+    );
+  }
+
+  factory AutoCaptureDraft.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AutoCaptureDraft(
+      id: serializer.fromJson<String>(json['id']),
+      fingerprint: serializer.fromJson<String>(json['fingerprint']),
+      sourceType: serializer.fromJson<String>(json['sourceType']),
+      sourceApp: serializer.fromJson<String?>(json['sourceApp']),
+      appLabel: serializer.fromJson<String?>(json['appLabel']),
+      amount: serializer.fromJson<int?>(json['amount']),
+      merchant: serializer.fromJson<String?>(json['merchant']),
+      time: serializer.fromJson<int?>(json['time']),
+      type: serializer.fromJson<String>(json['type']),
+      txId: serializer.fromJson<String?>(json['txId']),
+      note: serializer.fromJson<String?>(json['note']),
+      suggestedCategoryName: serializer.fromJson<String?>(
+        json['suggestedCategoryName'],
+      ),
+      suggestedCategoryScore: serializer.fromJson<int>(
+        json['suggestedCategoryScore'],
+      ),
+      rawText: serializer.fromJson<String?>(json['rawText']),
+      confidence: serializer.fromJson<int>(json['confidence']),
+      missingFields: serializer.fromJson<String?>(json['missingFields']),
+      captureStatus: serializer.fromJson<String>(json['captureStatus']),
+      status: serializer.fromJson<String>(json['status']),
+      billId: serializer.fromJson<String?>(json['billId']),
+      capturedAt: serializer.fromJson<int>(json['capturedAt']),
+      mergedFrom: serializer.fromJson<String?>(json['mergedFrom']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'fingerprint': serializer.toJson<String>(fingerprint),
+      'sourceType': serializer.toJson<String>(sourceType),
+      'sourceApp': serializer.toJson<String?>(sourceApp),
+      'appLabel': serializer.toJson<String?>(appLabel),
+      'amount': serializer.toJson<int?>(amount),
+      'merchant': serializer.toJson<String?>(merchant),
+      'time': serializer.toJson<int?>(time),
+      'type': serializer.toJson<String>(type),
+      'txId': serializer.toJson<String?>(txId),
+      'note': serializer.toJson<String?>(note),
+      'suggestedCategoryName': serializer.toJson<String?>(
+        suggestedCategoryName,
+      ),
+      'suggestedCategoryScore': serializer.toJson<int>(suggestedCategoryScore),
+      'rawText': serializer.toJson<String?>(rawText),
+      'confidence': serializer.toJson<int>(confidence),
+      'missingFields': serializer.toJson<String?>(missingFields),
+      'captureStatus': serializer.toJson<String>(captureStatus),
+      'status': serializer.toJson<String>(status),
+      'billId': serializer.toJson<String?>(billId),
+      'capturedAt': serializer.toJson<int>(capturedAt),
+      'mergedFrom': serializer.toJson<String?>(mergedFrom),
+    };
+  }
+
+  AutoCaptureDraft copyWith({
+    String? id,
+    String? fingerprint,
+    String? sourceType,
+    Value<String?> sourceApp = const Value.absent(),
+    Value<String?> appLabel = const Value.absent(),
+    Value<int?> amount = const Value.absent(),
+    Value<String?> merchant = const Value.absent(),
+    Value<int?> time = const Value.absent(),
+    String? type,
+    Value<String?> txId = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    Value<String?> suggestedCategoryName = const Value.absent(),
+    int? suggestedCategoryScore,
+    Value<String?> rawText = const Value.absent(),
+    int? confidence,
+    Value<String?> missingFields = const Value.absent(),
+    String? captureStatus,
+    String? status,
+    Value<String?> billId = const Value.absent(),
+    int? capturedAt,
+    Value<String?> mergedFrom = const Value.absent(),
+  }) => AutoCaptureDraft(
+    id: id ?? this.id,
+    fingerprint: fingerprint ?? this.fingerprint,
+    sourceType: sourceType ?? this.sourceType,
+    sourceApp: sourceApp.present ? sourceApp.value : this.sourceApp,
+    appLabel: appLabel.present ? appLabel.value : this.appLabel,
+    amount: amount.present ? amount.value : this.amount,
+    merchant: merchant.present ? merchant.value : this.merchant,
+    time: time.present ? time.value : this.time,
+    type: type ?? this.type,
+    txId: txId.present ? txId.value : this.txId,
+    note: note.present ? note.value : this.note,
+    suggestedCategoryName: suggestedCategoryName.present
+        ? suggestedCategoryName.value
+        : this.suggestedCategoryName,
+    suggestedCategoryScore:
+        suggestedCategoryScore ?? this.suggestedCategoryScore,
+    rawText: rawText.present ? rawText.value : this.rawText,
+    confidence: confidence ?? this.confidence,
+    missingFields: missingFields.present
+        ? missingFields.value
+        : this.missingFields,
+    captureStatus: captureStatus ?? this.captureStatus,
+    status: status ?? this.status,
+    billId: billId.present ? billId.value : this.billId,
+    capturedAt: capturedAt ?? this.capturedAt,
+    mergedFrom: mergedFrom.present ? mergedFrom.value : this.mergedFrom,
+  );
+  AutoCaptureDraft copyWithCompanion(AutoCaptureDraftsCompanion data) {
+    return AutoCaptureDraft(
+      id: data.id.present ? data.id.value : this.id,
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      sourceType: data.sourceType.present
+          ? data.sourceType.value
+          : this.sourceType,
+      sourceApp: data.sourceApp.present ? data.sourceApp.value : this.sourceApp,
+      appLabel: data.appLabel.present ? data.appLabel.value : this.appLabel,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      merchant: data.merchant.present ? data.merchant.value : this.merchant,
+      time: data.time.present ? data.time.value : this.time,
+      type: data.type.present ? data.type.value : this.type,
+      txId: data.txId.present ? data.txId.value : this.txId,
+      note: data.note.present ? data.note.value : this.note,
+      suggestedCategoryName: data.suggestedCategoryName.present
+          ? data.suggestedCategoryName.value
+          : this.suggestedCategoryName,
+      suggestedCategoryScore: data.suggestedCategoryScore.present
+          ? data.suggestedCategoryScore.value
+          : this.suggestedCategoryScore,
+      rawText: data.rawText.present ? data.rawText.value : this.rawText,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      missingFields: data.missingFields.present
+          ? data.missingFields.value
+          : this.missingFields,
+      captureStatus: data.captureStatus.present
+          ? data.captureStatus.value
+          : this.captureStatus,
+      status: data.status.present ? data.status.value : this.status,
+      billId: data.billId.present ? data.billId.value : this.billId,
+      capturedAt: data.capturedAt.present
+          ? data.capturedAt.value
+          : this.capturedAt,
+      mergedFrom: data.mergedFrom.present
+          ? data.mergedFrom.value
+          : this.mergedFrom,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoCaptureDraft(')
+          ..write('id: $id, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceApp: $sourceApp, ')
+          ..write('appLabel: $appLabel, ')
+          ..write('amount: $amount, ')
+          ..write('merchant: $merchant, ')
+          ..write('time: $time, ')
+          ..write('type: $type, ')
+          ..write('txId: $txId, ')
+          ..write('note: $note, ')
+          ..write('suggestedCategoryName: $suggestedCategoryName, ')
+          ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
+          ..write('rawText: $rawText, ')
+          ..write('confidence: $confidence, ')
+          ..write('missingFields: $missingFields, ')
+          ..write('captureStatus: $captureStatus, ')
+          ..write('status: $status, ')
+          ..write('billId: $billId, ')
+          ..write('capturedAt: $capturedAt, ')
+          ..write('mergedFrom: $mergedFrom')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    fingerprint,
+    sourceType,
+    sourceApp,
+    appLabel,
+    amount,
+    merchant,
+    time,
+    type,
+    txId,
+    note,
+    suggestedCategoryName,
+    suggestedCategoryScore,
+    rawText,
+    confidence,
+    missingFields,
+    captureStatus,
+    status,
+    billId,
+    capturedAt,
+    mergedFrom,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AutoCaptureDraft &&
+          other.id == this.id &&
+          other.fingerprint == this.fingerprint &&
+          other.sourceType == this.sourceType &&
+          other.sourceApp == this.sourceApp &&
+          other.appLabel == this.appLabel &&
+          other.amount == this.amount &&
+          other.merchant == this.merchant &&
+          other.time == this.time &&
+          other.type == this.type &&
+          other.txId == this.txId &&
+          other.note == this.note &&
+          other.suggestedCategoryName == this.suggestedCategoryName &&
+          other.suggestedCategoryScore == this.suggestedCategoryScore &&
+          other.rawText == this.rawText &&
+          other.confidence == this.confidence &&
+          other.missingFields == this.missingFields &&
+          other.captureStatus == this.captureStatus &&
+          other.status == this.status &&
+          other.billId == this.billId &&
+          other.capturedAt == this.capturedAt &&
+          other.mergedFrom == this.mergedFrom);
+}
+
+class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
+  final Value<String> id;
+  final Value<String> fingerprint;
+  final Value<String> sourceType;
+  final Value<String?> sourceApp;
+  final Value<String?> appLabel;
+  final Value<int?> amount;
+  final Value<String?> merchant;
+  final Value<int?> time;
+  final Value<String> type;
+  final Value<String?> txId;
+  final Value<String?> note;
+  final Value<String?> suggestedCategoryName;
+  final Value<int> suggestedCategoryScore;
+  final Value<String?> rawText;
+  final Value<int> confidence;
+  final Value<String?> missingFields;
+  final Value<String> captureStatus;
+  final Value<String> status;
+  final Value<String?> billId;
+  final Value<int> capturedAt;
+  final Value<String?> mergedFrom;
+  final Value<int> rowid;
+  const AutoCaptureDraftsCompanion({
+    this.id = const Value.absent(),
+    this.fingerprint = const Value.absent(),
+    this.sourceType = const Value.absent(),
+    this.sourceApp = const Value.absent(),
+    this.appLabel = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.time = const Value.absent(),
+    this.type = const Value.absent(),
+    this.txId = const Value.absent(),
+    this.note = const Value.absent(),
+    this.suggestedCategoryName = const Value.absent(),
+    this.suggestedCategoryScore = const Value.absent(),
+    this.rawText = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.missingFields = const Value.absent(),
+    this.captureStatus = const Value.absent(),
+    this.status = const Value.absent(),
+    this.billId = const Value.absent(),
+    this.capturedAt = const Value.absent(),
+    this.mergedFrom = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AutoCaptureDraftsCompanion.insert({
+    required String id,
+    required String fingerprint,
+    required String sourceType,
+    this.sourceApp = const Value.absent(),
+    this.appLabel = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.time = const Value.absent(),
+    this.type = const Value.absent(),
+    this.txId = const Value.absent(),
+    this.note = const Value.absent(),
+    this.suggestedCategoryName = const Value.absent(),
+    this.suggestedCategoryScore = const Value.absent(),
+    this.rawText = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.missingFields = const Value.absent(),
+    this.captureStatus = const Value.absent(),
+    this.status = const Value.absent(),
+    this.billId = const Value.absent(),
+    required int capturedAt,
+    this.mergedFrom = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       fingerprint = Value(fingerprint),
+       sourceType = Value(sourceType),
+       capturedAt = Value(capturedAt);
+  static Insertable<AutoCaptureDraft> custom({
+    Expression<String>? id,
+    Expression<String>? fingerprint,
+    Expression<String>? sourceType,
+    Expression<String>? sourceApp,
+    Expression<String>? appLabel,
+    Expression<int>? amount,
+    Expression<String>? merchant,
+    Expression<int>? time,
+    Expression<String>? type,
+    Expression<String>? txId,
+    Expression<String>? note,
+    Expression<String>? suggestedCategoryName,
+    Expression<int>? suggestedCategoryScore,
+    Expression<String>? rawText,
+    Expression<int>? confidence,
+    Expression<String>? missingFields,
+    Expression<String>? captureStatus,
+    Expression<String>? status,
+    Expression<String>? billId,
+    Expression<int>? capturedAt,
+    Expression<String>? mergedFrom,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (sourceType != null) 'source_type': sourceType,
+      if (sourceApp != null) 'source_app': sourceApp,
+      if (appLabel != null) 'app_label': appLabel,
+      if (amount != null) 'amount': amount,
+      if (merchant != null) 'merchant': merchant,
+      if (time != null) 'time': time,
+      if (type != null) 'type': type,
+      if (txId != null) 'tx_id': txId,
+      if (note != null) 'note': note,
+      if (suggestedCategoryName != null)
+        'suggested_category_name': suggestedCategoryName,
+      if (suggestedCategoryScore != null)
+        'suggested_category_score': suggestedCategoryScore,
+      if (rawText != null) 'raw_text': rawText,
+      if (confidence != null) 'confidence': confidence,
+      if (missingFields != null) 'missing_fields': missingFields,
+      if (captureStatus != null) 'capture_status': captureStatus,
+      if (status != null) 'status': status,
+      if (billId != null) 'bill_id': billId,
+      if (capturedAt != null) 'captured_at': capturedAt,
+      if (mergedFrom != null) 'merged_from': mergedFrom,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AutoCaptureDraftsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? fingerprint,
+    Value<String>? sourceType,
+    Value<String?>? sourceApp,
+    Value<String?>? appLabel,
+    Value<int?>? amount,
+    Value<String?>? merchant,
+    Value<int?>? time,
+    Value<String>? type,
+    Value<String?>? txId,
+    Value<String?>? note,
+    Value<String?>? suggestedCategoryName,
+    Value<int>? suggestedCategoryScore,
+    Value<String?>? rawText,
+    Value<int>? confidence,
+    Value<String?>? missingFields,
+    Value<String>? captureStatus,
+    Value<String>? status,
+    Value<String?>? billId,
+    Value<int>? capturedAt,
+    Value<String?>? mergedFrom,
+    Value<int>? rowid,
+  }) {
+    return AutoCaptureDraftsCompanion(
+      id: id ?? this.id,
+      fingerprint: fingerprint ?? this.fingerprint,
+      sourceType: sourceType ?? this.sourceType,
+      sourceApp: sourceApp ?? this.sourceApp,
+      appLabel: appLabel ?? this.appLabel,
+      amount: amount ?? this.amount,
+      merchant: merchant ?? this.merchant,
+      time: time ?? this.time,
+      type: type ?? this.type,
+      txId: txId ?? this.txId,
+      note: note ?? this.note,
+      suggestedCategoryName:
+          suggestedCategoryName ?? this.suggestedCategoryName,
+      suggestedCategoryScore:
+          suggestedCategoryScore ?? this.suggestedCategoryScore,
+      rawText: rawText ?? this.rawText,
+      confidence: confidence ?? this.confidence,
+      missingFields: missingFields ?? this.missingFields,
+      captureStatus: captureStatus ?? this.captureStatus,
+      status: status ?? this.status,
+      billId: billId ?? this.billId,
+      capturedAt: capturedAt ?? this.capturedAt,
+      mergedFrom: mergedFrom ?? this.mergedFrom,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (sourceType.present) {
+      map['source_type'] = Variable<String>(sourceType.value);
+    }
+    if (sourceApp.present) {
+      map['source_app'] = Variable<String>(sourceApp.value);
+    }
+    if (appLabel.present) {
+      map['app_label'] = Variable<String>(appLabel.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (merchant.present) {
+      map['merchant'] = Variable<String>(merchant.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<int>(time.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (txId.present) {
+      map['tx_id'] = Variable<String>(txId.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (suggestedCategoryName.present) {
+      map['suggested_category_name'] = Variable<String>(
+        suggestedCategoryName.value,
+      );
+    }
+    if (suggestedCategoryScore.present) {
+      map['suggested_category_score'] = Variable<int>(
+        suggestedCategoryScore.value,
+      );
+    }
+    if (rawText.present) {
+      map['raw_text'] = Variable<String>(rawText.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<int>(confidence.value);
+    }
+    if (missingFields.present) {
+      map['missing_fields'] = Variable<String>(missingFields.value);
+    }
+    if (captureStatus.present) {
+      map['capture_status'] = Variable<String>(captureStatus.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (billId.present) {
+      map['bill_id'] = Variable<String>(billId.value);
+    }
+    if (capturedAt.present) {
+      map['captured_at'] = Variable<int>(capturedAt.value);
+    }
+    if (mergedFrom.present) {
+      map['merged_from'] = Variable<String>(mergedFrom.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AutoCaptureDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceApp: $sourceApp, ')
+          ..write('appLabel: $appLabel, ')
+          ..write('amount: $amount, ')
+          ..write('merchant: $merchant, ')
+          ..write('time: $time, ')
+          ..write('type: $type, ')
+          ..write('txId: $txId, ')
+          ..write('note: $note, ')
+          ..write('suggestedCategoryName: $suggestedCategoryName, ')
+          ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
+          ..write('rawText: $rawText, ')
+          ..write('confidence: $confidence, ')
+          ..write('missingFields: $missingFields, ')
+          ..write('captureStatus: $captureStatus, ')
+          ..write('status: $status, ')
+          ..write('billId: $billId, ')
+          ..write('capturedAt: $capturedAt, ')
+          ..write('mergedFrom: $mergedFrom, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -11662,6 +12869,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $ImportMappingsTable importMappings = $ImportMappingsTable(this);
   late final $YearReportsTable yearReports = $YearReportsTable(this);
+  late final $AutoCaptureDraftsTable autoCaptureDrafts =
+      $AutoCaptureDraftsTable(this);
   late final Index idxAccountsCategory = Index(
     'idx_accounts_category',
     'CREATE INDEX idx_accounts_category ON accounts (category, enabled)',
@@ -11742,6 +12951,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgets,
     importMappings,
     yearReports,
+    autoCaptureDrafts,
     idxAccountsCategory,
     idxCategoriesParent,
     idxBillsTime,
@@ -18269,6 +19479,541 @@ typedef $$YearReportsTableProcessedTableManager =
       YearReport,
       PrefetchHooks Function()
     >;
+typedef $$AutoCaptureDraftsTableCreateCompanionBuilder =
+    AutoCaptureDraftsCompanion Function({
+      required String id,
+      required String fingerprint,
+      required String sourceType,
+      Value<String?> sourceApp,
+      Value<String?> appLabel,
+      Value<int?> amount,
+      Value<String?> merchant,
+      Value<int?> time,
+      Value<String> type,
+      Value<String?> txId,
+      Value<String?> note,
+      Value<String?> suggestedCategoryName,
+      Value<int> suggestedCategoryScore,
+      Value<String?> rawText,
+      Value<int> confidence,
+      Value<String?> missingFields,
+      Value<String> captureStatus,
+      Value<String> status,
+      Value<String?> billId,
+      required int capturedAt,
+      Value<String?> mergedFrom,
+      Value<int> rowid,
+    });
+typedef $$AutoCaptureDraftsTableUpdateCompanionBuilder =
+    AutoCaptureDraftsCompanion Function({
+      Value<String> id,
+      Value<String> fingerprint,
+      Value<String> sourceType,
+      Value<String?> sourceApp,
+      Value<String?> appLabel,
+      Value<int?> amount,
+      Value<String?> merchant,
+      Value<int?> time,
+      Value<String> type,
+      Value<String?> txId,
+      Value<String?> note,
+      Value<String?> suggestedCategoryName,
+      Value<int> suggestedCategoryScore,
+      Value<String?> rawText,
+      Value<int> confidence,
+      Value<String?> missingFields,
+      Value<String> captureStatus,
+      Value<String> status,
+      Value<String?> billId,
+      Value<int> capturedAt,
+      Value<String?> mergedFrom,
+      Value<int> rowid,
+    });
+
+class $$AutoCaptureDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $AutoCaptureDraftsTable> {
+  $$AutoCaptureDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceApp => $composableBuilder(
+    column: $table.sourceApp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appLabel => $composableBuilder(
+    column: $table.appLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get txId => $composableBuilder(
+    column: $table.txId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get suggestedCategoryName => $composableBuilder(
+    column: $table.suggestedCategoryName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get suggestedCategoryScore => $composableBuilder(
+    column: $table.suggestedCategoryScore,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawText => $composableBuilder(
+    column: $table.rawText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get missingFields => $composableBuilder(
+    column: $table.missingFields,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get captureStatus => $composableBuilder(
+    column: $table.captureStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mergedFrom => $composableBuilder(
+    column: $table.mergedFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AutoCaptureDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AutoCaptureDraftsTable> {
+  $$AutoCaptureDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceApp => $composableBuilder(
+    column: $table.sourceApp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appLabel => $composableBuilder(
+    column: $table.appLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get txId => $composableBuilder(
+    column: $table.txId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get suggestedCategoryName => $composableBuilder(
+    column: $table.suggestedCategoryName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get suggestedCategoryScore => $composableBuilder(
+    column: $table.suggestedCategoryScore,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawText => $composableBuilder(
+    column: $table.rawText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get missingFields => $composableBuilder(
+    column: $table.missingFields,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get captureStatus => $composableBuilder(
+    column: $table.captureStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mergedFrom => $composableBuilder(
+    column: $table.mergedFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AutoCaptureDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AutoCaptureDraftsTable> {
+  $$AutoCaptureDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceApp =>
+      $composableBuilder(column: $table.sourceApp, builder: (column) => column);
+
+  GeneratedColumn<String> get appLabel =>
+      $composableBuilder(column: $table.appLabel, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get merchant =>
+      $composableBuilder(column: $table.merchant, builder: (column) => column);
+
+  GeneratedColumn<int> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get txId =>
+      $composableBuilder(column: $table.txId, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get suggestedCategoryName => $composableBuilder(
+    column: $table.suggestedCategoryName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get suggestedCategoryScore => $composableBuilder(
+    column: $table.suggestedCategoryScore,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rawText =>
+      $composableBuilder(column: $table.rawText, builder: (column) => column);
+
+  GeneratedColumn<int> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get missingFields => $composableBuilder(
+    column: $table.missingFields,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get captureStatus => $composableBuilder(
+    column: $table.captureStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get billId =>
+      $composableBuilder(column: $table.billId, builder: (column) => column);
+
+  GeneratedColumn<int> get capturedAt => $composableBuilder(
+    column: $table.capturedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mergedFrom => $composableBuilder(
+    column: $table.mergedFrom,
+    builder: (column) => column,
+  );
+}
+
+class $$AutoCaptureDraftsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AutoCaptureDraftsTable,
+          AutoCaptureDraft,
+          $$AutoCaptureDraftsTableFilterComposer,
+          $$AutoCaptureDraftsTableOrderingComposer,
+          $$AutoCaptureDraftsTableAnnotationComposer,
+          $$AutoCaptureDraftsTableCreateCompanionBuilder,
+          $$AutoCaptureDraftsTableUpdateCompanionBuilder,
+          (
+            AutoCaptureDraft,
+            BaseReferences<
+              _$AppDatabase,
+              $AutoCaptureDraftsTable,
+              AutoCaptureDraft
+            >,
+          ),
+          AutoCaptureDraft,
+          PrefetchHooks Function()
+        > {
+  $$AutoCaptureDraftsTableTableManager(
+    _$AppDatabase db,
+    $AutoCaptureDraftsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AutoCaptureDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AutoCaptureDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AutoCaptureDraftsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> fingerprint = const Value.absent(),
+                Value<String> sourceType = const Value.absent(),
+                Value<String?> sourceApp = const Value.absent(),
+                Value<String?> appLabel = const Value.absent(),
+                Value<int?> amount = const Value.absent(),
+                Value<String?> merchant = const Value.absent(),
+                Value<int?> time = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String?> txId = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> suggestedCategoryName = const Value.absent(),
+                Value<int> suggestedCategoryScore = const Value.absent(),
+                Value<String?> rawText = const Value.absent(),
+                Value<int> confidence = const Value.absent(),
+                Value<String?> missingFields = const Value.absent(),
+                Value<String> captureStatus = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> billId = const Value.absent(),
+                Value<int> capturedAt = const Value.absent(),
+                Value<String?> mergedFrom = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoCaptureDraftsCompanion(
+                id: id,
+                fingerprint: fingerprint,
+                sourceType: sourceType,
+                sourceApp: sourceApp,
+                appLabel: appLabel,
+                amount: amount,
+                merchant: merchant,
+                time: time,
+                type: type,
+                txId: txId,
+                note: note,
+                suggestedCategoryName: suggestedCategoryName,
+                suggestedCategoryScore: suggestedCategoryScore,
+                rawText: rawText,
+                confidence: confidence,
+                missingFields: missingFields,
+                captureStatus: captureStatus,
+                status: status,
+                billId: billId,
+                capturedAt: capturedAt,
+                mergedFrom: mergedFrom,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String fingerprint,
+                required String sourceType,
+                Value<String?> sourceApp = const Value.absent(),
+                Value<String?> appLabel = const Value.absent(),
+                Value<int?> amount = const Value.absent(),
+                Value<String?> merchant = const Value.absent(),
+                Value<int?> time = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String?> txId = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> suggestedCategoryName = const Value.absent(),
+                Value<int> suggestedCategoryScore = const Value.absent(),
+                Value<String?> rawText = const Value.absent(),
+                Value<int> confidence = const Value.absent(),
+                Value<String?> missingFields = const Value.absent(),
+                Value<String> captureStatus = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> billId = const Value.absent(),
+                required int capturedAt,
+                Value<String?> mergedFrom = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AutoCaptureDraftsCompanion.insert(
+                id: id,
+                fingerprint: fingerprint,
+                sourceType: sourceType,
+                sourceApp: sourceApp,
+                appLabel: appLabel,
+                amount: amount,
+                merchant: merchant,
+                time: time,
+                type: type,
+                txId: txId,
+                note: note,
+                suggestedCategoryName: suggestedCategoryName,
+                suggestedCategoryScore: suggestedCategoryScore,
+                rawText: rawText,
+                confidence: confidence,
+                missingFields: missingFields,
+                captureStatus: captureStatus,
+                status: status,
+                billId: billId,
+                capturedAt: capturedAt,
+                mergedFrom: mergedFrom,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AutoCaptureDraftsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AutoCaptureDraftsTable,
+      AutoCaptureDraft,
+      $$AutoCaptureDraftsTableFilterComposer,
+      $$AutoCaptureDraftsTableOrderingComposer,
+      $$AutoCaptureDraftsTableAnnotationComposer,
+      $$AutoCaptureDraftsTableCreateCompanionBuilder,
+      $$AutoCaptureDraftsTableUpdateCompanionBuilder,
+      (
+        AutoCaptureDraft,
+        BaseReferences<
+          _$AppDatabase,
+          $AutoCaptureDraftsTable,
+          AutoCaptureDraft
+        >,
+      ),
+      AutoCaptureDraft,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -18310,4 +20055,6 @@ class $AppDatabaseManager {
       $$ImportMappingsTableTableManager(_db, _db.importMappings);
   $$YearReportsTableTableManager get yearReports =>
       $$YearReportsTableTableManager(_db, _db.yearReports);
+  $$AutoCaptureDraftsTableTableManager get autoCaptureDrafts =>
+      $$AutoCaptureDraftsTableTableManager(_db, _db.autoCaptureDrafts);
 }

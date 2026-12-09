@@ -1,0 +1,29 @@
+/// 自动记账原生通道（Web / 桌面空实现）。
+///
+/// 自动记账依赖 Android 无障碍服务，Web 端没有对应能力：所有方法返回空结果，
+/// 页面据此展示「当前平台不支持」而不是报错。
+library;
+
+import '../../domain/auto_capture/auto_capture_models.dart';
+
+class AutoCapturePlatform {
+  const AutoCapturePlatform._();
+
+  static Future<AutoCaptureStatus> status() async =>
+      AutoCaptureStatus.unsupported;
+
+  static Future<AutoCaptureStatus> setConfig({
+    required bool enabled,
+    required List<String> targets,
+  }) async => AutoCaptureStatus.unsupported;
+
+  static Future<List<NativeCaptureEvent>> drain() async => const [];
+
+  static Future<void> clearQueue() async {}
+
+  static Future<bool> openAccessibilitySettings() async => false;
+
+  static Future<bool> openAppDetails() async => false;
+
+  static Future<bool> openBatterySettings() async => false;
+}

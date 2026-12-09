@@ -65,6 +65,10 @@ class BookStatsRepository {
   ///
   /// 只在全局库从 v1 升级上来、老账本首次与我页「碰面」时发生；正常路径
   /// 下每本账都有行，这个循环不会打开任何数据库。
+  ///
+  /// 容错：账本库可能结构损坏（例如旧版本遗留的半截库，缺 `bills` 表）。
+  /// 那种情况下整算会抛异常，**不能让它把「我的」页的跨账本统计整页带崩**——
+  /// 记录一次、本次进程内跳过，其它账本照常统计。
   Future<void> ensureReady() async {
     final global = await _mgr.global();
     final books = await global.select(global.books).get();
@@ -72,10 +76,19 @@ class BookStatsRepository {
     final known = {for (final r in rows) r.bookId};
     for (final b in books) {
       if (known.contains(b.id)) continue;
+      if (_brokenBooks.contains(b.id)) continue;
       final db = await _mgr.openBookReadOnly(b.id);
-      await rebuild(db, b.id);
+      try {
+        await rebuild(db, b.id);
+      } catch (_) {
+        // 结构损坏的账本：跳过，不让它影响其它账本的统计与整页渲染。
+        _brokenBooks.add(b.id);
+      }
     }
   }
+
+  /// 本次进程内已确认结构损坏的账本（避免每次进「我的」页都重复报错）。
+  static final Set<String> _brokenBooks = <String>{};
 
   /// 整算一个账本（导入 / 恢复 / 清空 / 首条被删后的兜底）。
   Future<void> rebuild(AppDatabase db, String bookId) async {

@@ -13,6 +13,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.xupurse.xupurse.auto.AutoCaptureBridge
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -94,6 +95,9 @@ class MainActivity : FlutterActivity() {
                     result.error("update_failed", t.message ?: t.toString(), null)
                 }
             }
+
+        // 自动记账：状态查询 / 配置下发 / 采集队列搬运（业务解析全在 Dart 侧）。
+        AutoCaptureBridge(this, flutterEngine.dartExecutor.binaryMessenger).install()
     }
 
     private fun treeArg(call: MethodCall): Uri =

@@ -10,6 +10,7 @@ import 'domain/ai/ai_scope.dart';
 import 'domain/ai/ai_service.dart';
 import 'domain/services/currency_service.dart';
 import 'state/auto_backup_provider.dart';
+import 'state/auto_capture_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/icon_pack_provider.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
   await AiScopeNotifier.init();
   await AiChatNotifier.init();
   await AutoBackupNotifier.init();
+  await AutoCaptureNotifier.init();
   await UserProfileNotifier.init();
 
   // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开第一个账本
@@ -78,15 +80,33 @@ class XuPurseApp extends ConsumerStatefulWidget {
   ConsumerState<XuPurseApp> createState() => _XuPurseAppState();
 }
 
-class _XuPurseAppState extends ConsumerState<XuPurseApp> {
+class _XuPurseAppState extends ConsumerState<XuPurseApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // 检查更新：每次打开 App 查一次。等首帧之后再发请求，不抢启动帧和转场；
     // 查不到（断网 / 超时 / GitHub 连不上）按「已是最新」处理，静默。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(updateProvider.notifier).checkOnLaunch();
+      // 自动记账：把原生队列里的采集事件搬进数据库（失败静默，不影响启动）。
+      ref.read(autoCaptureControllerProvider).sync();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 用户从微信/支付宝切回 App：立刻同步一次，待确认列表马上能看到。
+    if (state == AppLifecycleState.resumed) {
+      ref.read(autoCaptureControllerProvider).sync();
+    }
   }
 
   @override

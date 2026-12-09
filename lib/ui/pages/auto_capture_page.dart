@@ -1,0 +1,547 @@
+/// 自动记账：状态页 + 待确认账单入口。
+///
+/// 页面只做三件事：
+/// 1. 把「权限是否开 / 服务是否真的在跑」如实分开展示，并给对应的修复入口；
+/// 2. 列出待确认候选，点进去核对入账；
+/// 3. 说明隐私边界与小米系 ROM 的后台存活设置。
+///
+/// 采集本身由原生无障碍服务完成，页面不参与采集。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/utils/amount.dart';
+import '../../data/auto_capture/auto_capture_platform.dart';
+import '../../data/database/app_database.dart';
+import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../state/auto_capture_provider.dart';
+import '../layout/xp_page_scaffold_mixin.dart';
+import '../tokens/design_tokens.dart';
+import '../widgets/auto_capture_confirm_sheet.dart';
+import 'help/auto_capture_help_page.dart';
+import '../widgets/xp_card.dart';
+import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_param_row.dart';
+import '../widgets/xp_sheet.dart';
+import '../widgets/xp_snack.dart';
+
+class AutoCapturePage extends ConsumerStatefulWidget {
+  const AutoCapturePage({super.key});
+
+  @override
+  ConsumerState<AutoCapturePage> createState() => _AutoCapturePageState();
+}
+
+class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
+    with XpPageScaffold<AutoCapturePage> {
+  bool _syncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 进页面先同步一次原生队列（用户可能刚从微信/支付宝切过来）。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  Future<void> _sync() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    try {
+      final result = await ref.read(autoCaptureControllerProvider).sync();
+      if (!mounted) return;
+      if (result.drained > 0) {
+        showXpSnack(
+          context,
+          '同步 ${result.drained} 条：新增 ${result.inserted}，合并 ${result.merged}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(autoCaptureSettingsProvider);
+    final statusAsync = ref.watch(autoCaptureStatusProvider);
+    final draftsAsync = ref.watch(autoCaptureDraftsProvider);
+    final drafts = draftsAsync.value ?? const <AutoCaptureDraft>[];
+    final status = statusAsync.value ?? AutoCaptureStatus.unsupported;
+
+    return buildXpScaffold(
+      appBar: AppBar(
+        title: const Text('自动记账'),
+        actions: [
+          IconButton(
+            tooltip: '同步采集事件',
+            onPressed: _syncing ? null : _sync,
+            icon: _syncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          XpSpacing.l,
+          XpSpacing.s,
+          XpSpacing.l,
+          32,
+        ),
+        children: [
+          if (!status.supported) ...[
+            _SectionLabel('当前平台'),
+            XpCard(
+              child: Text(
+                '自动记账依赖 Android 无障碍服务，当前平台（Web / 桌面）不支持。'
+                '手机端安装 APK 后可用。',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: XpSpacing.l),
+          ],
+
+          _SectionLabel('总开关'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: XpParamRow(
+              leadingIcon: Icons.auto_mode,
+              label: '自动记账',
+              subtitle: '支付完成后生成待确认账单',
+              showChevron: false,
+              onTap: () => ref
+                  .read(autoCaptureSettingsProvider.notifier)
+                  .setEnabled(!settings.enabled),
+              valueWidget: Switch(
+                value: settings.enabled,
+                onChanged: (v) => ref
+                    .read(autoCaptureSettingsProvider.notifier)
+                    .setEnabled(v),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+
+          _SectionLabel('能力状态'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                XpParamRow(
+                  leadingIcon: Icons.accessibility_new,
+                  label: '无障碍权限',
+                  subtitle: '系统设置里是否已开启',
+                  value: status.permissionEnabled ? '已开启' : '未开启',
+                  valueStyle: status.permissionEnabled
+                      ? null
+                      : const TextStyle(color: XpSemanticColors.danger),
+                  onTap: () => _openAccessibilitySettings(),
+                ),
+                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                XpParamRow(
+                  leadingIcon: Icons.sensors,
+                  label: '服务状态',
+                  subtitle: '进程被杀或被 ROM 限制时显示未连接',
+                  value: status.connectionState.label,
+                  valueStyle:
+                      status.connectionState ==
+                          AutoCaptureConnectionState.running
+                      ? null
+                      : const TextStyle(color: XpSemanticColors.danger),
+                  onTap: () => _showServiceHelp(status),
+                ),
+                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                XpParamRow(
+                  leadingIcon: Icons.schedule,
+                  label: '最近一次捕获',
+                  showChevron: false,
+                  value: status.lastCaptureAt == 0
+                      ? '还没有'
+                      : _formatTime(status.lastCaptureAt),
+                ),
+                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                XpParamRow(
+                  leadingIcon: Icons.filter_alt_off_outlined,
+                  label: '最近一次未生成',
+                  showChevron: false,
+                  value: _rejectLabel(status.lastRejectReason),
+                  subtitle: status.lastRejectAt == 0
+                      ? '还没有被跳过的页面'
+                      : '发生在 ${_formatTime(status.lastRejectAt)}',
+                ),
+                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                XpParamRow(
+                  leadingIcon: Icons.inbox_outlined,
+                  label: '待同步事件',
+                  showChevron: false,
+                  value: '${status.queueSize} 条',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+
+          if (status.lastSampleReason.isNotEmpty) ...[
+            _SectionLabel('最近一次页面（诊断）'),
+            XpCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '判定：${_rejectLabel(status.lastSampleReason)}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (status.lastSampleClass.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '窗口：${status.lastSampleClass}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: XpSpacing.s),
+                  if (status.lastSampleTexts.isEmpty)
+                    Text(
+                      '没有读到文字：遍历 ${status.lastSampleNodeCount} 个节点、'
+                      '${status.lastSampleWindowCount} 个窗口。'
+                      '若节点数也是 0，说明这个页面对无障碍是空白（自绘界面），只能等 OCR。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: XpSemanticColors.danger,
+                      ),
+                    )
+                  else
+                    Text(
+                      status.lastSampleTexts.take(6).join(' ｜ '),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: XpSpacing.l),
+          ],
+
+          _SectionLabel('监听目标'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                // 只展示当前真正能采集的应用（微信暂不支持，不显示开关）。
+                for (
+                  var i = 0;
+                  i < kAutoCaptureTargets.where((t) => t.supported).length;
+                  i++
+                ) ...[
+                  if (i > 0)
+                    const XpParamDivider(
+                      indent: kXpParamDividerIndentWithLeading,
+                    ),
+                  _targetRow(
+                    kAutoCaptureTargets.where((t) => t.supported).elementAt(i),
+                    settings,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+
+          _SectionLabel('待确认（${drafts.length}）'),
+          if (drafts.isEmpty)
+            XpCard(
+              child: XpEmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: '还没有待确认账单',
+                message: settings.enabled
+                    ? '在微信/支付宝完成一笔支付后回到这里看看。也可以先用下面的「模拟一条」验证链路。'
+                    : '先打开上面的总开关，并授予无障碍权限。',
+              ),
+            )
+          else
+            XpCard(
+              padding: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < drafts.length; i++) ...[
+                    if (i > 0) const XpParamDivider(),
+                    _draftRow(drafts[i]),
+                  ],
+                ],
+              ),
+            ),
+          const SizedBox(height: XpSpacing.l),
+
+          _SectionLabel('说明'),
+          XpCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _bullet('只读取你启用应用界面上的文字，不截屏、不联网、不上传任何内容。'),
+                _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
+                _bullet('小米 / Redmi 需要允许自启动并关闭电池优化，否则服务会被杀。'),
+                _bullet(
+                  'OCR 二级识别（节点读不全时截图识别）在后续版本接入，'
+                  '开启前会单独向你确认截图授权。',
+                ),
+                const SizedBox(height: XpSpacing.s),
+                XpParamRow(
+                  leadingIcon: Icons.help_outline,
+                  label: '自动记账说明',
+                  subtitle: '支持范围、为什么不支持微信、隐私边界',
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(XpRoute(builder: (_) => const AutoCaptureHelpPage())),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- 行 ----------
+
+  Widget _targetRow(AutoCaptureTarget target, AutoCaptureSettings settings) {
+    final on = settings.targets.contains(target.packageName);
+    return XpParamRow(
+      leadingIcon: target.accountType == 'wechat'
+          ? Icons.chat_bubble_outline
+          : Icons.account_balance_wallet_outlined,
+      label: target.label,
+      subtitle: target.packageName,
+      showChevron: false,
+      onTap: () => ref
+          .read(autoCaptureSettingsProvider.notifier)
+          .setTarget(target.packageName, !on),
+      valueWidget: Switch(
+        value: on,
+        onChanged: (v) => ref
+            .read(autoCaptureSettingsProvider.notifier)
+            .setTarget(target.packageName, v),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+
+  Widget _draftRow(AutoCaptureDraft draft) {
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final missing = (draft.missingFields ?? '')
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final typeLabel = switch (draft.type) {
+      'income' => '收入',
+      'refund' => '退款',
+      'expense' => '支出',
+      _ => '待定',
+    };
+    final subtitle = [
+      typeLabel,
+      draft.merchant ?? '商户待补',
+      if ((draft.note ?? '').isNotEmpty) draft.note!,
+      _formatTime(draft.time ?? draft.capturedAt),
+    ].join(' · ');
+
+    return InkWell(
+      onTap: () => _openDraft(draft),
+      onLongPress: () => _deleteDraft(draft),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: XpSpacing.l,
+          vertical: XpSpacing.m,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    draft.amount == null
+                        ? '金额待补'
+                        : '¥${formatYuan(draft.amount!)}',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: draft.amount == null
+                          ? XpSemanticColors.danger
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (missing.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: XpSpacing.s,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: XpSemanticColors.danger.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(XpRadius.s),
+                ),
+                child: Text(
+                  '缺${missing.length}项',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: XpSemanticColors.danger,
+                  ),
+                ),
+              ),
+            const SizedBox(width: XpSpacing.xs),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------- 动作 ----------
+
+  Future<void> _openDraft(AutoCaptureDraft draft) async {
+    final handled = await AutoCaptureConfirmSheet.show(context, draft);
+    if (handled == true && mounted) {
+      showXpSnack(context, '已处理这条待确认');
+    }
+  }
+
+  Future<void> _deleteDraft(AutoCaptureDraft draft) async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '删除这条待确认？',
+      content: '只删除这条识别记录，不会影响已有账单与余额。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (ok != true) return;
+    await ref.read(autoCaptureRepoProvider).deleteById(draft.id);
+  }
+
+  Future<void> _openAccessibilitySettings() async {
+    final ok = await AutoCapturePlatform.openAccessibilitySettings();
+    if (!ok && mounted) {
+      showXpSnack(context, '打不开系统设置，请手动到「设置 → 无障碍」里开启', error: true);
+    }
+  }
+
+  Future<void> _showServiceHelp(AutoCaptureStatus status) async {
+    if (status.connectionState == AutoCaptureConnectionState.noPermission) {
+      await _openAccessibilitySettings();
+      return;
+    }
+    if (status.connectionState == AutoCaptureConnectionState.running) {
+      showXpSnack(context, '服务运行中');
+      return;
+    }
+    final go = await confirmXpDialog(
+      context,
+      title: '服务未连接',
+      content:
+          '无障碍权限是开着的，但服务当前没有在运行：通常是系统清理了后台进程，'
+          '或省电策略限制。\n\n可以到「应用信息 → 电池」设为「不限制」，'
+          '并在系统管家里允许自启动。之后回到本页点右上角刷新。',
+      confirmLabel: '去应用设置',
+    );
+    if (go == true) {
+      await AutoCapturePlatform.openAppDetails();
+    }
+  }
+
+  // ---------- 文案 ----------
+
+  String _rejectLabel(String reason) => switch (reason) {
+    '' => '—',
+    'ok' => '已通过：生成待确认',
+    'ok_result_page' => '已通过：收款/转账结果页',
+    'no_payment_keyword' => '不是支付页面（有金额但没有支付特征）',
+    'no_amount_no_txid' => '页面没有金额/单号',
+    'root_unavailable' => '读不到窗口节点',
+    'empty_tree' => '页面没有可读文字',
+    'cooldown' => '同一页面冷却中（已处理过）',
+    _ => reason,
+  };
+
+  String _formatTime(int ms) {
+    if (ms <= 0) return '—';
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${dt.month}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  Widget _bullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: XpSpacing.s),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('· '),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 分组小标题（与偏好设置页同规格）。
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.xs,
+        0,
+        XpSpacing.xs,
+        XpSpacing.s,
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}

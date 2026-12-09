@@ -1,0 +1,110 @@
+/// 自动记账：采集事件的统一处理（解析 → 合并 → 去重 → 落候选表）。
+///
+/// 这是整条链路上唯一会写业务数据的地方，原生侧只负责把页面文字 dump 出来。
+/// 去重优先级：交易单号 > 组合指纹（来源应用 + 金额 + 商户 + 分钟级时间 + 类型）。
+library;
+
+import '../../data/auto_capture/auto_capture_platform.dart';
+import '../../data/repositories/auto_capture_repository.dart';
+import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../domain/auto_capture/auto_capture_parser.dart';
+
+/// 一次同步的结果（用于页面提示与调试）。
+class AutoCaptureSyncResult {
+  const AutoCaptureSyncResult({
+    this.drained = 0,
+    this.inserted = 0,
+    this.merged = 0,
+    this.skipped = 0,
+  });
+
+  /// 原生队列里取到的事件数。
+  final int drained;
+
+  /// 新增候选数。
+  final int inserted;
+
+  /// 与已有候选合并（同一笔多源/重复触发）的数量。
+  final int merged;
+
+  /// 噪声丢弃数（无金额无商户、过旧等）。
+  final int skipped;
+
+  static const AutoCaptureSyncResult empty = AutoCaptureSyncResult();
+
+  bool get isEmpty => drained == 0;
+}
+
+class AutoCaptureService {
+  AutoCaptureService(
+    this._repo, {
+    this.parser = const AutoCaptureParser(),
+  });
+
+  final AutoCaptureRepository _repo;
+  final AutoCaptureParser parser;
+
+  /// 超过该时长的事件视为过期（用户可能很久没开 App，旧事件补记没有意义）。
+  static const int _staleMs = 7 * 24 * 60 * 60 * 1000;
+
+  Future<AutoCaptureSyncResult> sync() async {
+    final events = await AutoCapturePlatform.drain();
+    if (events.isEmpty) return AutoCaptureSyncResult.empty;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var inserted = 0;
+    var merged = 0;
+    var skipped = 0;
+
+    for (final event in events) {
+      final candidate = parser.parse(event);
+      // 噪声：金额与商户都没有，说明不是支付结果页（关键词误命中）。
+      if (candidate.amount == null && candidate.merchant == null) {
+        skipped++;
+        continue;
+      }
+      if (now - event.capturedAt > _staleMs) {
+        skipped++;
+        continue;
+      }
+
+      final fingerprint = fingerprintOf(candidate);
+      final existing = await _repo.findByFingerprint(fingerprint);
+      if (existing == null) {
+        await _repo.insert(candidate, fingerprint: fingerprint);
+        inserted++;
+      } else {
+        await _repo.mergeMissing(existing, candidate);
+        merged++;
+      }
+    }
+
+    return AutoCaptureSyncResult(
+      drained: events.length,
+      inserted: inserted,
+      merged: merged,
+      skipped: skipped,
+    );
+  }
+
+  /// 去重指纹：单号优先，没有单号时用组合指纹（分钟级时间窗）。
+  static String fingerprintOf(TransactionCandidate candidate) {
+    final txId = candidate.txId?.trim();
+    if (txId != null && txId.isNotEmpty) {
+      return 'tx:${candidate.sourceApp}:$txId';
+    }
+    final merchant = _normalize(candidate.merchant);
+    final minute = candidate.time == null
+        ? 'na'
+        : (candidate.time! ~/ 60000).toString();
+    return 'fp:${candidate.sourceApp}:${candidate.amount ?? 'na'}:$merchant:$minute:${candidate.type}';
+  }
+
+  static String _normalize(String? text) {
+    if (text == null) return 'na';
+    return text
+        .replaceAll(RegExp(r'\s+'), '')
+        .replaceAll(RegExp(r'[，,。.：:；;！!？?"“”‘’]'), '')
+        .toLowerCase();
+  }
+}
