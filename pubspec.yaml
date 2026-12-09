@@ -61,6 +61,25 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # 全局界面字体：OPPO Sans 4.0 负责全部文字（汉字/拉丁，可变字体），
+  # Plus Jakarta Sans 只负责金额数字（.tabular 处，见 design_tokens.dart）。
+  # 注意：fonts/ 下的 .ttf 都不入库，构建前按 README「构建前必须自备两个字体」
+  # 自行下载到对应文件名，否则 build 会直接报缺资源。
+  fonts:
+    - family: OPPOSans
+      fonts:
+        - asset: fonts/OPPOSans40.ttf
+    - family: PlusJakarta
+      fonts:
+        - asset: fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+
   # 应用品牌图标（assets/icon/icon.png）：应用信息页固定展示，不参与图标包切换。
   assets:
     - assets/icon/

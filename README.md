@@ -53,6 +53,17 @@
 
 ## 🚀 本地开发
 
+### 🔤 构建前必须自备两个字体
+
+仓库里**不含任何字体文件**（`fonts/*.ttf` 已 gitignore），首次编译前先自己下载放到 `fonts/`，**文件名必须完全一致**，缺任何一个 `flutter build` 都会直接报缺资源：
+
+| 放到 | 用于 | 字体 | 来源 / 授权 |
+|---|---|---|---|
+| `fonts/OPPOSans40.ttf` | 全站界面文字（汉字 + 拉丁） | OPPO Sans 4.0 | [OPPO 开放平台](https://open.oppomobile.com/new/developmentDoc/info?id=13223) → 下载解压得到 `OPPO Sans 4.0.ttf`，改名为 `OPPOSans40.ttf`。免费商用，不可改编 / 转售 / 提供其他下载渠道 |
+| `fonts/PlusJakartaSans-Regular.ttf`<br>`…-Medium.ttf` / `…-SemiBold.ttf` / `…-Bold.ttf` | 金额与数字（代码里 `.tabular` 的位置） | Plus Jakarta Sans | [Google Fonts](https://fonts.google.com/specimen/Plus+Jakarta+Sans) 或 [tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) 取**静态 TTF**（4 个文件对应 400/500/600/700）。SIL OFL 1.1，许可证文本见 `fonts/PlusJakartaSans-OFL.txt` |
+
+> 这两个字体都只随安装包内置，仓库不提供分发；换机器或 CI 构建时记得先补齐 `fonts/`。
+
 ```bash
 flutter pub get
 flutter run -d chrome        # Web

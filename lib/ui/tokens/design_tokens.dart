@@ -20,6 +20,18 @@ abstract final class XpBrandColors {
   static const Color onPrimary = Color(0xFFFFFFFF);
 }
 
+/// 全局界面字体家族（必须与 pubspec.yaml `flutter.fonts` 注册的 family 一致）。
+///
+/// 目前试水「OPPO Sans 4.0」（fonts/OPPOSans40.ttf，可变字体 wght 100–700，
+/// 默认实例 400，汉字覆盖 GB2312/常用字）。免费商用（OPPO 授权），不可改编。
+/// 想退回系统字体：删掉 pubspec 的 fonts 段，并把 theme.dart 里的
+/// `theme.fontFamily ?? kAppFontFamily` 改成 `theme.fontFamily`。
+const String kAppFontFamily = 'OPPOSans';
+
+/// 金额 / 数字专用家族：Plus Jakarta Sans（静态 4 字重，带 tnum 等宽数字）。
+/// 只由 [XpTabularText.tabular] 挂载，界面其余文字仍走 [kAppFontFamily]。
+const String kAmountFontFamily = 'PlusJakarta';
+
 /// 圆角四档：c12 / s14 / m20 / l28（G2 连续曲率，见 [XpShape]）。
 abstract final class XpRadius {
   /// 小控件圆角（迷你按钮、开关轨道）
@@ -216,10 +228,13 @@ abstract final class XpTextStyles {
   );
 }
 
-/// 金额 / 数字排印：等宽数字（tabular figures）——金额强调靠字重，不靠字号。
+/// 金额 / 数字排印：等宽数字（tabular figures）+ 金额专用家族。
+/// 金额强调靠字重，不靠字号——金额换 [kAmountFontFamily]，其余界面文字不动。
 extension XpTabularText on TextStyle {
-  TextStyle get tabular =>
-      copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  TextStyle get tabular => copyWith(
+    fontFamily: kAmountFontFamily,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 }
 
 /// 页内二级断点：宽于此值用页内左右分栏（统计页分区 Rail），否则横向 Tab。

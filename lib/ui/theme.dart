@@ -300,6 +300,40 @@ ThemeData buildAppTheme(
   return data;
 }
 
+/// 把 textTheme 每个槽位的 fontWeight 落到可变字体的 `wght` 轴上。
+///
+/// Flutter 不会用 fontWeight 自动驱动可变字体轴：不显式给 fontVariations 时，
+/// 可变字体只渲染 fvar 的默认实例（OPPO Sans 4.0 默认 400 → 全站不加粗）。
+/// 这里按每个字号槽位自带的字重固定一次；静态字体（金额用的 Plus Jakarta Sans）
+/// 没有 wght 轴，会忽略这组 variation。
+TextTheme _pinWeightVariations(TextTheme t) {
+  TextStyle? pin(TextStyle? s) {
+    if (s == null) return null;
+    final weight = (s.fontWeight ?? FontWeight.w400).value.toDouble();
+    return s.copyWith(
+      fontVariations: <FontVariation>[FontVariation('wght', weight)],
+    );
+  }
+
+  return t.copyWith(
+    displayLarge: pin(t.displayLarge),
+    displayMedium: pin(t.displayMedium),
+    displaySmall: pin(t.displaySmall),
+    headlineLarge: pin(t.headlineLarge),
+    headlineMedium: pin(t.headlineMedium),
+    headlineSmall: pin(t.headlineSmall),
+    titleLarge: pin(t.titleLarge),
+    titleMedium: pin(t.titleMedium),
+    titleSmall: pin(t.titleSmall),
+    bodyLarge: pin(t.bodyLarge),
+    bodyMedium: pin(t.bodyMedium),
+    bodySmall: pin(t.bodySmall),
+    labelLarge: pin(t.labelLarge),
+    labelMedium: pin(t.labelMedium),
+    labelSmall: pin(t.labelSmall),
+  );
+}
+
 ThemeData _buildAppTheme(
   Brightness brightness,
   AppTheme theme,
@@ -333,12 +367,13 @@ ThemeData _buildAppTheme(
       titleLarge: XpTextStyles.h2,
     ),
   );
-  if (theme.fontFamily != null || fontScale != 1.0) {
-    textTheme = textTheme.apply(
-      fontFamily: theme.fontFamily,
-      fontSizeFactor: fontScale,
-    );
-  }
+  // 字体：用户主题显式指定优先，否则用全局字体（kAppFontFamily）；
+  // fontScale 一并作用在字号上。
+  textTheme = textTheme.apply(
+    fontFamily: theme.fontFamily ?? kAppFontFamily,
+    fontSizeFactor: fontScale,
+  );
+  textTheme = _pinWeightVariations(textTheme);
 
   final cardRadius = BorderRadius.circular(theme.cardRadius ?? XpRadius.m);
   final cardShape = XpShape.smooth(borderRadius: cardRadius);

@@ -68,3 +68,10 @@ android/key.properties
 /.snapshots
 backups/
 /.perf
+/.acl-recovery
+
+# 字体：不入库，构建前按 README「本地开发」的说明自备到 fonts/。
+# - OPPO Sans 4.0：授权不允许再提供其他下载渠道
+# - Plus Jakarta Sans：OFL 要求分发字体时随附版权声明与许可证文本，索性也不进仓库
+# 仓库只保留 fonts/PlusJakartaSans-OFL.txt（许可文本本身）。
+fonts/*.ttf
