@@ -96,11 +96,13 @@ final _budgetsWithUsageProvider = StreamProvider<List<_BudgetWithUsage>>((
             ).millisecondsSinceEpoch;
         final rows = await db
             .customSelect(
+              // 口径与统计页预算分区 / AI 摘要一致：支出净额 + 排除
+              // 「不计入收支」（见 bill_sql.dart）。
               'SELECT COALESCE(SUM($kBillNetSql), 0) AS s FROM bills '
-              'WHERE type = ? AND time >= ? AND time < ? '
-              '${b.categoryId != null ? 'AND category_id = ?' : ''}',
+              "WHERE type = 'expense' AND time >= ? AND time < ?"
+              '$kNotExcludedSql'
+              '${b.categoryId != null ? ' AND category_id = ?' : ''}',
               variables: [
-                Variable(BillType.expense.name),
                 Variable(b.startTime!),
                 Variable(end),
                 if (b.categoryId != null) Variable(b.categoryId),

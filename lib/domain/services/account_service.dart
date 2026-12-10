@@ -8,6 +8,7 @@ import '../../core/utils/ids.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/bill_repository.dart';
+import '../../data/repositories/book_stats_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/repositories/snapshot_repository.dart';
 import '../../data/seed/default_categories.dart';
@@ -16,13 +17,30 @@ import '../../data/seed/default_categories.dart';
 ///
 /// 红线：余额变更只能经由本 Service（调账账单）或 BillService（账单联动）。
 class AccountService {
-  AccountService(this._db)
+  AccountService(this._db, {this.stats})
     : _accounts = AccountRepository(_db),
       _bills = BillRepository(_db),
       _categories = CategoryRepository(_db),
       _snapshots = SnapshotRepository(_db);
 
   final AppDatabase _db;
+
+  /// 我的页统计缓存写入口（可选；测试与无全局库场景不传）。
+  ///
+  /// 调账会生成真实账单（[setBalance] 的 generateBill 分支），不写统计缓存
+  /// 就会让「我的」页账单条数偏少，直到下次整算。
+  final BookStatsSink? stats;
+
+  /// 统计是派生数据：写失败不能影响记账本身（可整算修复）。
+  Future<void> _recordStats(Future<void>? op) async {
+    if (op == null) return;
+    try {
+      await op;
+    } catch (_) {
+      // 忽略：book_stats 可随时通过 BookStatsRepository.rebuild 重算。
+    }
+  }
+
   final AccountRepository _accounts;
   final BillRepository _bills;
   final CategoryRepository _categories;
@@ -36,6 +54,10 @@ class AccountService {
   Future<Account?> getById(String id) => _accounts.getById(id);
 
   /// 总资产流（口径对齐 cent-xyx：fund 恒计入；debt/record 仅 includeInAssets）
+  ///
+  /// **口径提醒**：与 [AccountRepository.totalAssets] 一样只做原始余额求和，
+  /// 不折算汇率。UI 展示走 `totalAssetsProvider`（逐账户换算），本方法保留是
+  /// 给单币种场景与测试用；多币种账本拿它当总资产会算错。
   Stream<int> watchTotalAssets() => _db
       .customSelect(
         'SELECT COALESCE(SUM(current_balance), 0) AS s FROM accounts '
@@ -95,11 +117,13 @@ class AccountService {
   }
 
   /// 更新账户信息（不含余额字段；余额变更走 [setBalance]）。
+  ///
+  /// 红线用 throw 而不是 assert：release 构建会剥离 assert，传入
+  /// currentBalance 就会绕过快照直接改余额（余额与快照从此不自洽）。
   Future<void> updateAccount(String id, AccountsCompanion entry) async {
-    assert(
-      !entry.currentBalance.present && !entry.initialBalance.present,
-      '余额变更必须走 setBalance / BillService',
-    );
+    if (entry.currentBalance.present || entry.initialBalance.present) {
+      throw const ValidationException('余额变更必须走 setBalance / BillService');
+    }
     await _accounts.update(id, entry.copyWith(updatedAt: Value(nowMs())));
   }
 
@@ -384,6 +408,10 @@ class AccountService {
         ),
       );
     });
+    // 调账账单也是真实账单：同步我的页统计（条数 + 首条时间）。
+    if (generateBill) {
+      await _recordStats(stats?.billAdded(ts));
+    }
   }
 
   /// 手动添加历史快照（模块 2.4「历史快照」）：在指定时间点记录该账户的余额，

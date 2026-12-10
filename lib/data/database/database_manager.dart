@@ -78,6 +78,9 @@ class DatabaseManager {
   }
 
   /// 创建账本（全局库登记 + 建库 + 种子数据），返回账本 ID。
+  ///
+  /// 种子写失败（磁盘满 / 库损坏）时回滚全局登记并关闭刚建的库，避免留下
+  /// 一个 0 条分类的「空壳账本」——那样的账本连记账页都打不开。
   Future<String> createBook({
     required String name,
     String baseCurrency = 'CNY',
@@ -99,9 +102,19 @@ class DatabaseManager {
             updatedAt: now,
           ),
         );
-    final bookDb = await openBook(bookId);
-    await seedBook(bookDb);
-    return bookId;
+    try {
+      final bookDb = await openBook(bookId);
+      await seedBook(bookDb);
+      return bookId;
+    } catch (_) {
+      // 建库/播种失败：撤销全局登记，避免留下不可用的账本。
+      await _openedBooks.remove(bookId)?.close();
+      if (_currentBookId == bookId) _currentBookId = null;
+      await (globalDb.delete(
+        globalDb.books,
+      )..where((t) => t.id.equals(bookId))).go();
+      rethrow;
+    }
   }
 
   /// 从备份注册账本（恢复用）：仅写全局登记，不写种子数据，不切换当前
@@ -181,76 +194,83 @@ class DatabaseManager {
   }
 
   /// 种子数据：默认分类 + 默认账户 + 默认标签分组（幂等，按 key 判断跳过）。
+  ///
+  /// 整个播种包在一个事务里：首次开账本要插几百条分类，逐条 autocommit 又慢
+  /// 又可能留下「一半分类、父子关系错乱」的中间态。
   Future<void> seedBook(AppDatabase db) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-
-    // 分类
-    final existing = await db.select(db.categories).get();
-    final existingKeys = existing.map((c) => c.seedKey).toSet();
-    for (final seed in allSeedCategories) {
-      if (existingKeys.contains(seed.key)) continue;
-      await db
-          .into(db.categories)
-          .insert(
-            CategoriesCompanion.insert(
-              id: genId(),
-              type: seed.type.name,
-              name: seed.name,
-              icon: Value(seed.icon),
-              color: Value(seed.color),
-              parentId: const Value(null),
-              seedKey: Value(seed.key),
-              defaultSelect: Value(seed.defaultSelect),
-              sort: Value(seed.sort),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-    }
-    // 补齐父子关系（种子父分类的 id 需要按 key 查）
-    {
-      final all = await db.select(db.categories).get();
-      final byKey = {
-        for (final c in all)
-          if (c.seedKey != null) c.seedKey!: c.id,
-      };
+    await db.transaction(() async {
+      // 分类
+      final existing = await db.select(db.categories).get();
+      final existingKeys = existing.map((c) => c.seedKey).toSet();
       for (final seed in allSeedCategories) {
-        if (seed.parentKey == null) continue;
-        final childId = byKey[seed.key];
-        final parentId = byKey[seed.parentKey];
-        if (childId == null || parentId == null) continue;
-        final child = all.firstWhere((c) => c.id == childId);
-        if (child.parentId == parentId) continue;
-        await (db.update(
-          db.categories,
-        )..where((t) => t.id.equals(childId))).write(
-          CategoriesCompanion(parentId: Value(parentId), updatedAt: Value(now)),
-        );
-      }
-    }
-
-    // 默认账户
-    final accounts = await db.select(db.accounts).get();
-    if (accounts.isEmpty) {
-      for (final seed in defaultAccounts) {
+        if (existingKeys.contains(seed.key)) continue;
         await db
-            .into(db.accounts)
+            .into(db.categories)
             .insert(
-              AccountsCompanion.insert(
+              CategoriesCompanion.insert(
                 id: genId(),
+                type: seed.type.name,
                 name: seed.name,
-                category: seed.category,
-                type: seed.type,
                 icon: Value(seed.icon),
                 color: Value(seed.color),
-                initialBalance: Value(seed.initialBalance),
-                currentBalance: Value(seed.initialBalance),
+                parentId: const Value(null),
+                seedKey: Value(seed.key),
+                defaultSelect: Value(seed.defaultSelect),
+                sort: Value(seed.sort),
                 createdAt: now,
                 updatedAt: now,
               ),
             );
       }
-    }
+      // 补齐父子关系（种子父分类的 id 需要按 key 查）
+      {
+        final all = await db.select(db.categories).get();
+        final byKey = {
+          for (final c in all)
+            if (c.seedKey != null) c.seedKey!: c.id,
+        };
+        for (final seed in allSeedCategories) {
+          if (seed.parentKey == null) continue;
+          final childId = byKey[seed.key];
+          final parentId = byKey[seed.parentKey];
+          if (childId == null || parentId == null) continue;
+          final child = all.firstWhere((c) => c.id == childId);
+          if (child.parentId == parentId) continue;
+          await (db.update(
+            db.categories,
+          )..where((t) => t.id.equals(childId))).write(
+            CategoriesCompanion(
+              parentId: Value(parentId),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+      }
+
+      // 默认账户
+      final accounts = await db.select(db.accounts).get();
+      if (accounts.isEmpty) {
+        for (final seed in defaultAccounts) {
+          await db
+              .into(db.accounts)
+              .insert(
+                AccountsCompanion.insert(
+                  id: genId(),
+                  name: seed.name,
+                  category: seed.category,
+                  type: seed.type,
+                  icon: Value(seed.icon),
+                  color: Value(seed.color),
+                  initialBalance: Value(seed.initialBalance),
+                  currentBalance: Value(seed.initialBalance),
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      }
+    });
   }
 
   /// 关闭全部数据库（应用退出）

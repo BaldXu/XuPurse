@@ -10,14 +10,12 @@ class BillRepository {
 
   final AppDatabase _db;
 
-  /// 「不计入收支」账单的 SQL 过滤条件（无表别名版）。
-  /// `excludeFromStats` 为新字段；`notInTotal` 兼容旧一木导入数据。
-  static const _excludedSql =
-      " AND (extra IS NULL OR (extra NOT LIKE '%\"excludeFromStats\":true%' AND extra NOT LIKE '%\"notInTotal\":true%'))";
+  /// 「不计入收支」过滤条件统一在 [bill_sql.dart]（kNotExcludedSql 等），
+  /// 此处只做别名转发，避免各仓储手抄同一段 LIKE 导致口径漂移。
+  static const _excludedSql = kNotExcludedSql;
 
   /// 同上，`b` 表别名版（多表 JOIN 查询用）。
-  static const _excludedSqlAliasB =
-      " AND (b.extra IS NULL OR (b.extra NOT LIKE '%\"excludeFromStats\":true%' AND b.extra NOT LIKE '%\"notInTotal\":true%'))";
+  static const _excludedSqlAliasB = kNotExcludedSqlB;
 
   /// 分页账单流（时间倒序；支持类型/账户/分类/时间段过滤）
   Stream<List<Bill>> watchPage({
@@ -52,11 +50,7 @@ class BillRepository {
     final query = _db.select(_db.bills);
     _applyFilter(query, type: type, start: start, end: end);
     // 排除「不计入收支」账单（统计口径；列表仍会展示全部账单）
-    query.where(
-      (_) => const CustomExpression<bool>(
-        "(extra IS NULL OR (extra NOT LIKE '%\"excludeFromStats\":true%' AND extra NOT LIKE '%\"notInTotal\":true%'))",
-      ),
-    );
+    query.where((_) => const CustomExpression<bool>(kNotExcludedCond));
     query.orderBy([(t) => OrderingTerm.desc(t.time)]);
     return query.get();
   }

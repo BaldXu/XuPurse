@@ -108,6 +108,15 @@ class CategoryService {
         updates: {_db.importMappings},
         updateKind: UpdateKind.update,
       );
+      // 4.5) 周期记账规则重定向：否则规则指向被删分类，每次到期都要走
+      //      「分类已删 → 退回同类型一级分类」的兜底，账目会记到错分类。
+      await _db.customUpdate(
+        'UPDATE recurring_rules SET category_id = ? '
+        'WHERE category_id IN ($placeholders)',
+        variables: [Variable(targetCategoryId), ..._vars(sourceIds)],
+        updates: {_db.recurringRules},
+        updateKind: UpdateKind.update,
+      );
 
       // 5) 保留分类的父分类被合并 → 提升为一级分类（避免悬挂父引用）
       final kept = byId[targetCategoryId];

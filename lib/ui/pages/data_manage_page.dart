@@ -29,29 +29,30 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
   ///
   /// 直接删表而非重建库：drift 的 watch 流会自动刷新，页面即时回到
   /// 全新状态，无需重启。导入映射一并清除，重导时重新幂等映射。
+  ///
+  /// **表清单从 sqlite_master 动态取**：以前是手写 16 张表，schema 长到 22 张
+  /// 后漏了清单（bill_lists/…）、年度报告缓存、自动记账草稿——清空后仍残留
+  /// 上一账本的数据。整个清空+重播种包在一个事务里，中途失败不会只清一半。
   Future<void> _clearAllData() async {
     final db = ref.read(dbProvider);
-    // 用 SQL 清空全部业务表（避免 drift 泛型繁琐；表名来自 schema，无注入风险）
-    await db.customStatement('DELETE FROM bills');
-    await db.customStatement('DELETE FROM bill_tags');
-    await db.customStatement('DELETE FROM tags');
-    await db.customStatement('DELETE FROM tag_groups');
-    await db.customStatement('DELETE FROM transfers');
-    await db.customStatement('DELETE FROM lends');
-    await db.customStatement('DELETE FROM refunds');
-    await db.customStatement('DELETE FROM reimbursements');
-    await db.customStatement('DELETE FROM instalments');
-    await db.customStatement('DELETE FROM budgets');
-    await db.customStatement('DELETE FROM balance_snapshots');
-    await db.customStatement('DELETE FROM categories');
-    await db.customStatement('DELETE FROM accounts');
-    await db.customStatement('DELETE FROM import_mappings');
-    await db.customStatement('DELETE FROM recurring_executions');
-    await db.customStatement('DELETE FROM recurring_rules');
-    // 重置为默认分类/账户种子
-    await ref.read(databaseManagerProvider).seedBook(db);
+    final mgr = ref.read(databaseManagerProvider);
+    final tables = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master "
+          "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+        )
+        .get();
+    await db.transaction(() async {
+      for (final row in tables) {
+        final name = row.data['name'] as String;
+        // 表名来自 schema，且用双引号包裹，无注入面。
+        await db.customStatement('DELETE FROM "$name"');
+      }
+      // 重置为默认分类/账户种子（同一事务，失败一起回滚）。
+      await mgr.seedBook(db);
+    });
     // 统计缓存整算一次（清空后条数与首条时间为空）。
-    final bookId = ref.read(databaseManagerProvider).currentBookId;
+    final bookId = mgr.currentBookId;
     if (bookId != null) {
       await ref.read(bookStatsRepoProvider).rebuild(db, bookId);
     }

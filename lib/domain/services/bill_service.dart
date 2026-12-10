@@ -36,6 +36,7 @@ class BillService {
       // 忽略：book_stats 可随时通过 BookStatsRepository.rebuild 重算。
     }
   }
+
   final AccountRepository _accounts;
   final BillRepository _bills;
   final RefundRepository _refunds;
@@ -262,10 +263,7 @@ class BillService {
           await (_db.update(
             _db.refunds,
           )..where((t) => t.billId.equals(id))).write(
-            RefundsCompanion(
-              time: Value(newTime),
-              updatedAt: Value(nowMs()),
-            ),
+            RefundsCompanion(time: Value(newTime), updatedAt: Value(nowMs())),
           );
         } else {
           await (_db.delete(
@@ -291,7 +289,7 @@ class BillService {
       }
       if (tagIds != null) await _bills.setBillTags(id, tagIds);
     });
-    await _recordStats(stats?.billTimeChanged(newTime));
+    await _recordStats(stats?.billTimeChanged(old.time, newTime));
   }
 
   /// 删除账单：反向恢复余额 + 快照失效 + 删除账单/转账扩展/标签关联，单事务。
@@ -340,11 +338,25 @@ class BillService {
   ///
   /// 所有账户重置为 initialBalance 后按账单累加；调账账单与第三方导入账单
   /// （extra.skipInRecalculate）跳过。用于刚导入大量历史数据或数据异常修复。
+  ///
+  /// 三处易错点（2026-12-10 修）：
+  /// - 转账的**转入端必须用 transfers.to_amount**（到账金额），用 bill.amount
+  ///   会把手续费算丢，有手续费的转账重算后总额对不上；
+  /// - 余额变了，历史快照就与余额不自洽。这里给每个账户补一条「现在」的
+  ///   MANUAL 快照，让趋势/年报告的**当前值**立刻正确（历史曲线无法凭账单
+  ///   反推，故不删旧快照，避免把用户历史冲掉）；
+  /// - 重算后必须刷新 book_stats（我的页条数/首条时间），否则卡片数字不动。
   Future<void> recalculateAllBalances() async {
     await _db.transaction(() async {
       final accounts = await _accounts.getAll();
       final allBills = await _bills.getAll();
       final balance = {for (final a in accounts) a.id: a.initialBalance};
+
+      // 转账扩展表的到账金额（含手续费差异），billId → toAmount
+      final transferRows = await _db.select(_db.transfers).get();
+      final toAmountOf = {
+        for (final t in transferRows) t.billId: t.toAmount ?? t.amount,
+      };
 
       for (final bill in allBills) {
         final extra = BillExtra.fromJson(bill.extra);
@@ -357,7 +369,7 @@ class BillService {
           _addTo(balance, bill.accountId, amount);
         } else if (type == BillType.transfer) {
           _addTo(balance, bill.accountId, -amount);
-          _addTo(balance, bill.incomeAccountId, amount);
+          _addTo(balance, bill.incomeAccountId, toAmountOf[bill.id] ?? amount);
         }
       }
 
@@ -372,10 +384,23 @@ class BillService {
         _addTo(balance, bill.accountId, r.amount);
       }
 
+      final now = nowMs();
       for (final entry in balance.entries) {
         await _accounts.setBalance(entry.key, entry.value);
+        // 补一条当前时点快照：趋势页/年报告读快照，不补则显示的还是旧余额。
+        await _snapshots.insert(
+          BalanceSnapshotsCompanion.insert(
+            id: genId(),
+            accountId: entry.key,
+            balance: entry.value,
+            timestamp: now,
+            type: SnapshotType.manual,
+            note: const Value('余额重算'),
+          ),
+        );
       }
     });
+    await _recordStats(stats?.rebuild());
   }
 
   // ---------- 私有 ----------

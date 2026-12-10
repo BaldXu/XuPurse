@@ -58,6 +58,9 @@ class ReportRepository {
   final AppDatabase _db;
 
   /// 「常规账单」判定：非调账 且 非「不计入收支」（口径同统计页）。
+  ///
+  /// 「不计入收支」条件复用 [bill_sql.dart] 的唯一来源，只有「非调账」是
+  /// 年报告特有（统计页会把调账混进收支，年报告必须单列）。
   static const String _isRegular =
       "(extra IS NULL OR (extra NOT LIKE '%\"isAdjustment\":true%'"
       " AND extra NOT LIKE '%\"excludeFromStats\":true%'"

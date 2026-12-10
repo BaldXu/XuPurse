@@ -66,7 +66,10 @@ class BackupService {
     };
   }
 
-  /// 单账本全量业务数据（15 张业务表，snake_case 表名）。
+  /// 单账本全量业务数据（22 张业务表，snake_case 表名）。
+  ///
+  /// **新增表必须同步这里 + restore_service._restoreBookData**，否则备份会
+  /// 悄悄丢数据（自动记账草稿 auto_capture_drafts 就曾漏过）。
   Future<Map<String, List<Map<String, Object?>>>> _exportBookTables(
     String bookId,
   ) async {
@@ -91,6 +94,8 @@ class BackupService {
       'budgets': await _rows(db.select(db.budgets)),
       'import_mappings': await _rows(db.select(db.importMappings)),
       'year_reports': await _rows(db.select(db.yearReports)),
+      // 自动记账待确认草稿：不导出的话，换机恢复后待确认列表直接清空。
+      'auto_capture_drafts': await _rows(db.select(db.autoCaptureDrafts)),
       // 周期记账：规则与执行记录必须一起备份。只恢复规则不恢复执行记录时，
       // 游标可能落在过去，下次启动会对同一天重复生成账单。
       'recurring_rules': await _rows(db.select(db.recurringRules)),

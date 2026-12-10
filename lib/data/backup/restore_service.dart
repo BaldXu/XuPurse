@@ -100,19 +100,30 @@ class RestoreService {
       final bookId = mode == RestoreMode.overwrite
           ? (book['id'] as String? ?? genId())
           : genId();
-      await _mgr.registerBook(
-        id: bookId,
-        name: book['name'] as String? ?? '未命名账本',
-        baseCurrency: book['baseCurrency'] as String? ?? 'CNY',
-        remark: book['remark'] as String?,
-        createdAt: book['createdAt'] as int?,
-        updatedAt: book['updatedAt'] as int?,
-      );
-      if (book['data'] is Map) {
-        await _restoreBookData(
-          bookId,
-          Map<String, Object?>.from(book['data'] as Map),
+      try {
+        await _mgr.registerBook(
+          id: bookId,
+          name: book['name'] as String? ?? '未命名账本',
+          baseCurrency: book['baseCurrency'] as String? ?? 'CNY',
+          remark: book['remark'] as String?,
+          createdAt: book['createdAt'] as int?,
+          updatedAt: book['updatedAt'] as int?,
         );
+        if (book['data'] is Map) {
+          await _restoreBookData(
+            bookId,
+            Map<String, Object?>.from(book['data'] as Map),
+          );
+        }
+      } catch (e) {
+        // 已登记但数据没写进去（批量插入整体回滚）：清掉这个空账本，
+        // 避免「恢复失败后账本列表里多一个 0 条账单的空壳」。
+        try {
+          await _mgr.deleteBook(bookId);
+        } catch (_) {
+          // 清理失败不掩盖原始错误。
+        }
+        rethrow;
       }
     }
 
@@ -281,6 +292,13 @@ class RestoreService {
         (m) => YearReport.fromJson(m).toCompanion(true),
         data['year_reports'],
       );
+      // 自动记账待确认草稿（旧备份没有这段时 _batchInsert 自动跳过）
+      _batchInsert(
+        batch,
+        db.autoCaptureDrafts,
+        (m) => AutoCaptureDraft.fromJson(m).toCompanion(true),
+        data['auto_capture_drafts'],
+      );
       // 周期记账：先规则后执行记录。旧备份没有这两段时 _batchInsert 自动跳过。
       _batchInsert(
         batch,
@@ -336,8 +354,11 @@ class RestoreService {
           await prefs.setInt(e.key, i);
         case final double d:
           await prefs.setDouble(e.key, d);
-        case final List<String> l:
-          await prefs.setStringList(e.key, l);
+        // jsonDecode 产出的是 List<dynamic>：以前写 `case final List<String> l:`
+        // 永远匹配不上（运行时类型不是 List<String>），通知分类、AI 数据范围
+        // 这类 setStringList 存的键会被静默跳过。这里按元素类型判断。
+        case final List l when l.every((v) => v is String):
+          await prefs.setStringList(e.key, l.cast<String>().toList());
       }
     }
   }

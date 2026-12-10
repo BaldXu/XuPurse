@@ -154,6 +154,9 @@ class AutoCaptureRepository {
   }
 
   /// 用户手动编辑候选（金额/商户/时间/类型）后落库。
+  ///
+  /// **只写传进来的字段**：`Value(null)` 在 companion 里是「显式置空」，
+  /// 以前直接 `Value(amount)` 会导致「只改金额」把商户/时间一起清空。
   Future<void> updateFields(
     String id, {
     int? amount,
@@ -165,9 +168,9 @@ class AutoCaptureRepository {
       _db.autoCaptureDrafts,
     )..where((t) => t.id.equals(id))).write(
       AutoCaptureDraftsCompanion(
-        amount: Value(amount),
-        merchant: Value(merchant),
-        time: Value(time),
+        amount: amount == null ? const Value.absent() : Value(amount),
+        merchant: merchant == null ? const Value.absent() : Value(merchant),
+        time: time == null ? const Value.absent() : Value(time),
         type: type == null ? const Value.absent() : Value(type),
       ),
     );

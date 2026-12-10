@@ -396,6 +396,20 @@ class ImportService {
   /// 把某现有账户的全部引用重定向到另一账户（导入合并中 existing 作为
   /// source 时调用；与 AccountService._redirectReferences 同口径）。
   Future<void> _redirectExistingAccount(String fromId, String toId) async {
+    // 周期记账规则：扣款账户 / 转入账户（漏掉会让规则指向已删除的账户，
+    // 之后每次到期都失败）。与 AccountService._redirectReferences 同口径。
+    await _db.customUpdate(
+      'UPDATE recurring_rules SET account_id = ? WHERE account_id = ?',
+      variables: [Variable(toId), Variable(fromId)],
+      updates: {_db.recurringRules},
+      updateKind: UpdateKind.update,
+    );
+    await _db.customUpdate(
+      'UPDATE recurring_rules SET to_account_id = ? WHERE to_account_id = ?',
+      variables: [Variable(toId), Variable(fromId)],
+      updates: {_db.recurringRules},
+      updateKind: UpdateKind.update,
+    );
     await _db.customUpdate(
       'UPDATE bills SET account_id = ? WHERE account_id = ?',
       variables: [Variable(toId), Variable(fromId)],

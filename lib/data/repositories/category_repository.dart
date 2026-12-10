@@ -48,15 +48,19 @@ class CategoryRepository {
     _db.categories,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  /// 按种子 key 查找（幂等初始化）
-  Future<Category?> findBySeedKey(String seedKey) => (_db.select(
-    _db.categories,
-  )..where((t) => t.seedKey.equals(seedKey))).getSingleOrNull();
+  /// 按种子 key 查找（幂等初始化）。limit(1) 兜住历史脏数据里的重复 seedKey。
+  Future<Category?> findBySeedKey(String seedKey) =>
+      (_db.select(_db.categories)
+            ..where((t) => t.seedKey.equals(seedKey))
+            ..limit(1))
+          .getSingleOrNull();
 
-  /// 按名称查找指定类型的分类（导入映射）
+  /// 按名称查找指定类型的分类（导入映射）。limit(1)：同名分类可能存在
+  /// （用户手动建过 + 导入建过），多行时 getSingleOrNull 会抛 StateError。
   Future<Category?> findByName(BillType type, String name) =>
       (_db.select(_db.categories)
-            ..where((t) => t.type.equals(type.name) & t.name.equals(name)))
+            ..where((t) => t.type.equals(type.name) & t.name.equals(name))
+            ..limit(1))
           .getSingleOrNull();
 
   /// 某类型的默认选中分类（defaultSelect 标记）

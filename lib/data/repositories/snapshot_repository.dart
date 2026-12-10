@@ -38,10 +38,15 @@ class SnapshotRepository {
     return query.get();
   }
 
-  /// 指定账户最新一条快照
+  /// 指定账户最新一条**有效**快照。
+  ///
+  /// 必须过滤 isValid=false：失效快照（账单被改/删后作废）留的是旧余额，
+  /// 拿来当「最新余额」会让趋势/调账回显用错数。
   Future<BalanceSnapshot?> latestByAccount(String accountId) =>
       (_db.select(_db.balanceSnapshots)
-            ..where((t) => t.accountId.equals(accountId))
+            ..where(
+              (t) => t.accountId.equals(accountId) & t.isValid.equals(true),
+            )
             ..orderBy([(t) => OrderingTerm.desc(t.timestamp)])
             ..limit(1))
           .getSingleOrNull();

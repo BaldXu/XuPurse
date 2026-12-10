@@ -98,9 +98,15 @@ final billServiceProvider = Provider((ref) {
     stats: bookId == null ? null : BookStatsSink(statsRepo, db, bookId),
   );
 });
-final accountServiceProvider = Provider(
-  (ref) => AccountService(ref.watch(dbProvider)),
-);
+final accountServiceProvider = Provider((ref) {
+  final db = ref.watch(dbProvider);
+  final bookId = ref.watch(databaseManagerProvider).currentBookId;
+  final statsRepo = ref.watch(bookStatsRepoProvider);
+  return AccountService(
+    db,
+    stats: bookId == null ? null : BookStatsSink(statsRepo, db, bookId),
+  );
+});
 final categoryServiceProvider = Provider(
   (ref) => CategoryService(ref.watch(dbProvider)),
 );

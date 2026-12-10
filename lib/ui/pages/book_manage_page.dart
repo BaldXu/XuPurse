@@ -107,15 +107,25 @@ class _BookManagePageState extends ConsumerState<BookManagePage>
     );
     if (!ok || !mounted) return;
     final mgr = ref.read(databaseManagerProvider);
-    await mgr.deleteBook(book.id);
-    // 删除当前账本后自动切换到剩余账本（无则新建默认账本），避免无当前账本
-    if (mgr.currentBookId == null) {
-      final rest = await mgr.listBooks();
+    final deletingCurrent = mgr.currentBookId == book.id;
+    if (deletingCurrent) {
+      // 先把当前账本切走，再关闭并删除：直接删当前账本会 close 掉首页
+      // 正在 watch 的库，provider 重建与流重建之间会撞上 database closed。
+      final rest = [
+        for (final b in await mgr.listBooks())
+          if (b.id != book.id) b,
+      ];
       if (rest.isNotEmpty) {
         await mgr.switchBook(rest.first.id);
-      } else {
-        await mgr.createBook(name: '默认账本');
+        if (!mounted) return;
+        // 切库后立刻让所有 provider 指向新库，再执行删除（旧库关闭时无人监听）。
+        _refreshProviders();
       }
+    }
+    await mgr.deleteBook(book.id);
+    // 删除后仍无当前账本（删的是最后一个）→ 新建默认账本，避免无账本可用。
+    if (mgr.currentBookId == null) {
+      await mgr.createBook(name: '默认账本');
     }
     if (!mounted) return;
     _refreshProviders();

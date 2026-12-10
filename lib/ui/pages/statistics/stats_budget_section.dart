@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/enums.dart';
 import '../../../core/utils/amount.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/repositories/bill_sql.dart';
 import '../../../state/providers.dart';
 import '../../tokens/design_tokens.dart';
 import '../../widgets/xp_card.dart';
@@ -40,7 +41,8 @@ class _BudgetExec {
 }
 
 class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
-    with StatsSectionRefresh,
+    with
+        StatsSectionRefresh,
         AutomaticKeepAliveClientMixin<StatsBudgetSection> {
   /// 保活：TabBarView 的 PageView 未开 allowImplicitScrolling（cacheExtent=0），
   /// 不保活时切走即 dispose、切回重新查库重建图表。保活后切回直接复用数据，
@@ -90,14 +92,15 @@ class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
       if (!(bStart < widget.end && bEnd > widget.start)) continue; // 与当前区间重叠
       final winStart = bStart > widget.start ? bStart : widget.start;
       final winEnd = bEnd < widget.end ? bEnd : widget.end;
+      // 口径与预算管理页 / AI 摘要完全一致：支出净额（扣退款）+ 排除
+      // 「不计入收支」。三处共用 bill_sql.dart 的常量，改口径只改一处。
       final rows = await db
           .customSelect(
-            'SELECT COALESCE(SUM(amount), 0) AS s FROM bills '
-            'WHERE type = ? AND time >= ? AND time < ?'
-            " AND (extra IS NULL OR (extra NOT LIKE '%\"excludeFromStats\":true%' AND extra NOT LIKE '%\"notInTotal\":true%'))"
+            'SELECT COALESCE(SUM($kBillNetSql), 0) AS s FROM bills '
+            "WHERE type = 'expense' AND time >= ? AND time < ?"
+            '$kNotExcludedSql'
             '${b.categoryId != null ? ' AND category_id = ?' : ''}',
             variables: [
-              Variable(BillType.expense.name),
               Variable(winStart),
               Variable(winEnd),
               if (b.categoryId != null) Variable(b.categoryId),

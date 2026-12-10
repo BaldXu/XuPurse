@@ -26,9 +26,11 @@ class UserStats {
     if (first == null) return 1;
     final start = DateTime.fromMillisecondsSinceEpoch(first);
     final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(start.year, start.month, start.day))
-        .inDays;
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(start.year, start.month, start.day)).inDays;
     return days < 0 ? 1 : days + 1;
   }
 }
@@ -160,22 +162,32 @@ class BookStatsRepository {
     );
   }
 
-  /// 改账单时间：条数不变，首条时间只可能更早。
-  Future<void> billTimeChanged(String bookId, int time) async {
+  /// 改账单时间：条数不变，首条时间可能变早**也可能变晚**。
+  ///
+  /// 必须同时看旧时间：改的正好是首条账单时，只把 first 往前推会让首条时间
+  /// 永远停在旧值（坚持天数越算越大）。命中首条就整算一次（罕见路径）。
+  Future<void> billTimeChanged(
+    AppDatabase db,
+    String bookId,
+    int oldTime,
+    int newTime,
+  ) async {
     final global = await _mgr.global();
-    final now = nowMs();
+    final row = await (global.select(
+      global.bookStats,
+    )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
+    if (row == null) return;
+    final first = row.firstBillTime;
+    if (first == null || oldTime <= first) {
+      // 改的可能是首条：整算一次（也顺手修好历史遗留的偏差）。
+      await rebuild(db, bookId);
+      return;
+    }
+    if (newTime >= first) return; // 既不是首条、也没有更早，无需变动
     await global.customUpdate(
-      'UPDATE book_stats SET '
-      'first_bill_time = CASE '
-      'WHEN first_bill_time IS NULL OR ? < first_bill_time THEN ? '
-      'ELSE first_bill_time END, '
-      'updated_at = ? WHERE book_id = ?',
-      variables: [
-        Variable(time),
-        Variable(time),
-        Variable(now),
-        Variable(bookId),
-      ],
+      'UPDATE book_stats SET first_bill_time = ?, updated_at = ? '
+      'WHERE book_id = ?',
+      variables: [Variable(newTime), Variable(nowMs()), Variable(bookId)],
       updates: {global.bookStats},
     );
   }
@@ -203,7 +215,8 @@ class BookStatsSink {
 
   Future<void> billRemoved(int time) => _repo.billRemoved(_db, _bookId, time);
 
-  Future<void> billTimeChanged(int time) => _repo.billTimeChanged(_bookId, time);
+  Future<void> billTimeChanged(int oldTime, int newTime) =>
+      _repo.billTimeChanged(_db, _bookId, oldTime, newTime);
 
   Future<void> rebuild() => _repo.rebuild(_db, _bookId);
 }

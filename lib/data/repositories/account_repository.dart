@@ -43,10 +43,15 @@ class AccountRepository {
   Future<List<Account>> getByIds(List<String> ids) =>
       (_db.select(_db.accounts)..where((t) => t.id.isIn(ids))).get();
 
-  /// 按名称查找（导入时同名账户合并）
-  Future<Account?> findByName(String name) => (_db.select(
-    _db.accounts,
-  )..where((t) => t.name.equals(name))).getSingleOrNull();
+  /// 按名称查找（导入时同名账户合并）。
+  ///
+  /// 限 1 行：导入可能产生同名账户，`getSingleOrNull` 在多行时会抛
+  /// StateError（整条导入链路随之失败）。
+  Future<Account?> findByName(String name) =>
+      (_db.select(_db.accounts)
+            ..where((t) => t.name.equals(name))
+            ..limit(1))
+          .getSingleOrNull();
 
   Future<void> insert(AccountsCompanion entry) =>
       _db.into(_db.accounts).insert(entry);
@@ -76,7 +81,11 @@ class AccountRepository {
         ),
       );
 
-  /// 总资产 = fund 恒计入 + includeInAssets 的 debt/record 账户余额之和（万分之元）
+  /// 总资产 = fund 恒计入 + includeInAssets 的 debt/record 账户余额之和（万分之元）。
+  ///
+  /// **口径提醒**：这里只做原始余额求和，**不折算汇率**，等价于「全部账户都
+  /// 是本位币」。UI 总资产一律用 `totalAssetsProvider`（逐账户 convertAmount）；
+  /// 本方法只在单币种场景/测试里用，多币种账本直接拿来展示会算错。
   Future<int> totalAssets() async {
     final row = await _db
         .customSelect(

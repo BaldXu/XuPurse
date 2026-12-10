@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/enums.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/bill_repository.dart';
+import '../../data/repositories/bill_sql.dart';
 import '../../state/providers.dart';
 import '../../domain/services/trend_service.dart';
 import 'ai_scope.dart';
@@ -288,13 +289,14 @@ class AiStatsContext {
           final winEnd = bEnd < range.$2 ? bEnd : range.$2;
           final rows = await db
               .customSelect(
-                'SELECT COALESCE(SUM(amount), 0) AS s FROM bills '
-                'WHERE type = ? AND time >= ? AND time < ?'
-                " AND (extra IS NULL OR (extra NOT LIKE '%\\\"excludeFromStats\\\":true%'"
-                " AND extra NOT LIKE '%\\\"notInTotal\\\":true%'))"
+                // 口径与预算页/统计页一致（支出净额 + 排除「不计入收支」）。
+                // 旧实现手写了带反斜杠的 LIKE 模式，永远匹配不到真 JSON，
+                // 等于没排除——统一走 bill_sql.dart 的常量。
+                'SELECT COALESCE(SUM($kBillNetSql), 0) AS s FROM bills '
+                "WHERE type = 'expense' AND time >= ? AND time < ?"
+                '$kNotExcludedSql'
                 "${b.categoryId != null ? ' AND category_id = ?' : ''}",
                 variables: [
-                  Variable(BillType.expense.name),
                   Variable(winStart),
                   Variable(winEnd),
                   if (b.categoryId != null) Variable(b.categoryId),
