@@ -208,8 +208,8 @@ class _HeroCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(XpRadius.m),
                   ),
                 ),
-                child: Icon(
-                  Icons.event_repeat,
+                child: AppIcon(
+                  icon: Icons.event_repeat,
                   size: 22,
                   color: scheme.primary,
                 ),

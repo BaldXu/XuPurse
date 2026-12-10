@@ -4,6 +4,9 @@ library;
 import 'package:permission_handler/permission_handler.dart';
 
 abstract final class NotificationPermission {
+  /// 当前平台是否有状态栏通知通道（Android / iOS 为 true）。
+  static bool get supported => true;
+
   /// 当前是否已授权（只查状态，不弹窗）。
   static Future<bool> isGranted() async {
     try {

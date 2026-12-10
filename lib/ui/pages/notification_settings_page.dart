@@ -7,12 +7,17 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_snack.dart';
+import '../widgets/xp_status_pill.dart';
 
-/// 状态栏通知设置：总开关 + 系统权限 + 分类开关。
+/// 状态栏通知设置：总开关（带权限胶囊）+ 分类开关。
 ///
-/// 权限规则：用户打开开关时才申请系统通知权限（permission_handler 弹系统
+/// 权限规则：用户打开总开关时才申请系统通知权限（permission_handler 弹系统
 /// 对话框；被永久拒绝会直接跳系统设置页）。App 在前台不弹状态栏，真正的
 /// 提醒时机是退到后台时补推。
+///
+/// **权限与下方分类开关解耦**（2026-12-10 改）：App 内消息不需要任何权限，
+/// 所以关闭总开关时下方几个提醒开关**不再跟着禁用 / 清空**——它们只是
+/// 「允许弹状态栏时，哪些类别要弹」的偏好，保留下来，重新打开总开关即恢复。
 class NotificationSettingsPage extends ConsumerStatefulWidget {
   const NotificationSettingsPage({super.key});
 
@@ -23,22 +28,44 @@ class NotificationSettingsPage extends ConsumerStatefulWidget {
 
 class _NotificationSettingsPageState
     extends ConsumerState<NotificationSettingsPage>
-    with XpPageScaffold<NotificationSettingsPage> {
+    with XpPageScaffold<NotificationSettingsPage>, WidgetsBindingObserver {
   /// 系统通知权限当前状态（null = 还在查）。
   bool? _granted;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshPermission();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 从系统设置页返回时重查权限（用户可能刚在系统里打开了通知开关）。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermission();
+    }
+  }
+
   Future<void> _refreshPermission() async {
-    final granted = await ref
-        .read(activityPushControllerProvider)
-        .hasPermission();
+    final controller = ref.read(activityPushControllerProvider);
+    final granted = await controller.hasPermission();
     if (!mounted) return;
     setState(() => _granted = granted);
+    // 没有权限 → 状态栏提醒不可能生效，同步关掉总开关。
+    // 只在真有状态栏通道的平台这么做：Web/桌面 hasPermission 恒 false，
+    // 照此关闭等于每次进页面都把用户设置清掉。
+    if (!granted &&
+        controller.supportsStatusBar &&
+        ref.read(activityPushSettingsProvider).enabled) {
+      await ref.read(activityPushSettingsProvider.notifier).setEnabled(false);
+    }
   }
 
   Future<void> _toggleEnabled(bool value) async {
@@ -60,25 +87,9 @@ class _NotificationSettingsPageState
     }
   }
 
-  /// 单独申请 / 重新检查权限（权限行右侧按钮）。
-  Future<void> _requestPermissionOnly() async {
-    final granted = await ref
-        .read(activityPushControllerProvider)
-        .requestPermission();
-    if (!mounted) return;
-    setState(() => _granted = granted);
-    if (granted) {
-      await ref.read(activityPushSettingsProvider.notifier).setEnabled(true);
-      if (!mounted) return;
-      showXpSnack(context, '通知权限已开启');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(activityPushSettingsProvider);
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     return buildXpScaffold(
       appBar: AppBar(title: const Text('通知设置')),
@@ -97,13 +108,16 @@ class _NotificationSettingsPageState
             child: Column(
               children: [
                 SwitchListTile(
-                  title: const Text('允许状态栏提醒'),
+                  title: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: XpSpacing.s,
+                    runSpacing: XpSpacing.xs,
+                    children: [const Text('允许状态栏提醒'), _permissionPill()],
+                  ),
                   subtitle: const Text('App 退到后台时，把未读与待办合并成一条提醒'),
                   value: settings.enabled,
                   onChanged: _toggleEnabled,
                 ),
-                _divider(context),
-                _permissionRow(scheme, textTheme),
                 _divider(context),
                 _categorySwitch(
                   title: '待处理事项',
@@ -127,11 +141,9 @@ class _NotificationSettingsPageState
                   title: const Text('周期记账扣款提醒'),
                   subtitle: const Text('扣款发生时立即提醒，可在动态中心编辑或撤销本次'),
                   value: settings.recurring,
-                  onChanged: settings.enabled
-                      ? (value) => ref
-                            .read(activityPushSettingsProvider.notifier)
-                            .setRecurring(value)
-                      : null,
+                  onChanged: (value) => ref
+                      .read(activityPushSettingsProvider.notifier)
+                      .setRecurring(value),
                 ),
               ],
             ),
@@ -146,7 +158,8 @@ class _NotificationSettingsPageState
                 _bullet('周期记账扣款是例外：发生时就提醒（不等到切后台），方便马上核对。'),
                 _bullet('退到后台时补推一次，同一条消息不会重复提醒。'),
                 _bullet('清掉状态栏通知不会丢掉 App 内的消息。'),
-                _bullet('权限被拒时 App 内消息照常记录，只是不再弹提醒。'),
+                _bullet('没有通知权限也不影响动态中心与红点，App 内消息照常记录。'),
+                _bullet('下面的分类开关只决定「弹状态栏时哪些类别要弹」，关掉总开关不会丢设置。'),
               ],
             ),
           ),
@@ -155,23 +168,15 @@ class _NotificationSettingsPageState
     );
   }
 
-  /// 系统通知权限行：显示真实状态 + 「申请」按钮（不让人自己去设置里翻）。
-  Widget _permissionRow(ColorScheme scheme, TextTheme textTheme) {
+  /// 权限状态胶囊：绿=已开启 / 红=无权限 / 灰=检查中。
+  Widget _permissionPill() {
     final granted = _granted;
-    final label = granted == null ? '检查中…' : (granted ? '已开启' : '未开启');
-    final color = granted == true
-        ? XpSemanticColors.income
-        : scheme.onSurfaceVariant;
-    return ListTile(
-      title: const Text('系统通知权限'),
-      subtitle: Text(label, style: textTheme.bodySmall?.copyWith(color: color)),
-      trailing: granted == true
-          ? null
-          : TextButton(
-              onPressed: _requestPermissionOnly,
-              child: const Text('申请'),
-            ),
-    );
+    final (text, color) = switch (granted) {
+      null => ('检查中…', Theme.of(context).colorScheme.onSurfaceVariant),
+      true => ('已开启通知权限', XpSemanticColors.income),
+      false => ('无通知权限', XpSemanticColors.expenseStrong),
+    };
+    return XpStatusPill(text: text, color: color);
   }
 
   Widget _categorySwitch({
@@ -184,11 +189,9 @@ class _NotificationSettingsPageState
       title: Text(title),
       subtitle: Text(subtitle),
       value: settings.categories.contains(category),
-      onChanged: settings.enabled
-          ? (value) => ref
-                .read(activityPushSettingsProvider.notifier)
-                .setCategory(category, value)
-          : null,
+      onChanged: (value) => ref
+          .read(activityPushSettingsProvider.notifier)
+          .setCategory(category, value),
     );
   }
 

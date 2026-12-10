@@ -441,6 +441,12 @@ class ActivityPushController {
   /// 当前是否已有通知权限（设置页展示用，不弹窗）。
   Future<bool> hasPermission() => NotificationPermission.isGranted();
 
+  /// 当前平台是否存在状态栏通知通道（Web / 桌面为 false）。
+  ///
+  /// 设置页据此决定「无权限时是否强制关闭总开关」：平台没有通道时
+  /// [hasPermission] 恒为 false，若照样关开关会把用户设置反复清掉。
+  bool get supportsStatusBar => NotificationPermission.supported;
+
   /// App 退到后台时补推：把「还没推送过的未读 / 待处理」合并成一条。
   ///
   /// 前台不推（用户正看着 App，红点够了），所以真正的提醒时机就是这一刻。

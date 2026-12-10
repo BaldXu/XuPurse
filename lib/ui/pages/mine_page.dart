@@ -41,7 +41,7 @@ import 'user_profile_page.dart';
 /// 我的页，四个区域：
 ///
 /// 1. 用户卡（专属样式，仅展示）：用户名 / 头像 / 坚持记账天数 / 账单条数；
-/// 2. 功能宫格：账本、分类、标签、汇率、预算、业务记录、消费清单、报告汇总；
+/// 2. 功能宫格：账本、分类、标签、汇率、预算、业务记录、消费清单、年度报告；
 /// 3. 设置卡：主题外观 / 数据管理 / AI 设置 / 偏好设置；
 /// 4. 应用信息卡（专属样式）：应用信息 / 说明。
 ///
@@ -165,7 +165,7 @@ class _MinePageState extends ConsumerState<MinePage>
   ///
   /// 宫格一屏最多 8 格，超过 8 个时第 8 格换成「更多」（见 XpFeatureGrid），
   /// 因此**前 7 个是高优先级入口**，其余的自动落到「更多功能」页。
-  /// 报告汇总不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
+  /// 年度报告不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
   List<XpFeatureItem> _features(bool reportUnlocked) => [
     XpFeatureItem(
       title: '账本管理',
@@ -200,7 +200,7 @@ class _MinePageState extends ConsumerState<MinePage>
       onTap: () => _push(const BillListsPage()),
     ),
     XpFeatureItem(
-      title: '报告汇总',
+      title: '年度报告',
       icon: Icons.insights_outlined,
       enabled: reportUnlocked,
       onTap: () {

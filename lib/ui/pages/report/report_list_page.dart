@@ -14,7 +14,7 @@ import 'report_widgets.dart';
 import 'total_report_page.dart';
 import 'year_report_page.dart';
 
-/// 报告汇总列表页：顶部固定「总报告」，下方按年份倒序列出已结束年份。
+/// 年度报告列表页：顶部固定「总报告」，下方按年份倒序列出已结束年份。
 ///
 /// 当前年份不单列（数据未结束，只在总报告里体现），与需求一致。
 /// 全部数字来自 [yearReportsProvider]（读前按数据指纹校准缓存）。
@@ -30,7 +30,7 @@ class _ReportListPageState extends ConsumerState<ReportListPage>
   @override
   Widget build(BuildContext context) {
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('报告汇总')),
+      appBar: AppBar(title: const Text('年度报告')),
       // buildBody：push 转场期间只出骨架，转场结束后才订阅 provider
       // （缓存校准 + 聚合查询不抢转场帧）。
       buildBody: _buildBody,
@@ -81,7 +81,7 @@ class _ReportListPageState extends ConsumerState<ReportListPage>
               bottom: XpSpacing.s,
             ),
             child: Text(
-              '年度报告',
+              '历年报告',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),

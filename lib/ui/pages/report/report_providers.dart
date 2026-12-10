@@ -6,7 +6,7 @@ import '../../../data/repositories/report_repository.dart';
 import '../../../state/providers.dart';
 import '../statistics/stats_shared.dart';
 
-/// 「报告汇总」入口门槛。watch 账单数据版本，账单变化后重判，
+/// 「年度报告」入口门槛。watch 账单数据版本，账单变化后重判，
 /// 因此入口能随数据增长自动出现 / 消失。
 final reportGateProvider = FutureProvider<ReportGate>((ref) async {
   ref.watch(statsDataVersionProvider);

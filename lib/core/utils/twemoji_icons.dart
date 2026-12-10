@@ -172,6 +172,7 @@ const Map<String, String> twemojiIconRegistry = {
   'percent': tw.Twemoji.hundred_points,
   'edit_note': tw.Twemoji.memo,
   'replay': tw.Twemoji.repeat_button,
+  'event_repeat': tw.Twemoji.repeat_button,
   'delete_forever': tw.Twemoji.wastebasket,
   'keyboard': tw.Twemoji.keyboard,
   'merge_type': tw.Twemoji.left_right_arrow,
@@ -224,9 +225,14 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.backup_outlined: 'floppy_disk',
   Icons.file_download_outlined: 'inbox_tray',
 
-  // 报告汇总
+  // 年度报告
   Icons.insights_outlined: 'chart_increasing',
   Icons.summarize_outlined: 'spiral_notepad',
+
+  // 周期记账 / 动态中心（2026-12-10 补登记：切 twemoji 包时跟随切换）
+  Icons.event_repeat: 'event_repeat',
+  Icons.inbox_outlined: 'inbox_tray',
+  Icons.inbox: 'inbox_tray',
 
   // 聊天 / AI / 表情
   Icons.chat: 'speech_balloon',

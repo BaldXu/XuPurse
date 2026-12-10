@@ -5,7 +5,7 @@ import '../../domain/services/currency_service.dart' show convertAmount;
 import '../database/app_database.dart';
 import 'bill_sql.dart';
 
-/// 「报告汇总」入口门槛判定结果。
+/// 「年度报告」入口门槛判定结果。
 class ReportGate {
   const ReportGate({
     required this.count,
