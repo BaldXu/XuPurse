@@ -75,3 +75,4 @@ backups/
 # - Plus Jakarta Sans：OFL 要求分发字体时随附版权声明与许可证文本，索性也不进仓库
 # 仓库只保留 fonts/PlusJakartaSans-OFL.txt（许可文本本身）。
 fonts/*.ttf
+/android/.kotlin

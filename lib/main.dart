@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +14,7 @@ import 'state/auto_capture_provider.dart';
 import 'state/activity_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
+import 'state/recurring_provider.dart';
 import 'state/icon_pack_provider.dart';
 import 'state/keyboard_haptic_provider.dart';
 import 'state/liquid_glass_provider.dart';
@@ -86,10 +87,18 @@ class XuPurseApp extends ConsumerStatefulWidget {
 
 class _XuPurseAppState extends ConsumerState<XuPurseApp>
     with WidgetsBindingObserver {
+  /// 前台每 10 分钟检查一次周期记账（没有后台任务，只能靠前台补）。
+  Timer? _recurringTimer;
+  String? _lastBookId;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _recurringTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      if (!mounted) return;
+      unawaited(ref.read(recurringControllerProvider).runDue());
+    });
     // 检查更新：每次打开 App 查一次。等首帧之后再发请求，不抢启动帧和转场；
     // 查不到（断网 / 超时 / GitHub 连不上）按「已是最新」处理，静默。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,11 +107,14 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       ref.read(autoCaptureControllerProvider).sync();
       // 状态栏通知通道 + 冷启动点击来源（点通知进 App 时直达动态中心）。
       unawaited(ref.read(activityPushControllerProvider).bootstrap());
+      // 周期记账：补记所有已到期但没生成的账单（幂等，重复触发安全）。
+      unawaited(ref.read(recurringControllerProvider).runDue());
     });
   }
 
   @override
   void dispose() {
+    _recurringTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -112,6 +124,8 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 用户从微信/支付宝切回 App：立刻同步一次，待确认列表马上能看到。
     if (state == AppLifecycleState.resumed) {
       ref.read(autoCaptureControllerProvider).sync();
+      // 回前台补记周期记账（App 长时间在后台时唯一可靠时机）。
+      unawaited(ref.read(recurringControllerProvider).runDue());
     }
     // 退到后台：把「没推过的未读 / 待处理」合并成一条状态栏通知。
     // 前台不弹（用户正看着 App，红点胶囊已足够），所以这是唯一的提醒时机。
@@ -129,6 +143,16 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 转场动画固定开启；仅尊重系统「减少动画」无障碍设置:开启时禁用主题级转场动画
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final cardFrosted = ref.watch(frostedGlassProvider).cardsOn;
+    // 切账本后立刻按新账本的规则补记一次（旧账本的规则不跨账本执行）。
+    ref.listen(currentBookProvider, (previous, next) {
+      final id = next.value?.id;
+      if (id == null) return;
+      final changed = _lastBookId != null && _lastBookId != id;
+      _lastBookId = id;
+      if (changed) {
+        unawaited(ref.read(recurringControllerProvider).runDue(force: true));
+      }
+    });
     // 点击状态栏通知 → 打开动态中心（payload = 消息指纹，合并推送时为占位符）。
     ref.listen<String?>(activityOpenProvider, (previous, next) {
       if (next == null || next == previous) return;

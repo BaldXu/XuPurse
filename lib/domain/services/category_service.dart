@@ -283,6 +283,12 @@ class CategoryService {
         updateKind: UpdateKind.update,
       );
       await _db.customUpdate(
+        'UPDATE recurring_rules SET category_id = ? WHERE category_id = ?',
+        variables: [Variable(targetCategoryId), Variable(categoryId)],
+        updates: {_db.recurringRules},
+        updateKind: UpdateKind.update,
+      );
+      await _db.customUpdate(
         'UPDATE import_mappings SET target_id = ? '
         "WHERE target_id = ? AND entity_type = 'category'",
         variables: [Variable(targetCategoryId), Variable(categoryId)],

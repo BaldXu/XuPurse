@@ -122,6 +122,17 @@ class _NotificationSettingsPageState
                   subtitle: '备份完成、导入完成等执行记录',
                   category: ActivityCategory.record,
                 ),
+                _divider(context),
+                SwitchListTile(
+                  title: const Text('周期记账扣款提醒'),
+                  subtitle: const Text('扣款发生时立即提醒，可在动态中心编辑或撤销本次'),
+                  value: settings.recurring,
+                  onChanged: settings.enabled
+                      ? (value) => ref
+                            .read(activityPushSettingsProvider.notifier)
+                            .setRecurring(value)
+                      : null,
+                ),
               ],
             ),
           ),
@@ -132,6 +143,7 @@ class _NotificationSettingsPageState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _bullet('App 在前台时不弹状态栏，只更新「我的」页胶囊与底部红点。'),
+                _bullet('周期记账扣款是例外：发生时就提醒（不等到切后台），方便马上核对。'),
                 _bullet('退到后台时补推一次，同一条消息不会重复提醒。'),
                 _bullet('清掉状态栏通知不会丢掉 App 内的消息。'),
                 _bullet('权限被拒时 App 内消息照常记录，只是不再弹提醒。'),
@@ -152,10 +164,7 @@ class _NotificationSettingsPageState
         : scheme.onSurfaceVariant;
     return ListTile(
       title: const Text('系统通知权限'),
-      subtitle: Text(
-        label,
-        style: textTheme.bodySmall?.copyWith(color: color),
-      ),
+      subtitle: Text(label, style: textTheme.bodySmall?.copyWith(color: color)),
       trailing: granted == true
           ? null
           : TextButton(

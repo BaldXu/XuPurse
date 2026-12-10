@@ -12843,6 +12843,2247 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
   }
 }
 
+class $RecurringRulesTable extends RecurringRules
+    with TableInfo<$RecurringRulesTable, RecurringRule> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecurringRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toAccountIdMeta = const VerificationMeta(
+    'toAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> toAccountId = GeneratedColumn<String>(
+    'to_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _freqMeta = const VerificationMeta('freq');
+  @override
+  late final GeneratedColumn<String> freq = GeneratedColumn<String>(
+    'freq',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _intervalDaysMeta = const VerificationMeta(
+    'intervalDays',
+  );
+  @override
+  late final GeneratedColumn<int> intervalDays = GeneratedColumn<int>(
+    'interval_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _weekdaysMeta = const VerificationMeta(
+    'weekdays',
+  );
+  @override
+  late final GeneratedColumn<String> weekdays = GeneratedColumn<String>(
+    'weekdays',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dayOfMonthMeta = const VerificationMeta(
+    'dayOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> dayOfMonth = GeneratedColumn<int>(
+    'day_of_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthOfYearMeta = const VerificationMeta(
+    'monthOfYear',
+  );
+  @override
+  late final GeneratedColumn<int> monthOfYear = GeneratedColumn<int>(
+    'month_of_year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeOfDayMeta = const VerificationMeta(
+    'timeOfDay',
+  );
+  @override
+  late final GeneratedColumn<int> timeOfDay = GeneratedColumn<int>(
+    'time_of_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(540),
+  );
+  static const VerificationMeta _startAtMeta = const VerificationMeta(
+    'startAt',
+  );
+  @override
+  late final GeneratedColumn<int> startAt = GeneratedColumn<int>(
+    'start_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endAtMeta = const VerificationMeta('endAt');
+  @override
+  late final GeneratedColumn<int> endAt = GeneratedColumn<int>(
+    'end_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextRunAtMeta = const VerificationMeta(
+    'nextRunAt',
+  );
+  @override
+  late final GeneratedColumn<int> nextRunAt = GeneratedColumn<int>(
+    'next_run_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastRunAtMeta = const VerificationMeta(
+    'lastRunAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastRunAt = GeneratedColumn<int>(
+    'last_run_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _failCountMeta = const VerificationMeta(
+    'failCount',
+  );
+  @override
+  late final GeneratedColumn<int> failCount = GeneratedColumn<int>(
+    'fail_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    amount,
+    currencyCode,
+    categoryId,
+    accountId,
+    toAccountId,
+    comment,
+    freq,
+    intervalDays,
+    weekdays,
+    dayOfMonth,
+    monthOfYear,
+    timeOfDay,
+    startAt,
+    endAt,
+    nextRunAt,
+    lastRunAt,
+    status,
+    failCount,
+    lastError,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recurring_rules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecurringRule> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('to_account_id')) {
+      context.handle(
+        _toAccountIdMeta,
+        toAccountId.isAcceptableOrUnknown(
+          data['to_account_id']!,
+          _toAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
+    if (data.containsKey('freq')) {
+      context.handle(
+        _freqMeta,
+        freq.isAcceptableOrUnknown(data['freq']!, _freqMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_freqMeta);
+    }
+    if (data.containsKey('interval_days')) {
+      context.handle(
+        _intervalDaysMeta,
+        intervalDays.isAcceptableOrUnknown(
+          data['interval_days']!,
+          _intervalDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weekdays')) {
+      context.handle(
+        _weekdaysMeta,
+        weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta),
+      );
+    }
+    if (data.containsKey('day_of_month')) {
+      context.handle(
+        _dayOfMonthMeta,
+        dayOfMonth.isAcceptableOrUnknown(
+          data['day_of_month']!,
+          _dayOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('month_of_year')) {
+      context.handle(
+        _monthOfYearMeta,
+        monthOfYear.isAcceptableOrUnknown(
+          data['month_of_year']!,
+          _monthOfYearMeta,
+        ),
+      );
+    }
+    if (data.containsKey('time_of_day')) {
+      context.handle(
+        _timeOfDayMeta,
+        timeOfDay.isAcceptableOrUnknown(data['time_of_day']!, _timeOfDayMeta),
+      );
+    }
+    if (data.containsKey('start_at')) {
+      context.handle(
+        _startAtMeta,
+        startAt.isAcceptableOrUnknown(data['start_at']!, _startAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startAtMeta);
+    }
+    if (data.containsKey('end_at')) {
+      context.handle(
+        _endAtMeta,
+        endAt.isAcceptableOrUnknown(data['end_at']!, _endAtMeta),
+      );
+    }
+    if (data.containsKey('next_run_at')) {
+      context.handle(
+        _nextRunAtMeta,
+        nextRunAt.isAcceptableOrUnknown(data['next_run_at']!, _nextRunAtMeta),
+      );
+    }
+    if (data.containsKey('last_run_at')) {
+      context.handle(
+        _lastRunAtMeta,
+        lastRunAt.isAcceptableOrUnknown(data['last_run_at']!, _lastRunAtMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('fail_count')) {
+      context.handle(
+        _failCountMeta,
+        failCount.isAcceptableOrUnknown(data['fail_count']!, _failCountMeta),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RecurringRule map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecurringRule(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      toAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_account_id'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
+      freq: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}freq'],
+      )!,
+      intervalDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}interval_days'],
+      )!,
+      weekdays: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}weekdays'],
+      ),
+      dayOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_of_month'],
+      ),
+      monthOfYear: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}month_of_year'],
+      ),
+      timeOfDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_of_day'],
+      )!,
+      startAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_at'],
+      )!,
+      endAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_at'],
+      ),
+      nextRunAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_run_at'],
+      ),
+      lastRunAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_run_at'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      failCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fail_count'],
+      )!,
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RecurringRulesTable createAlias(String alias) {
+    return $RecurringRulesTable(attachedDatabase, alias);
+  }
+}
+
+class RecurringRule extends DataClass implements Insertable<RecurringRule> {
+  final String id;
+
+  /// expense / income / transfer
+  final String type;
+
+  /// 规则币种金额（万分之元）
+  final int amount;
+
+  /// 规则币种（ISO 代码）
+  final String currencyCode;
+
+  /// 支出/收入分类；转账为空（执行时取转账一级分类）
+  final String? categoryId;
+
+  /// 支出/收入账户；转账 = 转出账户
+  final String accountId;
+
+  /// 转账转入账户
+  final String? toAccountId;
+
+  /// 备注（写进生成的账单）
+  final String? comment;
+
+  /// daily / weekly / monthly / yearly
+  final String freq;
+
+  /// daily：每 N 天
+  final int intervalDays;
+
+  /// weekly：`1,3,5`（1=周一…7=周日）
+  final String? weekdays;
+
+  /// monthly / yearly：1..31（短月自动取月末）
+  final int? dayOfMonth;
+
+  /// yearly：1..12
+  final int? monthOfYear;
+
+  /// 执行时刻（分钟数，0..1439；默认 09:00）
+  final int timeOfDay;
+
+  /// 开始日期（本地 00:00）
+  final int startAt;
+
+  /// 结束日期（本地 00:00，含当天；空 = 不结束）
+  final int? endAt;
+
+  /// 下次计划执行时刻（毫秒，游标）
+  final int? nextRunAt;
+
+  /// 上次成功执行时刻（计划时刻，不是实际生成时刻）
+  final int? lastRunAt;
+
+  /// active / paused / ended
+  final String status;
+
+  /// 连续失败次数（3 次后跳过该日期并进待处理）
+  final int failCount;
+  final String? lastError;
+  final int createdAt;
+  final int updatedAt;
+  const RecurringRule({
+    required this.id,
+    required this.type,
+    required this.amount,
+    required this.currencyCode,
+    this.categoryId,
+    required this.accountId,
+    this.toAccountId,
+    this.comment,
+    required this.freq,
+    required this.intervalDays,
+    this.weekdays,
+    this.dayOfMonth,
+    this.monthOfYear,
+    required this.timeOfDay,
+    required this.startAt,
+    this.endAt,
+    this.nextRunAt,
+    this.lastRunAt,
+    required this.status,
+    required this.failCount,
+    this.lastError,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    map['amount'] = Variable<int>(amount);
+    map['currency_code'] = Variable<String>(currencyCode);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    map['account_id'] = Variable<String>(accountId);
+    if (!nullToAbsent || toAccountId != null) {
+      map['to_account_id'] = Variable<String>(toAccountId);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
+    map['freq'] = Variable<String>(freq);
+    map['interval_days'] = Variable<int>(intervalDays);
+    if (!nullToAbsent || weekdays != null) {
+      map['weekdays'] = Variable<String>(weekdays);
+    }
+    if (!nullToAbsent || dayOfMonth != null) {
+      map['day_of_month'] = Variable<int>(dayOfMonth);
+    }
+    if (!nullToAbsent || monthOfYear != null) {
+      map['month_of_year'] = Variable<int>(monthOfYear);
+    }
+    map['time_of_day'] = Variable<int>(timeOfDay);
+    map['start_at'] = Variable<int>(startAt);
+    if (!nullToAbsent || endAt != null) {
+      map['end_at'] = Variable<int>(endAt);
+    }
+    if (!nullToAbsent || nextRunAt != null) {
+      map['next_run_at'] = Variable<int>(nextRunAt);
+    }
+    if (!nullToAbsent || lastRunAt != null) {
+      map['last_run_at'] = Variable<int>(lastRunAt);
+    }
+    map['status'] = Variable<String>(status);
+    map['fail_count'] = Variable<int>(failCount);
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  RecurringRulesCompanion toCompanion(bool nullToAbsent) {
+    return RecurringRulesCompanion(
+      id: Value(id),
+      type: Value(type),
+      amount: Value(amount),
+      currencyCode: Value(currencyCode),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      accountId: Value(accountId),
+      toAccountId: toAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountId),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
+      freq: Value(freq),
+      intervalDays: Value(intervalDays),
+      weekdays: weekdays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weekdays),
+      dayOfMonth: dayOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dayOfMonth),
+      monthOfYear: monthOfYear == null && nullToAbsent
+          ? const Value.absent()
+          : Value(monthOfYear),
+      timeOfDay: Value(timeOfDay),
+      startAt: Value(startAt),
+      endAt: endAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endAt),
+      nextRunAt: nextRunAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextRunAt),
+      lastRunAt: lastRunAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastRunAt),
+      status: Value(status),
+      failCount: Value(failCount),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory RecurringRule.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecurringRule(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      amount: serializer.fromJson<int>(json['amount']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      toAccountId: serializer.fromJson<String?>(json['toAccountId']),
+      comment: serializer.fromJson<String?>(json['comment']),
+      freq: serializer.fromJson<String>(json['freq']),
+      intervalDays: serializer.fromJson<int>(json['intervalDays']),
+      weekdays: serializer.fromJson<String?>(json['weekdays']),
+      dayOfMonth: serializer.fromJson<int?>(json['dayOfMonth']),
+      monthOfYear: serializer.fromJson<int?>(json['monthOfYear']),
+      timeOfDay: serializer.fromJson<int>(json['timeOfDay']),
+      startAt: serializer.fromJson<int>(json['startAt']),
+      endAt: serializer.fromJson<int?>(json['endAt']),
+      nextRunAt: serializer.fromJson<int?>(json['nextRunAt']),
+      lastRunAt: serializer.fromJson<int?>(json['lastRunAt']),
+      status: serializer.fromJson<String>(json['status']),
+      failCount: serializer.fromJson<int>(json['failCount']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'amount': serializer.toJson<int>(amount),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'accountId': serializer.toJson<String>(accountId),
+      'toAccountId': serializer.toJson<String?>(toAccountId),
+      'comment': serializer.toJson<String?>(comment),
+      'freq': serializer.toJson<String>(freq),
+      'intervalDays': serializer.toJson<int>(intervalDays),
+      'weekdays': serializer.toJson<String?>(weekdays),
+      'dayOfMonth': serializer.toJson<int?>(dayOfMonth),
+      'monthOfYear': serializer.toJson<int?>(monthOfYear),
+      'timeOfDay': serializer.toJson<int>(timeOfDay),
+      'startAt': serializer.toJson<int>(startAt),
+      'endAt': serializer.toJson<int?>(endAt),
+      'nextRunAt': serializer.toJson<int?>(nextRunAt),
+      'lastRunAt': serializer.toJson<int?>(lastRunAt),
+      'status': serializer.toJson<String>(status),
+      'failCount': serializer.toJson<int>(failCount),
+      'lastError': serializer.toJson<String?>(lastError),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  RecurringRule copyWith({
+    String? id,
+    String? type,
+    int? amount,
+    String? currencyCode,
+    Value<String?> categoryId = const Value.absent(),
+    String? accountId,
+    Value<String?> toAccountId = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
+    String? freq,
+    int? intervalDays,
+    Value<String?> weekdays = const Value.absent(),
+    Value<int?> dayOfMonth = const Value.absent(),
+    Value<int?> monthOfYear = const Value.absent(),
+    int? timeOfDay,
+    int? startAt,
+    Value<int?> endAt = const Value.absent(),
+    Value<int?> nextRunAt = const Value.absent(),
+    Value<int?> lastRunAt = const Value.absent(),
+    String? status,
+    int? failCount,
+    Value<String?> lastError = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+  }) => RecurringRule(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    amount: amount ?? this.amount,
+    currencyCode: currencyCode ?? this.currencyCode,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    accountId: accountId ?? this.accountId,
+    toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+    comment: comment.present ? comment.value : this.comment,
+    freq: freq ?? this.freq,
+    intervalDays: intervalDays ?? this.intervalDays,
+    weekdays: weekdays.present ? weekdays.value : this.weekdays,
+    dayOfMonth: dayOfMonth.present ? dayOfMonth.value : this.dayOfMonth,
+    monthOfYear: monthOfYear.present ? monthOfYear.value : this.monthOfYear,
+    timeOfDay: timeOfDay ?? this.timeOfDay,
+    startAt: startAt ?? this.startAt,
+    endAt: endAt.present ? endAt.value : this.endAt,
+    nextRunAt: nextRunAt.present ? nextRunAt.value : this.nextRunAt,
+    lastRunAt: lastRunAt.present ? lastRunAt.value : this.lastRunAt,
+    status: status ?? this.status,
+    failCount: failCount ?? this.failCount,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  RecurringRule copyWithCompanion(RecurringRulesCompanion data) {
+    return RecurringRule(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      toAccountId: data.toAccountId.present
+          ? data.toAccountId.value
+          : this.toAccountId,
+      comment: data.comment.present ? data.comment.value : this.comment,
+      freq: data.freq.present ? data.freq.value : this.freq,
+      intervalDays: data.intervalDays.present
+          ? data.intervalDays.value
+          : this.intervalDays,
+      weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      dayOfMonth: data.dayOfMonth.present
+          ? data.dayOfMonth.value
+          : this.dayOfMonth,
+      monthOfYear: data.monthOfYear.present
+          ? data.monthOfYear.value
+          : this.monthOfYear,
+      timeOfDay: data.timeOfDay.present ? data.timeOfDay.value : this.timeOfDay,
+      startAt: data.startAt.present ? data.startAt.value : this.startAt,
+      endAt: data.endAt.present ? data.endAt.value : this.endAt,
+      nextRunAt: data.nextRunAt.present ? data.nextRunAt.value : this.nextRunAt,
+      lastRunAt: data.lastRunAt.present ? data.lastRunAt.value : this.lastRunAt,
+      status: data.status.present ? data.status.value : this.status,
+      failCount: data.failCount.present ? data.failCount.value : this.failCount,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringRule(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('comment: $comment, ')
+          ..write('freq: $freq, ')
+          ..write('intervalDays: $intervalDays, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('monthOfYear: $monthOfYear, ')
+          ..write('timeOfDay: $timeOfDay, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('nextRunAt: $nextRunAt, ')
+          ..write('lastRunAt: $lastRunAt, ')
+          ..write('status: $status, ')
+          ..write('failCount: $failCount, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    type,
+    amount,
+    currencyCode,
+    categoryId,
+    accountId,
+    toAccountId,
+    comment,
+    freq,
+    intervalDays,
+    weekdays,
+    dayOfMonth,
+    monthOfYear,
+    timeOfDay,
+    startAt,
+    endAt,
+    nextRunAt,
+    lastRunAt,
+    status,
+    failCount,
+    lastError,
+    createdAt,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecurringRule &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.amount == this.amount &&
+          other.currencyCode == this.currencyCode &&
+          other.categoryId == this.categoryId &&
+          other.accountId == this.accountId &&
+          other.toAccountId == this.toAccountId &&
+          other.comment == this.comment &&
+          other.freq == this.freq &&
+          other.intervalDays == this.intervalDays &&
+          other.weekdays == this.weekdays &&
+          other.dayOfMonth == this.dayOfMonth &&
+          other.monthOfYear == this.monthOfYear &&
+          other.timeOfDay == this.timeOfDay &&
+          other.startAt == this.startAt &&
+          other.endAt == this.endAt &&
+          other.nextRunAt == this.nextRunAt &&
+          other.lastRunAt == this.lastRunAt &&
+          other.status == this.status &&
+          other.failCount == this.failCount &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class RecurringRulesCompanion extends UpdateCompanion<RecurringRule> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<int> amount;
+  final Value<String> currencyCode;
+  final Value<String?> categoryId;
+  final Value<String> accountId;
+  final Value<String?> toAccountId;
+  final Value<String?> comment;
+  final Value<String> freq;
+  final Value<int> intervalDays;
+  final Value<String?> weekdays;
+  final Value<int?> dayOfMonth;
+  final Value<int?> monthOfYear;
+  final Value<int> timeOfDay;
+  final Value<int> startAt;
+  final Value<int?> endAt;
+  final Value<int?> nextRunAt;
+  final Value<int?> lastRunAt;
+  final Value<String> status;
+  final Value<int> failCount;
+  final Value<String?> lastError;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const RecurringRulesCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.freq = const Value.absent(),
+    this.intervalDays = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.monthOfYear = const Value.absent(),
+    this.timeOfDay = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.nextRunAt = const Value.absent(),
+    this.lastRunAt = const Value.absent(),
+    this.status = const Value.absent(),
+    this.failCount = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecurringRulesCompanion.insert({
+    required String id,
+    required String type,
+    required int amount,
+    required String currencyCode,
+    this.categoryId = const Value.absent(),
+    required String accountId,
+    this.toAccountId = const Value.absent(),
+    this.comment = const Value.absent(),
+    required String freq,
+    this.intervalDays = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.monthOfYear = const Value.absent(),
+    this.timeOfDay = const Value.absent(),
+    required int startAt,
+    this.endAt = const Value.absent(),
+    this.nextRunAt = const Value.absent(),
+    this.lastRunAt = const Value.absent(),
+    this.status = const Value.absent(),
+    this.failCount = const Value.absent(),
+    this.lastError = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       type = Value(type),
+       amount = Value(amount),
+       currencyCode = Value(currencyCode),
+       accountId = Value(accountId),
+       freq = Value(freq),
+       startAt = Value(startAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<RecurringRule> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<int>? amount,
+    Expression<String>? currencyCode,
+    Expression<String>? categoryId,
+    Expression<String>? accountId,
+    Expression<String>? toAccountId,
+    Expression<String>? comment,
+    Expression<String>? freq,
+    Expression<int>? intervalDays,
+    Expression<String>? weekdays,
+    Expression<int>? dayOfMonth,
+    Expression<int>? monthOfYear,
+    Expression<int>? timeOfDay,
+    Expression<int>? startAt,
+    Expression<int>? endAt,
+    Expression<int>? nextRunAt,
+    Expression<int>? lastRunAt,
+    Expression<String>? status,
+    Expression<int>? failCount,
+    Expression<String>? lastError,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (categoryId != null) 'category_id': categoryId,
+      if (accountId != null) 'account_id': accountId,
+      if (toAccountId != null) 'to_account_id': toAccountId,
+      if (comment != null) 'comment': comment,
+      if (freq != null) 'freq': freq,
+      if (intervalDays != null) 'interval_days': intervalDays,
+      if (weekdays != null) 'weekdays': weekdays,
+      if (dayOfMonth != null) 'day_of_month': dayOfMonth,
+      if (monthOfYear != null) 'month_of_year': monthOfYear,
+      if (timeOfDay != null) 'time_of_day': timeOfDay,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+      if (nextRunAt != null) 'next_run_at': nextRunAt,
+      if (lastRunAt != null) 'last_run_at': lastRunAt,
+      if (status != null) 'status': status,
+      if (failCount != null) 'fail_count': failCount,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecurringRulesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? type,
+    Value<int>? amount,
+    Value<String>? currencyCode,
+    Value<String?>? categoryId,
+    Value<String>? accountId,
+    Value<String?>? toAccountId,
+    Value<String?>? comment,
+    Value<String>? freq,
+    Value<int>? intervalDays,
+    Value<String?>? weekdays,
+    Value<int?>? dayOfMonth,
+    Value<int?>? monthOfYear,
+    Value<int>? timeOfDay,
+    Value<int>? startAt,
+    Value<int?>? endAt,
+    Value<int?>? nextRunAt,
+    Value<int?>? lastRunAt,
+    Value<String>? status,
+    Value<int>? failCount,
+    Value<String?>? lastError,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return RecurringRulesCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      currencyCode: currencyCode ?? this.currencyCode,
+      categoryId: categoryId ?? this.categoryId,
+      accountId: accountId ?? this.accountId,
+      toAccountId: toAccountId ?? this.toAccountId,
+      comment: comment ?? this.comment,
+      freq: freq ?? this.freq,
+      intervalDays: intervalDays ?? this.intervalDays,
+      weekdays: weekdays ?? this.weekdays,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      monthOfYear: monthOfYear ?? this.monthOfYear,
+      timeOfDay: timeOfDay ?? this.timeOfDay,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+      nextRunAt: nextRunAt ?? this.nextRunAt,
+      lastRunAt: lastRunAt ?? this.lastRunAt,
+      status: status ?? this.status,
+      failCount: failCount ?? this.failCount,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (toAccountId.present) {
+      map['to_account_id'] = Variable<String>(toAccountId.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
+    if (freq.present) {
+      map['freq'] = Variable<String>(freq.value);
+    }
+    if (intervalDays.present) {
+      map['interval_days'] = Variable<int>(intervalDays.value);
+    }
+    if (weekdays.present) {
+      map['weekdays'] = Variable<String>(weekdays.value);
+    }
+    if (dayOfMonth.present) {
+      map['day_of_month'] = Variable<int>(dayOfMonth.value);
+    }
+    if (monthOfYear.present) {
+      map['month_of_year'] = Variable<int>(monthOfYear.value);
+    }
+    if (timeOfDay.present) {
+      map['time_of_day'] = Variable<int>(timeOfDay.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<int>(startAt.value);
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<int>(endAt.value);
+    }
+    if (nextRunAt.present) {
+      map['next_run_at'] = Variable<int>(nextRunAt.value);
+    }
+    if (lastRunAt.present) {
+      map['last_run_at'] = Variable<int>(lastRunAt.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (failCount.present) {
+      map['fail_count'] = Variable<int>(failCount.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('comment: $comment, ')
+          ..write('freq: $freq, ')
+          ..write('intervalDays: $intervalDays, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('monthOfYear: $monthOfYear, ')
+          ..write('timeOfDay: $timeOfDay, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('nextRunAt: $nextRunAt, ')
+          ..write('lastRunAt: $lastRunAt, ')
+          ..write('status: $status, ')
+          ..write('failCount: $failCount, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RecurringExecutionsTable extends RecurringExecutions
+    with TableInfo<$RecurringExecutionsTable, RecurringExecution> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecurringExecutionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ruleIdMeta = const VerificationMeta('ruleId');
+  @override
+  late final GeneratedColumn<String> ruleId = GeneratedColumn<String>(
+    'rule_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _settledAmountMeta = const VerificationMeta(
+    'settledAmount',
+  );
+  @override
+  late final GeneratedColumn<int> settledAmount = GeneratedColumn<int>(
+    'settled_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _settledCurrencyCodeMeta =
+      const VerificationMeta('settledCurrencyCode');
+  @override
+  late final GeneratedColumn<String> settledCurrencyCode =
+      GeneratedColumn<String>(
+        'settled_currency_code',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _accountNameMeta = const VerificationMeta(
+    'accountName',
+  );
+  @override
+  late final GeneratedColumn<String> accountName = GeneratedColumn<String>(
+    'account_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scheduledDayMeta = const VerificationMeta(
+    'scheduledDay',
+  );
+  @override
+  late final GeneratedColumn<int> scheduledDay = GeneratedColumn<int>(
+    'scheduled_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduledAtMeta = const VerificationMeta(
+    'scheduledAt',
+  );
+  @override
+  late final GeneratedColumn<int> scheduledAt = GeneratedColumn<int>(
+    'scheduled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _generatedAtMeta = const VerificationMeta(
+    'generatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> generatedAt = GeneratedColumn<int>(
+    'generated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _billIdMeta = const VerificationMeta('billId');
+  @override
+  late final GeneratedColumn<String> billId = GeneratedColumn<String>(
+    'bill_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ok'),
+  );
+  static const VerificationMeta _isBackfillMeta = const VerificationMeta(
+    'isBackfill',
+  );
+  @override
+  late final GeneratedColumn<bool> isBackfill = GeneratedColumn<bool>(
+    'is_backfill',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_backfill" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ruleId,
+    title,
+    type,
+    amount,
+    currencyCode,
+    settledAmount,
+    settledCurrencyCode,
+    accountName,
+    scheduledDay,
+    scheduledAt,
+    generatedAt,
+    billId,
+    status,
+    isBackfill,
+    error,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recurring_executions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecurringExecution> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('rule_id')) {
+      context.handle(
+        _ruleIdMeta,
+        ruleId.isAcceptableOrUnknown(data['rule_id']!, _ruleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ruleIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('settled_amount')) {
+      context.handle(
+        _settledAmountMeta,
+        settledAmount.isAcceptableOrUnknown(
+          data['settled_amount']!,
+          _settledAmountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('settled_currency_code')) {
+      context.handle(
+        _settledCurrencyCodeMeta,
+        settledCurrencyCode.isAcceptableOrUnknown(
+          data['settled_currency_code']!,
+          _settledCurrencyCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('account_name')) {
+      context.handle(
+        _accountNameMeta,
+        accountName.isAcceptableOrUnknown(
+          data['account_name']!,
+          _accountNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scheduled_day')) {
+      context.handle(
+        _scheduledDayMeta,
+        scheduledDay.isAcceptableOrUnknown(
+          data['scheduled_day']!,
+          _scheduledDayMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledDayMeta);
+    }
+    if (data.containsKey('scheduled_at')) {
+      context.handle(
+        _scheduledAtMeta,
+        scheduledAt.isAcceptableOrUnknown(
+          data['scheduled_at']!,
+          _scheduledAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledAtMeta);
+    }
+    if (data.containsKey('generated_at')) {
+      context.handle(
+        _generatedAtMeta,
+        generatedAt.isAcceptableOrUnknown(
+          data['generated_at']!,
+          _generatedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_generatedAtMeta);
+    }
+    if (data.containsKey('bill_id')) {
+      context.handle(
+        _billIdMeta,
+        billId.isAcceptableOrUnknown(data['bill_id']!, _billIdMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('is_backfill')) {
+      context.handle(
+        _isBackfillMeta,
+        isBackfill.isAcceptableOrUnknown(data['is_backfill']!, _isBackfillMeta),
+      );
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+        _errorMeta,
+        error.isAcceptableOrUnknown(data['error']!, _errorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {ruleId, scheduledDay},
+  ];
+  @override
+  RecurringExecution map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecurringExecution(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      ruleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rule_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      settledAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}settled_amount'],
+      )!,
+      settledCurrencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}settled_currency_code'],
+      ),
+      accountName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_name'],
+      ),
+      scheduledDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scheduled_day'],
+      )!,
+      scheduledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scheduled_at'],
+      )!,
+      generatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}generated_at'],
+      )!,
+      billId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bill_id'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      isBackfill: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_backfill'],
+      )!,
+      error: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error'],
+      ),
+    );
+  }
+
+  @override
+  $RecurringExecutionsTable createAlias(String alias) {
+    return $RecurringExecutionsTable(attachedDatabase, alias);
+  }
+}
+
+class RecurringExecution extends DataClass
+    implements Insertable<RecurringExecution> {
+  final String id;
+
+  /// 规则 ID（规则删除后保留，历史仍可追溯）
+  final String ruleId;
+
+  /// 生成时的快照字段：账单被删/规则被改后仍能如实展示当时发生了什么
+  final String title;
+  final String type;
+
+  /// 规则币种金额（来源口径）
+  final int amount;
+  final String currencyCode;
+
+  /// 实际扣款金额（账户币种口径；跨币种时与 [amount] 不同）
+  final int settledAmount;
+  final String? settledCurrencyCode;
+  final String? accountName;
+
+  /// 本地日期 `yyyyMMdd`（幂等键之一）
+  final int scheduledDay;
+
+  /// 计划执行时刻（生成的账单 time）
+  final int scheduledAt;
+
+  /// 实际生成时间
+  final int generatedAt;
+
+  /// 生成的账单 id
+  final String? billId;
+
+  /// ok / reverted / failed
+  final String status;
+
+  /// 是否历史补记
+  final bool isBackfill;
+  final String? error;
+  const RecurringExecution({
+    required this.id,
+    required this.ruleId,
+    required this.title,
+    required this.type,
+    required this.amount,
+    required this.currencyCode,
+    required this.settledAmount,
+    this.settledCurrencyCode,
+    this.accountName,
+    required this.scheduledDay,
+    required this.scheduledAt,
+    required this.generatedAt,
+    this.billId,
+    required this.status,
+    required this.isBackfill,
+    this.error,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['rule_id'] = Variable<String>(ruleId);
+    map['title'] = Variable<String>(title);
+    map['type'] = Variable<String>(type);
+    map['amount'] = Variable<int>(amount);
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['settled_amount'] = Variable<int>(settledAmount);
+    if (!nullToAbsent || settledCurrencyCode != null) {
+      map['settled_currency_code'] = Variable<String>(settledCurrencyCode);
+    }
+    if (!nullToAbsent || accountName != null) {
+      map['account_name'] = Variable<String>(accountName);
+    }
+    map['scheduled_day'] = Variable<int>(scheduledDay);
+    map['scheduled_at'] = Variable<int>(scheduledAt);
+    map['generated_at'] = Variable<int>(generatedAt);
+    if (!nullToAbsent || billId != null) {
+      map['bill_id'] = Variable<String>(billId);
+    }
+    map['status'] = Variable<String>(status);
+    map['is_backfill'] = Variable<bool>(isBackfill);
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    return map;
+  }
+
+  RecurringExecutionsCompanion toCompanion(bool nullToAbsent) {
+    return RecurringExecutionsCompanion(
+      id: Value(id),
+      ruleId: Value(ruleId),
+      title: Value(title),
+      type: Value(type),
+      amount: Value(amount),
+      currencyCode: Value(currencyCode),
+      settledAmount: Value(settledAmount),
+      settledCurrencyCode: settledCurrencyCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledCurrencyCode),
+      accountName: accountName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountName),
+      scheduledDay: Value(scheduledDay),
+      scheduledAt: Value(scheduledAt),
+      generatedAt: Value(generatedAt),
+      billId: billId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(billId),
+      status: Value(status),
+      isBackfill: Value(isBackfill),
+      error: error == null && nullToAbsent
+          ? const Value.absent()
+          : Value(error),
+    );
+  }
+
+  factory RecurringExecution.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecurringExecution(
+      id: serializer.fromJson<String>(json['id']),
+      ruleId: serializer.fromJson<String>(json['ruleId']),
+      title: serializer.fromJson<String>(json['title']),
+      type: serializer.fromJson<String>(json['type']),
+      amount: serializer.fromJson<int>(json['amount']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      settledAmount: serializer.fromJson<int>(json['settledAmount']),
+      settledCurrencyCode: serializer.fromJson<String?>(
+        json['settledCurrencyCode'],
+      ),
+      accountName: serializer.fromJson<String?>(json['accountName']),
+      scheduledDay: serializer.fromJson<int>(json['scheduledDay']),
+      scheduledAt: serializer.fromJson<int>(json['scheduledAt']),
+      generatedAt: serializer.fromJson<int>(json['generatedAt']),
+      billId: serializer.fromJson<String?>(json['billId']),
+      status: serializer.fromJson<String>(json['status']),
+      isBackfill: serializer.fromJson<bool>(json['isBackfill']),
+      error: serializer.fromJson<String?>(json['error']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'ruleId': serializer.toJson<String>(ruleId),
+      'title': serializer.toJson<String>(title),
+      'type': serializer.toJson<String>(type),
+      'amount': serializer.toJson<int>(amount),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'settledAmount': serializer.toJson<int>(settledAmount),
+      'settledCurrencyCode': serializer.toJson<String?>(settledCurrencyCode),
+      'accountName': serializer.toJson<String?>(accountName),
+      'scheduledDay': serializer.toJson<int>(scheduledDay),
+      'scheduledAt': serializer.toJson<int>(scheduledAt),
+      'generatedAt': serializer.toJson<int>(generatedAt),
+      'billId': serializer.toJson<String?>(billId),
+      'status': serializer.toJson<String>(status),
+      'isBackfill': serializer.toJson<bool>(isBackfill),
+      'error': serializer.toJson<String?>(error),
+    };
+  }
+
+  RecurringExecution copyWith({
+    String? id,
+    String? ruleId,
+    String? title,
+    String? type,
+    int? amount,
+    String? currencyCode,
+    int? settledAmount,
+    Value<String?> settledCurrencyCode = const Value.absent(),
+    Value<String?> accountName = const Value.absent(),
+    int? scheduledDay,
+    int? scheduledAt,
+    int? generatedAt,
+    Value<String?> billId = const Value.absent(),
+    String? status,
+    bool? isBackfill,
+    Value<String?> error = const Value.absent(),
+  }) => RecurringExecution(
+    id: id ?? this.id,
+    ruleId: ruleId ?? this.ruleId,
+    title: title ?? this.title,
+    type: type ?? this.type,
+    amount: amount ?? this.amount,
+    currencyCode: currencyCode ?? this.currencyCode,
+    settledAmount: settledAmount ?? this.settledAmount,
+    settledCurrencyCode: settledCurrencyCode.present
+        ? settledCurrencyCode.value
+        : this.settledCurrencyCode,
+    accountName: accountName.present ? accountName.value : this.accountName,
+    scheduledDay: scheduledDay ?? this.scheduledDay,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    generatedAt: generatedAt ?? this.generatedAt,
+    billId: billId.present ? billId.value : this.billId,
+    status: status ?? this.status,
+    isBackfill: isBackfill ?? this.isBackfill,
+    error: error.present ? error.value : this.error,
+  );
+  RecurringExecution copyWithCompanion(RecurringExecutionsCompanion data) {
+    return RecurringExecution(
+      id: data.id.present ? data.id.value : this.id,
+      ruleId: data.ruleId.present ? data.ruleId.value : this.ruleId,
+      title: data.title.present ? data.title.value : this.title,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      settledAmount: data.settledAmount.present
+          ? data.settledAmount.value
+          : this.settledAmount,
+      settledCurrencyCode: data.settledCurrencyCode.present
+          ? data.settledCurrencyCode.value
+          : this.settledCurrencyCode,
+      accountName: data.accountName.present
+          ? data.accountName.value
+          : this.accountName,
+      scheduledDay: data.scheduledDay.present
+          ? data.scheduledDay.value
+          : this.scheduledDay,
+      scheduledAt: data.scheduledAt.present
+          ? data.scheduledAt.value
+          : this.scheduledAt,
+      generatedAt: data.generatedAt.present
+          ? data.generatedAt.value
+          : this.generatedAt,
+      billId: data.billId.present ? data.billId.value : this.billId,
+      status: data.status.present ? data.status.value : this.status,
+      isBackfill: data.isBackfill.present
+          ? data.isBackfill.value
+          : this.isBackfill,
+      error: data.error.present ? data.error.value : this.error,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringExecution(')
+          ..write('id: $id, ')
+          ..write('ruleId: $ruleId, ')
+          ..write('title: $title, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('settledAmount: $settledAmount, ')
+          ..write('settledCurrencyCode: $settledCurrencyCode, ')
+          ..write('accountName: $accountName, ')
+          ..write('scheduledDay: $scheduledDay, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('generatedAt: $generatedAt, ')
+          ..write('billId: $billId, ')
+          ..write('status: $status, ')
+          ..write('isBackfill: $isBackfill, ')
+          ..write('error: $error')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    ruleId,
+    title,
+    type,
+    amount,
+    currencyCode,
+    settledAmount,
+    settledCurrencyCode,
+    accountName,
+    scheduledDay,
+    scheduledAt,
+    generatedAt,
+    billId,
+    status,
+    isBackfill,
+    error,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecurringExecution &&
+          other.id == this.id &&
+          other.ruleId == this.ruleId &&
+          other.title == this.title &&
+          other.type == this.type &&
+          other.amount == this.amount &&
+          other.currencyCode == this.currencyCode &&
+          other.settledAmount == this.settledAmount &&
+          other.settledCurrencyCode == this.settledCurrencyCode &&
+          other.accountName == this.accountName &&
+          other.scheduledDay == this.scheduledDay &&
+          other.scheduledAt == this.scheduledAt &&
+          other.generatedAt == this.generatedAt &&
+          other.billId == this.billId &&
+          other.status == this.status &&
+          other.isBackfill == this.isBackfill &&
+          other.error == this.error);
+}
+
+class RecurringExecutionsCompanion extends UpdateCompanion<RecurringExecution> {
+  final Value<String> id;
+  final Value<String> ruleId;
+  final Value<String> title;
+  final Value<String> type;
+  final Value<int> amount;
+  final Value<String> currencyCode;
+  final Value<int> settledAmount;
+  final Value<String?> settledCurrencyCode;
+  final Value<String?> accountName;
+  final Value<int> scheduledDay;
+  final Value<int> scheduledAt;
+  final Value<int> generatedAt;
+  final Value<String?> billId;
+  final Value<String> status;
+  final Value<bool> isBackfill;
+  final Value<String?> error;
+  final Value<int> rowid;
+  const RecurringExecutionsCompanion({
+    this.id = const Value.absent(),
+    this.ruleId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.settledAmount = const Value.absent(),
+    this.settledCurrencyCode = const Value.absent(),
+    this.accountName = const Value.absent(),
+    this.scheduledDay = const Value.absent(),
+    this.scheduledAt = const Value.absent(),
+    this.generatedAt = const Value.absent(),
+    this.billId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.isBackfill = const Value.absent(),
+    this.error = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecurringExecutionsCompanion.insert({
+    required String id,
+    required String ruleId,
+    required String title,
+    required String type,
+    required int amount,
+    required String currencyCode,
+    this.settledAmount = const Value.absent(),
+    this.settledCurrencyCode = const Value.absent(),
+    this.accountName = const Value.absent(),
+    required int scheduledDay,
+    required int scheduledAt,
+    required int generatedAt,
+    this.billId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.isBackfill = const Value.absent(),
+    this.error = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       ruleId = Value(ruleId),
+       title = Value(title),
+       type = Value(type),
+       amount = Value(amount),
+       currencyCode = Value(currencyCode),
+       scheduledDay = Value(scheduledDay),
+       scheduledAt = Value(scheduledAt),
+       generatedAt = Value(generatedAt);
+  static Insertable<RecurringExecution> custom({
+    Expression<String>? id,
+    Expression<String>? ruleId,
+    Expression<String>? title,
+    Expression<String>? type,
+    Expression<int>? amount,
+    Expression<String>? currencyCode,
+    Expression<int>? settledAmount,
+    Expression<String>? settledCurrencyCode,
+    Expression<String>? accountName,
+    Expression<int>? scheduledDay,
+    Expression<int>? scheduledAt,
+    Expression<int>? generatedAt,
+    Expression<String>? billId,
+    Expression<String>? status,
+    Expression<bool>? isBackfill,
+    Expression<String>? error,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ruleId != null) 'rule_id': ruleId,
+      if (title != null) 'title': title,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (settledAmount != null) 'settled_amount': settledAmount,
+      if (settledCurrencyCode != null)
+        'settled_currency_code': settledCurrencyCode,
+      if (accountName != null) 'account_name': accountName,
+      if (scheduledDay != null) 'scheduled_day': scheduledDay,
+      if (scheduledAt != null) 'scheduled_at': scheduledAt,
+      if (generatedAt != null) 'generated_at': generatedAt,
+      if (billId != null) 'bill_id': billId,
+      if (status != null) 'status': status,
+      if (isBackfill != null) 'is_backfill': isBackfill,
+      if (error != null) 'error': error,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecurringExecutionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? ruleId,
+    Value<String>? title,
+    Value<String>? type,
+    Value<int>? amount,
+    Value<String>? currencyCode,
+    Value<int>? settledAmount,
+    Value<String?>? settledCurrencyCode,
+    Value<String?>? accountName,
+    Value<int>? scheduledDay,
+    Value<int>? scheduledAt,
+    Value<int>? generatedAt,
+    Value<String?>? billId,
+    Value<String>? status,
+    Value<bool>? isBackfill,
+    Value<String?>? error,
+    Value<int>? rowid,
+  }) {
+    return RecurringExecutionsCompanion(
+      id: id ?? this.id,
+      ruleId: ruleId ?? this.ruleId,
+      title: title ?? this.title,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      currencyCode: currencyCode ?? this.currencyCode,
+      settledAmount: settledAmount ?? this.settledAmount,
+      settledCurrencyCode: settledCurrencyCode ?? this.settledCurrencyCode,
+      accountName: accountName ?? this.accountName,
+      scheduledDay: scheduledDay ?? this.scheduledDay,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      generatedAt: generatedAt ?? this.generatedAt,
+      billId: billId ?? this.billId,
+      status: status ?? this.status,
+      isBackfill: isBackfill ?? this.isBackfill,
+      error: error ?? this.error,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (ruleId.present) {
+      map['rule_id'] = Variable<String>(ruleId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (settledAmount.present) {
+      map['settled_amount'] = Variable<int>(settledAmount.value);
+    }
+    if (settledCurrencyCode.present) {
+      map['settled_currency_code'] = Variable<String>(
+        settledCurrencyCode.value,
+      );
+    }
+    if (accountName.present) {
+      map['account_name'] = Variable<String>(accountName.value);
+    }
+    if (scheduledDay.present) {
+      map['scheduled_day'] = Variable<int>(scheduledDay.value);
+    }
+    if (scheduledAt.present) {
+      map['scheduled_at'] = Variable<int>(scheduledAt.value);
+    }
+    if (generatedAt.present) {
+      map['generated_at'] = Variable<int>(generatedAt.value);
+    }
+    if (billId.present) {
+      map['bill_id'] = Variable<String>(billId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (isBackfill.present) {
+      map['is_backfill'] = Variable<bool>(isBackfill.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringExecutionsCompanion(')
+          ..write('id: $id, ')
+          ..write('ruleId: $ruleId, ')
+          ..write('title: $title, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('settledAmount: $settledAmount, ')
+          ..write('settledCurrencyCode: $settledCurrencyCode, ')
+          ..write('accountName: $accountName, ')
+          ..write('scheduledDay: $scheduledDay, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('generatedAt: $generatedAt, ')
+          ..write('billId: $billId, ')
+          ..write('status: $status, ')
+          ..write('isBackfill: $isBackfill, ')
+          ..write('error: $error, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -12871,6 +15112,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $YearReportsTable yearReports = $YearReportsTable(this);
   late final $AutoCaptureDraftsTable autoCaptureDrafts =
       $AutoCaptureDraftsTable(this);
+  late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
+  late final $RecurringExecutionsTable recurringExecutions =
+      $RecurringExecutionsTable(this);
   late final Index idxAccountsCategory = Index(
     'idx_accounts_category',
     'CREATE INDEX idx_accounts_category ON accounts (category, enabled)',
@@ -12927,6 +15171,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_mappings_provider',
     'CREATE INDEX idx_mappings_provider ON import_mappings (provider, entity_type)',
   );
+  late final Index idxRecurringRulesNext = Index(
+    'idx_recurring_rules_next',
+    'CREATE INDEX idx_recurring_rules_next ON recurring_rules (status, next_run_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -12952,6 +15200,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     importMappings,
     yearReports,
     autoCaptureDrafts,
+    recurringRules,
+    recurringExecutions,
     idxAccountsCategory,
     idxCategoriesParent,
     idxBillsTime,
@@ -12966,6 +15216,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxSnapshotsAccount,
     idxTransfersBill,
     idxMappingsProvider,
+    idxRecurringRulesNext,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -20014,6 +22265,1003 @@ typedef $$AutoCaptureDraftsTableProcessedTableManager =
       AutoCaptureDraft,
       PrefetchHooks Function()
     >;
+typedef $$RecurringRulesTableCreateCompanionBuilder =
+    RecurringRulesCompanion Function({
+      required String id,
+      required String type,
+      required int amount,
+      required String currencyCode,
+      Value<String?> categoryId,
+      required String accountId,
+      Value<String?> toAccountId,
+      Value<String?> comment,
+      required String freq,
+      Value<int> intervalDays,
+      Value<String?> weekdays,
+      Value<int?> dayOfMonth,
+      Value<int?> monthOfYear,
+      Value<int> timeOfDay,
+      required int startAt,
+      Value<int?> endAt,
+      Value<int?> nextRunAt,
+      Value<int?> lastRunAt,
+      Value<String> status,
+      Value<int> failCount,
+      Value<String?> lastError,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$RecurringRulesTableUpdateCompanionBuilder =
+    RecurringRulesCompanion Function({
+      Value<String> id,
+      Value<String> type,
+      Value<int> amount,
+      Value<String> currencyCode,
+      Value<String?> categoryId,
+      Value<String> accountId,
+      Value<String?> toAccountId,
+      Value<String?> comment,
+      Value<String> freq,
+      Value<int> intervalDays,
+      Value<String?> weekdays,
+      Value<int?> dayOfMonth,
+      Value<int?> monthOfYear,
+      Value<int> timeOfDay,
+      Value<int> startAt,
+      Value<int?> endAt,
+      Value<int?> nextRunAt,
+      Value<int?> lastRunAt,
+      Value<String> status,
+      Value<int> failCount,
+      Value<String?> lastError,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$RecurringRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $RecurringRulesTable> {
+  $$RecurringRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get freq => $composableBuilder(
+    column: $table.freq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get intervalDays => $composableBuilder(
+    column: $table.intervalDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthOfYear => $composableBuilder(
+    column: $table.monthOfYear,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeOfDay => $composableBuilder(
+    column: $table.timeOfDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextRunAt => $composableBuilder(
+    column: $table.nextRunAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastRunAt => $composableBuilder(
+    column: $table.lastRunAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get failCount => $composableBuilder(
+    column: $table.failCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecurringRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecurringRulesTable> {
+  $$RecurringRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get freq => $composableBuilder(
+    column: $table.freq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get intervalDays => $composableBuilder(
+    column: $table.intervalDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get monthOfYear => $composableBuilder(
+    column: $table.monthOfYear,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeOfDay => $composableBuilder(
+    column: $table.timeOfDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextRunAt => $composableBuilder(
+    column: $table.nextRunAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastRunAt => $composableBuilder(
+    column: $table.lastRunAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get failCount => $composableBuilder(
+    column: $table.failCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecurringRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecurringRulesTable> {
+  $$RecurringRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<String> get freq =>
+      $composableBuilder(column: $table.freq, builder: (column) => column);
+
+  GeneratedColumn<int> get intervalDays => $composableBuilder(
+    column: $table.intervalDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get weekdays =>
+      $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
+  GeneratedColumn<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get monthOfYear => $composableBuilder(
+    column: $table.monthOfYear,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get timeOfDay =>
+      $composableBuilder(column: $table.timeOfDay, builder: (column) => column);
+
+  GeneratedColumn<int> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumn<int> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+
+  GeneratedColumn<int> get nextRunAt =>
+      $composableBuilder(column: $table.nextRunAt, builder: (column) => column);
+
+  GeneratedColumn<int> get lastRunAt =>
+      $composableBuilder(column: $table.lastRunAt, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get failCount =>
+      $composableBuilder(column: $table.failCount, builder: (column) => column);
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$RecurringRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecurringRulesTable,
+          RecurringRule,
+          $$RecurringRulesTableFilterComposer,
+          $$RecurringRulesTableOrderingComposer,
+          $$RecurringRulesTableAnnotationComposer,
+          $$RecurringRulesTableCreateCompanionBuilder,
+          $$RecurringRulesTableUpdateCompanionBuilder,
+          (
+            RecurringRule,
+            BaseReferences<_$AppDatabase, $RecurringRulesTable, RecurringRule>,
+          ),
+          RecurringRule,
+          PrefetchHooks Function()
+        > {
+  $$RecurringRulesTableTableManager(
+    _$AppDatabase db,
+    $RecurringRulesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecurringRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecurringRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecurringRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<String> freq = const Value.absent(),
+                Value<int> intervalDays = const Value.absent(),
+                Value<String?> weekdays = const Value.absent(),
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<int?> monthOfYear = const Value.absent(),
+                Value<int> timeOfDay = const Value.absent(),
+                Value<int> startAt = const Value.absent(),
+                Value<int?> endAt = const Value.absent(),
+                Value<int?> nextRunAt = const Value.absent(),
+                Value<int?> lastRunAt = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> failCount = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringRulesCompanion(
+                id: id,
+                type: type,
+                amount: amount,
+                currencyCode: currencyCode,
+                categoryId: categoryId,
+                accountId: accountId,
+                toAccountId: toAccountId,
+                comment: comment,
+                freq: freq,
+                intervalDays: intervalDays,
+                weekdays: weekdays,
+                dayOfMonth: dayOfMonth,
+                monthOfYear: monthOfYear,
+                timeOfDay: timeOfDay,
+                startAt: startAt,
+                endAt: endAt,
+                nextRunAt: nextRunAt,
+                lastRunAt: lastRunAt,
+                status: status,
+                failCount: failCount,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String type,
+                required int amount,
+                required String currencyCode,
+                Value<String?> categoryId = const Value.absent(),
+                required String accountId,
+                Value<String?> toAccountId = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                required String freq,
+                Value<int> intervalDays = const Value.absent(),
+                Value<String?> weekdays = const Value.absent(),
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<int?> monthOfYear = const Value.absent(),
+                Value<int> timeOfDay = const Value.absent(),
+                required int startAt,
+                Value<int?> endAt = const Value.absent(),
+                Value<int?> nextRunAt = const Value.absent(),
+                Value<int?> lastRunAt = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> failCount = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringRulesCompanion.insert(
+                id: id,
+                type: type,
+                amount: amount,
+                currencyCode: currencyCode,
+                categoryId: categoryId,
+                accountId: accountId,
+                toAccountId: toAccountId,
+                comment: comment,
+                freq: freq,
+                intervalDays: intervalDays,
+                weekdays: weekdays,
+                dayOfMonth: dayOfMonth,
+                monthOfYear: monthOfYear,
+                timeOfDay: timeOfDay,
+                startAt: startAt,
+                endAt: endAt,
+                nextRunAt: nextRunAt,
+                lastRunAt: lastRunAt,
+                status: status,
+                failCount: failCount,
+                lastError: lastError,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecurringRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecurringRulesTable,
+      RecurringRule,
+      $$RecurringRulesTableFilterComposer,
+      $$RecurringRulesTableOrderingComposer,
+      $$RecurringRulesTableAnnotationComposer,
+      $$RecurringRulesTableCreateCompanionBuilder,
+      $$RecurringRulesTableUpdateCompanionBuilder,
+      (
+        RecurringRule,
+        BaseReferences<_$AppDatabase, $RecurringRulesTable, RecurringRule>,
+      ),
+      RecurringRule,
+      PrefetchHooks Function()
+    >;
+typedef $$RecurringExecutionsTableCreateCompanionBuilder =
+    RecurringExecutionsCompanion Function({
+      required String id,
+      required String ruleId,
+      required String title,
+      required String type,
+      required int amount,
+      required String currencyCode,
+      Value<int> settledAmount,
+      Value<String?> settledCurrencyCode,
+      Value<String?> accountName,
+      required int scheduledDay,
+      required int scheduledAt,
+      required int generatedAt,
+      Value<String?> billId,
+      Value<String> status,
+      Value<bool> isBackfill,
+      Value<String?> error,
+      Value<int> rowid,
+    });
+typedef $$RecurringExecutionsTableUpdateCompanionBuilder =
+    RecurringExecutionsCompanion Function({
+      Value<String> id,
+      Value<String> ruleId,
+      Value<String> title,
+      Value<String> type,
+      Value<int> amount,
+      Value<String> currencyCode,
+      Value<int> settledAmount,
+      Value<String?> settledCurrencyCode,
+      Value<String?> accountName,
+      Value<int> scheduledDay,
+      Value<int> scheduledAt,
+      Value<int> generatedAt,
+      Value<String?> billId,
+      Value<String> status,
+      Value<bool> isBackfill,
+      Value<String?> error,
+      Value<int> rowid,
+    });
+
+class $$RecurringExecutionsTableFilterComposer
+    extends Composer<_$AppDatabase, $RecurringExecutionsTable> {
+  $$RecurringExecutionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ruleId => $composableBuilder(
+    column: $table.ruleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get settledAmount => $composableBuilder(
+    column: $table.settledAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get settledCurrencyCode => $composableBuilder(
+    column: $table.settledCurrencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountName => $composableBuilder(
+    column: $table.accountName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get scheduledDay => $composableBuilder(
+    column: $table.scheduledDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get generatedAt => $composableBuilder(
+    column: $table.generatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isBackfill => $composableBuilder(
+    column: $table.isBackfill,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecurringExecutionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecurringExecutionsTable> {
+  $$RecurringExecutionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ruleId => $composableBuilder(
+    column: $table.ruleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get settledAmount => $composableBuilder(
+    column: $table.settledAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get settledCurrencyCode => $composableBuilder(
+    column: $table.settledCurrencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountName => $composableBuilder(
+    column: $table.accountName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get scheduledDay => $composableBuilder(
+    column: $table.scheduledDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get generatedAt => $composableBuilder(
+    column: $table.generatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isBackfill => $composableBuilder(
+    column: $table.isBackfill,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecurringExecutionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecurringExecutionsTable> {
+  $$RecurringExecutionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ruleId =>
+      $composableBuilder(column: $table.ruleId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get settledAmount => $composableBuilder(
+    column: $table.settledAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get settledCurrencyCode => $composableBuilder(
+    column: $table.settledCurrencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountName => $composableBuilder(
+    column: $table.accountName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get scheduledDay => $composableBuilder(
+    column: $table.scheduledDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get generatedAt => $composableBuilder(
+    column: $table.generatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get billId =>
+      $composableBuilder(column: $table.billId, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<bool> get isBackfill => $composableBuilder(
+    column: $table.isBackfill,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+}
+
+class $$RecurringExecutionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecurringExecutionsTable,
+          RecurringExecution,
+          $$RecurringExecutionsTableFilterComposer,
+          $$RecurringExecutionsTableOrderingComposer,
+          $$RecurringExecutionsTableAnnotationComposer,
+          $$RecurringExecutionsTableCreateCompanionBuilder,
+          $$RecurringExecutionsTableUpdateCompanionBuilder,
+          (
+            RecurringExecution,
+            BaseReferences<
+              _$AppDatabase,
+              $RecurringExecutionsTable,
+              RecurringExecution
+            >,
+          ),
+          RecurringExecution,
+          PrefetchHooks Function()
+        > {
+  $$RecurringExecutionsTableTableManager(
+    _$AppDatabase db,
+    $RecurringExecutionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecurringExecutionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecurringExecutionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$RecurringExecutionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> ruleId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<int> settledAmount = const Value.absent(),
+                Value<String?> settledCurrencyCode = const Value.absent(),
+                Value<String?> accountName = const Value.absent(),
+                Value<int> scheduledDay = const Value.absent(),
+                Value<int> scheduledAt = const Value.absent(),
+                Value<int> generatedAt = const Value.absent(),
+                Value<String?> billId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<bool> isBackfill = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringExecutionsCompanion(
+                id: id,
+                ruleId: ruleId,
+                title: title,
+                type: type,
+                amount: amount,
+                currencyCode: currencyCode,
+                settledAmount: settledAmount,
+                settledCurrencyCode: settledCurrencyCode,
+                accountName: accountName,
+                scheduledDay: scheduledDay,
+                scheduledAt: scheduledAt,
+                generatedAt: generatedAt,
+                billId: billId,
+                status: status,
+                isBackfill: isBackfill,
+                error: error,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String ruleId,
+                required String title,
+                required String type,
+                required int amount,
+                required String currencyCode,
+                Value<int> settledAmount = const Value.absent(),
+                Value<String?> settledCurrencyCode = const Value.absent(),
+                Value<String?> accountName = const Value.absent(),
+                required int scheduledDay,
+                required int scheduledAt,
+                required int generatedAt,
+                Value<String?> billId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<bool> isBackfill = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringExecutionsCompanion.insert(
+                id: id,
+                ruleId: ruleId,
+                title: title,
+                type: type,
+                amount: amount,
+                currencyCode: currencyCode,
+                settledAmount: settledAmount,
+                settledCurrencyCode: settledCurrencyCode,
+                accountName: accountName,
+                scheduledDay: scheduledDay,
+                scheduledAt: scheduledAt,
+                generatedAt: generatedAt,
+                billId: billId,
+                status: status,
+                isBackfill: isBackfill,
+                error: error,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecurringExecutionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecurringExecutionsTable,
+      RecurringExecution,
+      $$RecurringExecutionsTableFilterComposer,
+      $$RecurringExecutionsTableOrderingComposer,
+      $$RecurringExecutionsTableAnnotationComposer,
+      $$RecurringExecutionsTableCreateCompanionBuilder,
+      $$RecurringExecutionsTableUpdateCompanionBuilder,
+      (
+        RecurringExecution,
+        BaseReferences<
+          _$AppDatabase,
+          $RecurringExecutionsTable,
+          RecurringExecution
+        >,
+      ),
+      RecurringExecution,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -20057,4 +23305,8 @@ class $AppDatabaseManager {
       $$YearReportsTableTableManager(_db, _db.yearReports);
   $$AutoCaptureDraftsTableTableManager get autoCaptureDrafts =>
       $$AutoCaptureDraftsTableTableManager(_db, _db.autoCaptureDrafts);
+  $$RecurringRulesTableTableManager get recurringRules =>
+      $$RecurringRulesTableTableManager(_db, _db.recurringRules);
+  $$RecurringExecutionsTableTableManager get recurringExecutions =>
+      $$RecurringExecutionsTableTableManager(_db, _db.recurringExecutions);
 }

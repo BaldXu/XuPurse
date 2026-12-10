@@ -16,6 +16,7 @@ class ActivityMessageTile extends StatelessWidget {
     required this.entry,
     required this.onTap,
     this.onLongPress,
+    this.footer,
   });
 
   final ActivityEntry entry;
@@ -23,6 +24,10 @@ class ActivityMessageTile extends StatelessWidget {
 
   /// 长按（待处理项的「标记为已处理」入口，避免误触）。
   final VoidCallback? onLongPress;
+
+  /// 点开后展开的附加操作区（周期记账的「编辑 / 撤销」）。
+  /// 为空时高度为 0，不占位。
+  final Widget? footer;
 
   IconData get _icon => switch (entry.message.type) {
     'backupFailed' => Icons.backup_outlined,
@@ -79,82 +84,105 @@ class ActivityMessageTile extends StatelessWidget {
           XpSpacing.m,
           XpSpacing.m,
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: ShapeDecoration(
-                color: accent.withValues(alpha: 0.12),
-                shape: XpShape.smooth(
-                  borderRadius: BorderRadius.circular(XpRadius.s),
-                ),
-              ),
-              child: AppIcon(icon: _icon, size: 20, color: accent),
-            ),
-            const SizedBox(width: XpSpacing.m),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (unread) ...[
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: XpSemanticColors.expenseStrong,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: Text(
-                          message.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyLarge?.copyWith(
-                            fontWeight: unread
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if ((message.body ?? '').isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      message.body!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: ShapeDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    shape: XpShape.smooth(
+                      borderRadius: BorderRadius.circular(XpRadius.s),
                     ),
-                  ],
-                  const SizedBox(height: 4),
-                  Row(
+                  ),
+                  child: AppIcon(icon: _icon, size: 20, color: accent),
+                ),
+                const SizedBox(width: XpSpacing.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        activityRelativeTime(message.time),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                        ),
+                      Row(
+                        children: [
+                          if (unread) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: XpSemanticColors.expenseStrong,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              message.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodyLarge?.copyWith(
+                                fontWeight: unread
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: XpSpacing.s),
-                      XpStatusPill(
-                        text: _statusLabel,
-                        color: _statusColor(scheme),
+                      if ((message.body ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          message.body!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text(
+                            activityRelativeTime(message.time),
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.8,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: XpSpacing.s),
+                          XpStatusPill(
+                            text: _statusLabel,
+                            color: _statusColor(scheme),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : XpMotion.micro,
+              curve: XpMotion.easeOut,
+              alignment: Alignment.topCenter,
+              child: footer == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(
+                        left: 48,
+                        top: XpSpacing.s,
+                      ),
+                      child: footer,
+                    ),
             ),
           ],
         ),

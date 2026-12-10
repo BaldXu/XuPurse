@@ -281,6 +281,19 @@ class RestoreService {
         (m) => YearReport.fromJson(m).toCompanion(true),
         data['year_reports'],
       );
+      // 周期记账：先规则后执行记录。旧备份没有这两段时 _batchInsert 自动跳过。
+      _batchInsert(
+        batch,
+        db.recurringRules,
+        (m) => RecurringRule.fromJson(m).toCompanion(true),
+        data['recurring_rules'],
+      );
+      _batchInsert(
+        batch,
+        db.recurringExecutions,
+        (m) => RecurringExecution.fromJson(m).toCompanion(true),
+        data['recurring_executions'],
+      );
     });
     // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
     try {

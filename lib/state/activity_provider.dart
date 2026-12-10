@@ -13,9 +13,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/notifications/local_notification_platform.dart';
 import '../data/notifications/notification_permission.dart';
+import '../data/database/app_database.dart';
 import '../domain/activity/activity_aggregator.dart';
 import '../domain/activity/activity_message.dart';
+import '../domain/recurring/recurring_activity.dart';
 import 'auto_backup_provider.dart';
+import 'recurring_streams.dart';
 import 'update_provider.dart';
 
 // ---------- SharedPreferences 预热 ----------
@@ -29,6 +32,9 @@ abstract final class ActivityKeys {
 
   /// 允许推状态栏的分类名（pending / notice / record）。
   static const pushCategories = 'activity_push_categories';
+
+  /// 周期记账扣款即时提醒（默认开；受总开关约束）。
+  static const recurringPush = 'activity_push_recurring';
 
   static const readCap = 100;
   static const doneCap = 50;
@@ -57,7 +63,11 @@ abstract final class ActivityPrefs {
 }
 
 /// 追加到字符串列表并裁剪到 [cap] 条（保留最近的）。
-List<String> _appendCapped(List<String> current, Iterable<String> add, int cap) {
+List<String> _appendCapped(
+  List<String> current,
+  Iterable<String> add,
+  int cap,
+) {
   final merged = <String>{...add.toList().reversed, ...current}.toList();
   if (merged.length > cap) merged.removeRange(cap, merged.length);
   return merged;
@@ -110,8 +120,7 @@ class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
       doneIds: (prefs?.getStringList(ActivityKeys.doneIds) ?? const []).toSet(),
       clearedIds: (prefs?.getStringList(ActivityKeys.clearedIds) ?? const [])
           .toSet(),
-      pushSent:
-          prefs?.getStringList(ActivityKeys.pushSent) ?? const <String>[],
+      pushSent: prefs?.getStringList(ActivityKeys.pushSent) ?? const <String>[],
     );
   }
 
@@ -128,10 +137,7 @@ class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
       ids,
       ActivityKeys.readCap,
     );
-    state = state.copyWith(
-      clearedIds: cleared.toSet(),
-      readIds: read.toSet(),
-    );
+    state = state.copyWith(clearedIds: cleared.toSet(), readIds: read.toSet());
     final prefs = await ActivityPrefs.resolve();
     await prefs.setStringList(ActivityKeys.clearedIds, cleared);
     await prefs.setStringList(ActivityKeys.readIds, read);
@@ -140,11 +146,9 @@ class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
   /// 标记已读（打开消息 / 进入详情时调用）。已处理过的同样视为已读。
   Future<void> markRead(String id) async {
     if (state.readIds.contains(id)) return;
-    final next = _appendCapped(
-      state.readIds.toList(),
-      [id],
-      ActivityKeys.readCap,
-    );
+    final next = _appendCapped(state.readIds.toList(), [
+      id,
+    ], ActivityKeys.readCap);
     state = state.copyWith(readIds: next.toSet());
     final prefs = await ActivityPrefs.resolve();
     await prefs.setStringList(ActivityKeys.readIds, next);
@@ -152,11 +156,9 @@ class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
 
   /// 标记已处理：从列表移除（业务事项已完成）。
   Future<void> markDone(String id) async {
-    final next = _appendCapped(
-      state.doneIds.toList(),
-      [id],
-      ActivityKeys.doneCap,
-    );
+    final next = _appendCapped(state.doneIds.toList(), [
+      id,
+    ], ActivityKeys.doneCap);
     state = state.copyWith(
       readIds: {...state.readIds, id},
       doneIds: next.toSet(),
@@ -267,6 +269,9 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   final session = ref.watch(activitySessionProvider);
   final backup = ref.watch(autoBackupProvider);
   final update = ref.watch(updateProvider);
+  final recurring =
+      ref.watch(recurringExecutionsProvider).value ??
+      const <RecurringExecution>[];
 
   final messages = aggregateActivity(
     ActivitySources(
@@ -275,6 +280,7 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
       updateVersion: update.hasUpdate ? update.release?.version : null,
       updatePublishedAt: update.release?.publishedAt?.millisecondsSinceEpoch,
       sessionEvents: session,
+      recurringEvents: buildRecurringMessages(recurring),
     ),
   );
 
@@ -304,7 +310,11 @@ final activityPendingCountProvider = Provider<int>((ref) {
 // ---------- 状态栏通知偏好 ----------
 
 class ActivityPushSettings {
-  const ActivityPushSettings({required this.enabled, required this.categories});
+  const ActivityPushSettings({
+    required this.enabled,
+    required this.categories,
+    this.recurring = true,
+  });
 
   /// 状态栏通知总开关。**默认关闭**：用户主动打开时才申请系统通知权限。
   final bool enabled;
@@ -312,8 +322,13 @@ class ActivityPushSettings {
   /// 允许弹状态栏的分类。
   final Set<ActivityCategory> categories;
 
+  /// 周期记账扣款时即时提醒（前台也弹，不等到切后台）。
+  final bool recurring;
+
   bool allows(ActivityCategory category) =>
       enabled && categories.contains(category);
+
+  bool get allowsRecurring => enabled && recurring;
 
   static const Set<ActivityCategory> defaults = {
     ActivityCategory.pending,
@@ -323,10 +338,12 @@ class ActivityPushSettings {
   ActivityPushSettings copyWith({
     bool? enabled,
     Set<ActivityCategory>? categories,
+    bool? recurring,
   }) {
     return ActivityPushSettings(
       enabled: enabled ?? this.enabled,
       categories: categories ?? this.categories,
+      recurring: recurring ?? this.recurring,
     );
   }
 }
@@ -346,6 +363,7 @@ class ActivityPushSettingsNotifier extends Notifier<ActivityPushSettings> {
       categories: raw == null
           ? ActivityPushSettings.defaults
           : raw.map(ActivityCategoryX.parse).toSet(),
+      recurring: prefs?.getBool(ActivityKeys.recurringPush) ?? true,
     );
   }
 
@@ -368,6 +386,12 @@ class ActivityPushSettingsNotifier extends Notifier<ActivityPushSettings> {
       ActivityKeys.pushCategories,
       next.map((c) => c.name).toList(),
     );
+  }
+
+  Future<void> setRecurring(bool allowed) async {
+    state = state.copyWith(recurring: allowed);
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setBool(ActivityKeys.recurringPush, allowed);
   }
 }
 
@@ -432,7 +456,9 @@ class ActivityPushController {
       for (final e in entries)
         if (settings.allows(e.category) &&
             !sent.contains(e.id) &&
-            (!e.read || e.isPending))
+            (!e.read || e.isPending) &&
+            // 周期记账已在扣款当下即时推送，切后台不再重复提醒。
+            !(settings.recurring && e.message.type == 'recurringGenerated'))
           e,
     ];
     if (candidates.isEmpty) return 0;
@@ -466,6 +492,30 @@ class ActivityPushController {
         .read(activityFlagsProvider.notifier)
         .markPushed(candidates.map((e) => e.id));
     return candidates.length;
+  }
+
+  /// 周期记账扣款成功后的即时状态栏通知（前台也发）。
+  ///
+  /// 只在用户打开了状态栏提醒总开关时发送；App 内消息始终会有。
+  /// 一次补记多笔合并成一条，避免连续弹七八条。
+  Future<void> notifyRecurringGenerated({
+    required int count,
+    int backfilled = 0,
+  }) async {
+    final settings = _ref.read(activityPushSettingsProvider);
+    if (!settings.allowsRecurring || count <= 0) return;
+    final onlyBackfill = backfilled > 0 && backfilled == count;
+    final title = onlyBackfill ? '已补记 $count 笔周期账单' : '周期记账已自动生成';
+    final body = count == 1 ? '可点开动态中心编辑或撤销本次记录' : '共 $count 笔，点开动态中心查看明细';
+    await LocalNotificationPlatform.show(
+      id: activityPushIdOf(
+        'recurringGenerated:${DateTime.now().millisecondsSinceEpoch}',
+      ),
+      title: title,
+      body: body,
+      category: ActivityCategory.record,
+      payload: kActivityCenterPayload,
+    );
   }
 
   /// 标记已读/已办后撤掉对应的状态栏通知，避免残留。

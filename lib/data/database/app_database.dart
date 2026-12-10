@@ -32,6 +32,8 @@ part 'app_database.g.dart';
     ImportMappings,
     YearReports,
     AutoCaptureDrafts,
+    RecurringRules,
+    RecurringExecutions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -52,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -155,9 +157,7 @@ WHERE NOT EXISTS (
         final columns = await customSelect(
           'PRAGMA table_info(auto_capture_drafts)',
         ).get();
-        final existing = {
-          for (final row in columns) row.read<String>('name'),
-        };
+        final existing = {for (final row in columns) row.read<String>('name')};
         if (!existing.contains('note')) {
           await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.note);
         }
@@ -173,6 +173,13 @@ WHERE NOT EXISTS (
             autoCaptureDrafts.suggestedCategoryScore,
           );
         }
+      }
+      if (from < 9) {
+        // v9：周期记账规则 + 执行记录（账本库）。
+        // 幂等唯一键与 next_run 索引由表的 uniqueKeys / @TableIndex 一并创建，
+        // 这里不再手写 SQL（否则全新安装会漏建）。
+        await m.createTable(recurringRules);
+        await m.createTable(recurringExecutions);
       }
     },
   );

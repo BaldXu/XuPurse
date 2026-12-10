@@ -46,6 +46,8 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
     await db.customStatement('DELETE FROM categories');
     await db.customStatement('DELETE FROM accounts');
     await db.customStatement('DELETE FROM import_mappings');
+    await db.customStatement('DELETE FROM recurring_executions');
+    await db.customStatement('DELETE FROM recurring_rules');
     // 重置为默认分类/账户种子
     await ref.read(databaseManagerProvider).seedBook(db);
     // 统计缓存整算一次（清空后条数与首条时间为空）。

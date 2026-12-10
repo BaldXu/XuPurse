@@ -15,6 +15,7 @@ class ActivitySources {
     this.updateVersion,
     this.updatePublishedAt,
     this.sessionEvents = const [],
+    this.recurringEvents = const [],
   });
 
   /// 上次自动/手动定时备份的失败原因（null/空 = 当前没有失败）。
@@ -31,6 +32,9 @@ class ActivitySources {
 
   /// 本次会话内发生的记录类事件（备份成功 / 导入完成等，重启即清空）。
   final List<ActivityMessage> sessionEvents;
+
+  /// 周期记账执行记录投影出的消息（来自账本库，重启后仍在）。
+  final List<ActivityMessage> recurringEvents;
 }
 
 /// 聚合出当前应展示的消息：同 id 去重（先到先得）、时间倒序。
@@ -78,8 +82,11 @@ List<ActivityMessage> aggregateActivity(ActivitySources sources) {
     byId.putIfAbsent(message.id, () => message);
   }
 
-  final list = byId.values.toList()
-    ..sort((a, b) => b.time.compareTo(a.time));
+  for (final message in sources.recurringEvents) {
+    byId.putIfAbsent(message.id, () => message);
+  }
+
+  final list = byId.values.toList()..sort((a, b) => b.time.compareTo(a.time));
   return list;
 }
 

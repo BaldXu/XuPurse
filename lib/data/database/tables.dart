@@ -429,7 +429,8 @@ class AutoCaptureDrafts extends Table {
   TextColumn get suggestedCategoryName => text().nullable()();
 
   /// 建议分数 0-100，低置信度则不写入建议名。
-  IntColumn get suggestedCategoryScore => integer().withDefault(const Constant(0))();
+  IntColumn get suggestedCategoryScore =>
+      integer().withDefault(const Constant(0))();
 
   /// 原始识别文本（用于人工核对；截断存储，可关）。
   TextColumn get rawText => text().nullable()();
@@ -505,4 +506,134 @@ class YearReports extends Table {
 
   @override
   Set<Column> get primaryKey => {year};
+}
+
+/// 周期记账规则（账本库）。
+///
+/// 规则只描述「未来怎么生成」；已经生成的普通账单与执行记录不随规则编辑/删除
+/// 变化（用户决策：编辑不能反向改历史）。
+///
+/// 金额 [amount] 是**规则币种** [currencyCode] 的金额（万分之元），执行时按当时
+/// 汇率换算到账户币种；[currencyCode] 默认等于创建时账户币种。
+@TableIndex(name: 'idx_recurring_rules_next', columns: {#status, #nextRunAt})
+class RecurringRules extends Table {
+  TextColumn get id => text()();
+
+  /// expense / income / transfer
+  TextColumn get type => text()();
+
+  /// 规则币种金额（万分之元）
+  IntColumn get amount => integer()();
+
+  /// 规则币种（ISO 代码）
+  TextColumn get currencyCode => text()();
+
+  /// 支出/收入分类；转账为空（执行时取转账一级分类）
+  TextColumn get categoryId => text().nullable()();
+
+  /// 支出/收入账户；转账 = 转出账户
+  TextColumn get accountId => text()();
+
+  /// 转账转入账户
+  TextColumn get toAccountId => text().nullable()();
+
+  /// 备注（写进生成的账单）
+  TextColumn get comment => text().nullable()();
+
+  /// daily / weekly / monthly / yearly
+  TextColumn get freq => text()();
+
+  /// daily：每 N 天
+  IntColumn get intervalDays => integer().withDefault(const Constant(1))();
+
+  /// weekly：`1,3,5`（1=周一…7=周日）
+  TextColumn get weekdays => text().nullable()();
+
+  /// monthly / yearly：1..31（短月自动取月末）
+  IntColumn get dayOfMonth => integer().nullable()();
+
+  /// yearly：1..12
+  IntColumn get monthOfYear => integer().nullable()();
+
+  /// 执行时刻（分钟数，0..1439；默认 09:00）
+  IntColumn get timeOfDay => integer().withDefault(const Constant(540))();
+
+  /// 开始日期（本地 00:00）
+  IntColumn get startAt => integer()();
+
+  /// 结束日期（本地 00:00，含当天；空 = 不结束）
+  IntColumn get endAt => integer().nullable()();
+
+  /// 下次计划执行时刻（毫秒，游标）
+  IntColumn get nextRunAt => integer().nullable()();
+
+  /// 上次成功执行时刻（计划时刻，不是实际生成时刻）
+  IntColumn get lastRunAt => integer().nullable()();
+
+  /// active / paused / ended
+  TextColumn get status => text().withDefault(const Constant('active'))();
+
+  /// 连续失败次数（3 次后跳过该日期并进待处理）
+  IntColumn get failCount => integer().withDefault(const Constant(0))();
+
+  TextColumn get lastError => text().nullable()();
+
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 周期执行记录（账本库）。每一行 = 一次计划执行，是幂等与历史追溯的唯一来源。
+///
+/// `unique(ruleId, scheduledDay)` 是防重复记账的核心约束：重复启动、重复补记、
+/// 恢复备份后都不会对同一天生成第二笔。
+class RecurringExecutions extends Table {
+  TextColumn get id => text()();
+
+  /// 规则 ID（规则删除后保留，历史仍可追溯）
+  TextColumn get ruleId => text()();
+
+  /// 生成时的快照字段：账单被删/规则被改后仍能如实展示当时发生了什么
+  TextColumn get title => text()();
+  TextColumn get type => text()();
+
+  /// 规则币种金额（来源口径）
+  IntColumn get amount => integer()();
+  TextColumn get currencyCode => text()();
+
+  /// 实际扣款金额（账户币种口径；跨币种时与 [amount] 不同）
+  IntColumn get settledAmount => integer().withDefault(const Constant(0))();
+  TextColumn get settledCurrencyCode => text().nullable()();
+
+  TextColumn get accountName => text().nullable()();
+
+  /// 本地日期 `yyyyMMdd`（幂等键之一）
+  IntColumn get scheduledDay => integer()();
+
+  /// 计划执行时刻（生成的账单 time）
+  IntColumn get scheduledAt => integer()();
+
+  /// 实际生成时间
+  IntColumn get generatedAt => integer()();
+
+  /// 生成的账单 id
+  TextColumn get billId => text().nullable()();
+
+  /// ok / reverted / failed
+  TextColumn get status => text().withDefault(const Constant('ok'))();
+
+  /// 是否历史补记
+  BoolColumn get isBackfill => boolean().withDefault(const Constant(false))();
+
+  TextColumn get error => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {ruleId, scheduledDay},
+  ];
 }

@@ -109,6 +109,17 @@ class AccountService {
     if (billCount > 0) {
       throw ValidationException('该账户还有 $billCount 笔关联账单，无法删除');
     }
+    final ruleRows = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM recurring_rules '
+          'WHERE account_id = ? OR to_account_id = ?',
+          variables: [Variable(id), Variable(id)],
+        )
+        .getSingle();
+    final ruleCount = ruleRows.data['c'] as int? ?? 0;
+    if (ruleCount > 0) {
+      throw ValidationException('该账户被 $ruleCount 条周期记账规则使用，请先修改规则');
+    }
     await _db.transaction(() async {
       await _accounts.delete(id);
       // 手动快照等残留清理（无账单关联的快照）
@@ -211,6 +222,27 @@ class AccountService {
 
   /// 把某账户的全部引用重定向到另一账户（合并内部步骤）。
   Future<void> _redirectReferences(String fromId, String toId) async {
+    // 周期记账规则：扣款账户 / 转入账户
+    await _db.customUpdate(
+      'UPDATE recurring_rules SET account_id = ? WHERE account_id = ?',
+      variables: [Variable(toId), Variable(fromId)],
+      updates: {_db.recurringRules},
+      updateKind: UpdateKind.update,
+    );
+    await _db.customUpdate(
+      'UPDATE recurring_rules SET to_account_id = ? WHERE to_account_id = ?',
+      variables: [Variable(toId), Variable(fromId)],
+      updates: {_db.recurringRules},
+      updateKind: UpdateKind.update,
+    );
+    // 合并后转出/转入变成同一账户的转账规则无法执行：直接暂停并写明原因。
+    await _db.customUpdate(
+      "UPDATE recurring_rules SET status = 'paused', "
+      "last_error = '转出与转入账户已合并为同一账户，请修改规则' "
+      "WHERE account_id = to_account_id AND status = 'active'",
+      updates: {_db.recurringRules},
+      updateKind: UpdateKind.update,
+    );
     // 账单主账户 / 转入账户
     await _db.customUpdate(
       'UPDATE bills SET account_id = ? WHERE account_id = ?',

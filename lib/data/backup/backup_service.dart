@@ -91,6 +91,10 @@ class BackupService {
       'budgets': await _rows(db.select(db.budgets)),
       'import_mappings': await _rows(db.select(db.importMappings)),
       'year_reports': await _rows(db.select(db.yearReports)),
+      // 周期记账：规则与执行记录必须一起备份。只恢复规则不恢复执行记录时，
+      // 游标可能落在过去，下次启动会对同一天重复生成账单。
+      'recurring_rules': await _rows(db.select(db.recurringRules)),
+      'recurring_executions': await _rows(db.select(db.recurringExecutions)),
     };
   }
 

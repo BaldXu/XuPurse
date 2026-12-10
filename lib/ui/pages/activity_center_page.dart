@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database/app_database.dart';
 import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
 import '../../state/activity_provider.dart';
+import '../../state/providers.dart';
+import '../../state/recurring_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/activity_message_tile.dart';
@@ -18,8 +22,10 @@ import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
 import 'about_page.dart';
 import 'backup_page.dart';
+import 'bookkeeping_page.dart';
 import 'import_page.dart';
 import 'notification_settings_page.dart';
+import 'recurring/recurring_detail_page.dart';
 
 /// 动态中心：消息通知、待处理事项与数据动态的统一入口。
 ///
@@ -56,6 +62,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
   bool _unreadOnly = false;
   String _keyword = '';
   final _searchController = TextEditingController();
+
+  /// 展开中的周期记账记录（一次只展开一条，点空白/再点收起）。
+  String? _expandedId;
 
   @override
   void initState() {
@@ -126,22 +135,179 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
 
   // ---------- 动作 ----------
 
-  /// 点击动态：标为已读；有关联对象就跳过去（**不会**直接办结）。
+  /// 点击动态：标为已读；周期记账记录就地展开「编辑 / 撤销」；
+  /// 其余有关联对象就跳过去（**不会**直接办结）。
   Future<void> _open(ActivityEntry entry) async {
     await ref.read(activityFlagsProvider.notifier).markRead(entry.id);
     if (!mounted) return;
+    // 周期记账：点一下展开两个临时操作（不改规则）。
+    if (entry.message.type == 'recurringGenerated') {
+      setState(() {
+        _expandedId = _expandedId == entry.id ? null : entry.id;
+      });
+      return;
+    }
     final related = entry.message.related;
     if (related == null) return;
-    final page = switch (related.type) {
-      'backup' => const BackupPage(),
-      'import' => const ImportPage(),
-      'update' => const AboutPage(),
-      _ => null,
-    };
-    if (page == null) return;
+    switch (related.type) {
+      case 'backup':
+        await _pushPage(const BackupPage());
+      case 'import':
+        await _pushPage(const ImportPage());
+      case 'update':
+        await _pushPage(const AboutPage());
+      case 'rule':
+        if (related.id != null) {
+          await _pushPage(RecurringDetailPage(ruleId: related.id!));
+        }
+      case 'bill':
+        await _openBill(related.id);
+    }
+  }
+
+  Future<void> _pushPage(Widget page) async {
     await Navigator.of(context).push(XpRoute<void>(builder: (_) => page));
     if (!mounted) return;
     setState(() {});
+  }
+
+  Future<void> _openBill(String? billId) async {
+    if (billId == null) return;
+    final bill = await ref.read(billRepoProvider).getById(billId);
+    if (!mounted) return;
+    if (bill == null) {
+      showXpSnack(context, '关联明细已删除');
+      return;
+    }
+    await _pushPage(BookkeepingPage(initialBill: bill));
+  }
+
+  /// 周期记记录对应的执行行（撤销 / 编辑都要它）。
+  Future<RecurringExecution?> _executionOf(ActivityEntry entry) async {
+    final id = entry.message.id;
+    if (!id.startsWith('recurring:')) return null;
+    return ref
+        .read(recurringRepoProvider)
+        .getExecution(id.substring('recurring:'.length));
+  }
+
+  /// 只编辑「这一笔」自动生成的账单（进入标准记账页）。
+  Future<void> _editRecurring(ActivityEntry entry) async {
+    final execution = await _executionOf(entry);
+    final billId = execution?.billId;
+    if (billId == null) {
+      if (mounted) showXpSnack(context, '关联明细已删除');
+      return;
+    }
+    final bill = await ref.read(billRepoProvider).getById(billId);
+    if (!mounted) return;
+    if (bill == null) {
+      showXpSnack(context, '关联明细已删除');
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).push<void>(XpRoute(builder: (_) => BookkeepingPage(initialBill: bill)));
+    if (!mounted) return;
+    setState(() => _expandedId = null);
+    await _syncExecutionFromBill(execution!, billId);
+  }
+
+  /// 编辑过本次账单后，把执行记录快照同步到最新，动态中心文案不停留在旧金额。
+  Future<void> _syncExecutionFromBill(
+    RecurringExecution execution,
+    String billId,
+  ) async {
+    final bill = await ref.read(billRepoProvider).getById(billId);
+    if (bill == null) return;
+    String? accountCurrency;
+    for (final a in ref.read(accountsProvider).value ?? const <Account>[]) {
+      if (a.id == bill.accountId) {
+        accountCurrency = a.currency;
+        break;
+      }
+    }
+    String? categoryName;
+    for (final c in ref.read(categoriesProvider).value ?? const <Category>[]) {
+      if (c.id == bill.categoryId) {
+        categoryName = c.name;
+        break;
+      }
+    }
+    await ref
+        .read(recurringRepoProvider)
+        .updateExecution(
+          execution.id,
+          RecurringExecutionsCompanion(
+            title: Value(categoryName ?? execution.title),
+            settledAmount: Value(bill.amount),
+            settledCurrencyCode: Value(
+              accountCurrency ?? execution.settledCurrencyCode,
+            ),
+            amount: Value(bill.currencyAmount ?? execution.amount),
+            currencyCode: Value(
+              bill.currencyCode ??
+                  accountCurrency ??
+                  execution.settledCurrencyCode ??
+                  execution.currencyCode,
+            ),
+          ),
+        );
+  }
+
+  /// 撤销「这一笔」：删除账单 + 执行记录置 reverted；规则本身不动。
+  Future<void> _undoRecurring(ActivityEntry entry) async {
+    final execution = await _executionOf(entry);
+    if (execution == null) {
+      if (mounted) showXpSnack(context, '这条记录已失效');
+      return;
+    }
+    if (!mounted) return;
+    final ok = await confirmXpDialog(
+      context,
+      title: '撤销本次记账？',
+      content: '会删除这笔自动生成的账单，余额与统计一起回滚；周期记账规则不受影响。',
+      confirmLabel: '撤销',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    await ref.read(recurringControllerProvider).revertExecution(execution);
+    if (!mounted) return;
+    setState(() => _expandedId = null);
+    showXpSnack(context, '已撤销本次记账');
+  }
+
+  /// 展开区：编辑 / 撤销（都只针对本次，不涉及规则设置）。
+  Widget _recurringActions(ActivityEntry entry) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _editRecurring(entry),
+            icon: const Icon(Icons.edit_outlined, size: 17),
+            label: const Text('编辑'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(38),
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+            ),
+          ),
+        ),
+        const SizedBox(width: XpSpacing.s),
+        Expanded(
+          child: TextButton.icon(
+            onPressed: () => _undoRecurring(entry),
+            icon: const Icon(Icons.undo, size: 17),
+            label: const Text('撤销'),
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.error,
+              minimumSize: const Size.fromHeight(38),
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   /// 时间线里的待办：长按走确认弹窗（这里没有展开态，弹窗不会顶掉什么）。
@@ -446,6 +612,11 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
               onTap: () => _open(entries[i]),
               onLongPress: entries[i].isPending
                   ? () => _confirmDone(entries[i])
+                  : null,
+              footer:
+                  entries[i].message.type == 'recurringGenerated' &&
+                      _expandedId == entries[i].id
+                  ? _recurringActions(entries[i])
                   : null,
             ),
           ],

@@ -31,6 +31,7 @@ import 'data_manage_page.dart';
 import 'help/help_index_page.dart';
 import 'ledger_manage_page.dart';
 import 'preference_page.dart';
+import 'recurring/recurring_page.dart';
 import 'report/report_list_page.dart';
 import 'report/report_providers.dart';
 import 'tag_manage_page.dart';
@@ -172,6 +173,11 @@ class _MinePageState extends ConsumerState<MinePage>
       onTap: () => _push(const BookManagePage()),
     ),
     XpFeatureItem(
+      title: '周期记账',
+      icon: Icons.event_repeat,
+      onTap: () => _push(const RecurringPage()),
+    ),
+    XpFeatureItem(
       title: '分类管理',
       icon: Icons.category_outlined,
       onTap: () => _push(const CategoryManagePage()),
@@ -180,11 +186,6 @@ class _MinePageState extends ConsumerState<MinePage>
       title: '标签管理',
       icon: Icons.label_outline,
       onTap: () => _push(const TagManagePage()),
-    ),
-    XpFeatureItem(
-      title: '汇率设置',
-      icon: Icons.currency_exchange,
-      onTap: () => _push(const CurrencySettingsPage()),
     ),
     // 自动记账还在打磨期：release 包不暴露入口，只在 debug/profile 里可见。
     if (!kReleaseMode)
@@ -210,7 +211,12 @@ class _MinePageState extends ConsumerState<MinePage>
         _push(const ReportListPage());
       },
     ),
-    // 以下两项收进「更多功能」：功能会继续变多，低优先级入口往后放。
+    // 以下收进「更多功能」：功能会继续变多，低优先级入口往后放。
+    XpFeatureItem(
+      title: '汇率设置',
+      icon: Icons.currency_exchange,
+      onTap: () => _push(const CurrencySettingsPage()),
+    ),
     XpFeatureItem(
       title: '预算管理',
       icon: Icons.savings_outlined,
