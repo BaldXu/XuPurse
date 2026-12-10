@@ -1,0 +1,477 @@
+/// 动态中心状态层：已读/已办标记、会话事件、聚合列表、状态栏推送控制。
+///
+/// 存储只用 SharedPreferences（三个 StringList），**不建消息表**：
+/// - `activity_read_ids` 已读的消息指纹（上限 100）
+/// - `activity_done_ids` 已处理的消息指纹（上限 50）
+/// - `activity_push_sent` 已推送过状态栏的指纹（上限 100，防重复打扰）
+library;
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/notifications/local_notification_platform.dart';
+import '../data/notifications/notification_permission.dart';
+import '../domain/activity/activity_aggregator.dart';
+import '../domain/activity/activity_message.dart';
+import 'auto_backup_provider.dart';
+import 'update_provider.dart';
+
+// ---------- SharedPreferences 预热 ----------
+
+abstract final class ActivityKeys {
+  static const readIds = 'activity_read_ids';
+  static const doneIds = 'activity_done_ids';
+  static const clearedIds = 'activity_cleared_ids';
+  static const pushSent = 'activity_push_sent';
+  static const pushEnabled = 'activity_push_enabled';
+
+  /// 允许推状态栏的分类名（pending / notice / record）。
+  static const pushCategories = 'activity_push_categories';
+
+  static const readCap = 100;
+  static const doneCap = 50;
+  static const clearedCap = 120;
+  static const pushCap = 100;
+}
+
+/// main 启动时预热（各 Notifier 的 build 需要同步读取）。
+abstract final class ActivityPrefs {
+  static SharedPreferences? _prefs;
+
+  static Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+  }
+
+  static SharedPreferences? get instance => _prefs;
+
+  /// 取（必要时刷新）prefs 实例。
+  static Future<SharedPreferences> resolve() async {
+    final cached = _prefs;
+    if (cached != null) return cached;
+    final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
+    return prefs;
+  }
+}
+
+/// 追加到字符串列表并裁剪到 [cap] 条（保留最近的）。
+List<String> _appendCapped(List<String> current, Iterable<String> add, int cap) {
+  final merged = <String>{...add.toList().reversed, ...current}.toList();
+  if (merged.length > cap) merged.removeRange(cap, merged.length);
+  return merged;
+}
+
+// ---------- 已读 / 已办 / 已推送 ----------
+
+class ActivityFlags {
+  const ActivityFlags({
+    this.readIds = const {},
+    this.doneIds = const {},
+    this.clearedIds = const {},
+    this.pushSent = const [],
+  });
+
+  final Set<String> readIds;
+  final Set<String> doneIds;
+
+  /// 用户「一键清除」掉的动态：彻底不再出现（即使源状态还在）。
+  final Set<String> clearedIds;
+
+  final List<String> pushSent;
+
+  ActivityFlags copyWith({
+    Set<String>? readIds,
+    Set<String>? doneIds,
+    Set<String>? clearedIds,
+    List<String>? pushSent,
+  }) {
+    return ActivityFlags(
+      readIds: readIds ?? this.readIds,
+      doneIds: doneIds ?? this.doneIds,
+      clearedIds: clearedIds ?? this.clearedIds,
+      pushSent: pushSent ?? this.pushSent,
+    );
+  }
+}
+
+final activityFlagsProvider =
+    NotifierProvider<ActivityFlagsNotifier, ActivityFlags>(
+      ActivityFlagsNotifier.new,
+    );
+
+class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
+  @override
+  ActivityFlags build() {
+    final prefs = ActivityPrefs.instance;
+    return ActivityFlags(
+      readIds: (prefs?.getStringList(ActivityKeys.readIds) ?? const []).toSet(),
+      doneIds: (prefs?.getStringList(ActivityKeys.doneIds) ?? const []).toSet(),
+      clearedIds: (prefs?.getStringList(ActivityKeys.clearedIds) ?? const [])
+          .toSet(),
+      pushSent:
+          prefs?.getStringList(ActivityKeys.pushSent) ?? const <String>[],
+    );
+  }
+
+  /// 一键清除：这些动态以后不再出现（源状态仍在也不显示），直到产生新事件。
+  Future<void> clearAll(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    final cleared = _appendCapped(
+      state.clearedIds.toList(),
+      ids,
+      ActivityKeys.clearedCap,
+    );
+    final read = _appendCapped(
+      state.readIds.toList(),
+      ids,
+      ActivityKeys.readCap,
+    );
+    state = state.copyWith(
+      clearedIds: cleared.toSet(),
+      readIds: read.toSet(),
+    );
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(ActivityKeys.clearedIds, cleared);
+    await prefs.setStringList(ActivityKeys.readIds, read);
+  }
+
+  /// 标记已读（打开消息 / 进入详情时调用）。已处理过的同样视为已读。
+  Future<void> markRead(String id) async {
+    if (state.readIds.contains(id)) return;
+    final next = _appendCapped(
+      state.readIds.toList(),
+      [id],
+      ActivityKeys.readCap,
+    );
+    state = state.copyWith(readIds: next.toSet());
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(ActivityKeys.readIds, next);
+  }
+
+  /// 标记已处理：从列表移除（业务事项已完成）。
+  Future<void> markDone(String id) async {
+    final next = _appendCapped(
+      state.doneIds.toList(),
+      [id],
+      ActivityKeys.doneCap,
+    );
+    state = state.copyWith(
+      readIds: {...state.readIds, id},
+      doneIds: next.toSet(),
+    );
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(ActivityKeys.doneIds, next);
+    await prefs.setStringList(ActivityKeys.readIds, state.readIds.toList());
+  }
+
+  /// 一键全部已读。
+  Future<void> markAllRead(Iterable<String> ids) async {
+    final next = _appendCapped(
+      state.readIds.toList(),
+      ids,
+      ActivityKeys.readCap,
+    );
+    state = state.copyWith(readIds: next.toSet());
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(ActivityKeys.readIds, next);
+  }
+
+  /// 记录已推送的状态栏消息（防同一条反复打扰）。
+  Future<void> markPushed(Iterable<String> ids) async {
+    if (ids.isEmpty) return;
+    final next = _appendCapped(state.pushSent, ids, ActivityKeys.pushCap);
+    state = state.copyWith(pushSent: next);
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(ActivityKeys.pushSent, next);
+  }
+}
+
+// ---------- 会话事件（备份成功 / 导入完成等） ----------
+
+final activitySessionProvider =
+    NotifierProvider<ActivitySessionNotifier, List<ActivityMessage>>(
+      ActivitySessionNotifier.new,
+    );
+
+class ActivitySessionNotifier extends Notifier<List<ActivityMessage>> {
+  @override
+  List<ActivityMessage> build() => const [];
+
+  /// 清空本次会话记录（一键清除时调用）。
+  void removeAll() {
+    if (state.isEmpty) return;
+    state = const [];
+  }
+
+  /// 记录一条本次会话内发生的事件（重启即清空，属预期语义）。
+  void add(ActivityMessage message) {
+    if (state.any((m) => m.id == message.id)) return;
+    state = [message, ...state];
+  }
+
+  /// 便捷入口：记录类（备份成功 / 导入完成…）。
+  void addRecord({
+    required String type,
+    required String title,
+    String? body,
+    ActivityRelated? related,
+    List<String> searchParts = const [],
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    add(
+      ActivityMessage(
+        id: '$type:$now',
+        type: type,
+        category: ActivityCategory.record,
+        title: title,
+        body: body,
+        time: now,
+        status: ActivityStatus.done,
+        related: related,
+        searchParts: searchParts,
+      ),
+    );
+  }
+
+  /// 便捷入口：待处理（需要用户采取行动，如导入异常）。
+  void addPending({
+    required String type,
+    required String title,
+    String? body,
+    ActivityRelated? related,
+    List<String> searchParts = const [],
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    add(
+      ActivityMessage(
+        id: '$type:$now',
+        type: type,
+        category: ActivityCategory.pending,
+        title: title,
+        body: body,
+        time: now,
+        related: related,
+        searchParts: searchParts,
+      ),
+    );
+  }
+}
+
+// ---------- 聚合列表与计数 ----------
+
+/// 当前应展示的动态（已读状态已合并；已处理的不出现）。
+final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
+  final flags = ref.watch(activityFlagsProvider);
+  final session = ref.watch(activitySessionProvider);
+  final backup = ref.watch(autoBackupProvider);
+  final update = ref.watch(updateProvider);
+
+  final messages = aggregateActivity(
+    ActivitySources(
+      backupError: backup.lastError,
+      backupErrorAt: backup.lastErrorAt,
+      updateVersion: update.hasUpdate ? update.release?.version : null,
+      updatePublishedAt: update.release?.publishedAt?.millisecondsSinceEpoch,
+      sessionEvents: session,
+    ),
+  );
+
+  return [
+    for (final m in messages)
+      if (!flags.clearedIds.contains(m.id))
+        ActivityEntry(
+          m,
+          read: flags.readIds.contains(m.id),
+          done: flags.doneIds.contains(m.id),
+        ),
+  ];
+});
+
+/// 未读消息数（底栏红点 / 「我的」页胶囊）。
+final activityUnreadCountProvider = Provider<int>((ref) {
+  final entries = ref.watch(activityMessagesProvider);
+  return entries.where((e) => !e.read).length;
+});
+
+/// 待处理事项数（橙胶囊）。
+final activityPendingCountProvider = Provider<int>((ref) {
+  final entries = ref.watch(activityMessagesProvider);
+  return entries.where((e) => e.isPending).length;
+});
+
+// ---------- 状态栏通知偏好 ----------
+
+class ActivityPushSettings {
+  const ActivityPushSettings({required this.enabled, required this.categories});
+
+  /// 状态栏通知总开关。**默认关闭**：用户主动打开时才申请系统通知权限。
+  final bool enabled;
+
+  /// 允许弹状态栏的分类。
+  final Set<ActivityCategory> categories;
+
+  bool allows(ActivityCategory category) =>
+      enabled && categories.contains(category);
+
+  static const Set<ActivityCategory> defaults = {
+    ActivityCategory.pending,
+    ActivityCategory.notice,
+  };
+
+  ActivityPushSettings copyWith({
+    bool? enabled,
+    Set<ActivityCategory>? categories,
+  }) {
+    return ActivityPushSettings(
+      enabled: enabled ?? this.enabled,
+      categories: categories ?? this.categories,
+    );
+  }
+}
+
+final activityPushSettingsProvider =
+    NotifierProvider<ActivityPushSettingsNotifier, ActivityPushSettings>(
+      ActivityPushSettingsNotifier.new,
+    );
+
+class ActivityPushSettingsNotifier extends Notifier<ActivityPushSettings> {
+  @override
+  ActivityPushSettings build() {
+    final prefs = ActivityPrefs.instance;
+    final raw = prefs?.getStringList(ActivityKeys.pushCategories);
+    return ActivityPushSettings(
+      enabled: prefs?.getBool(ActivityKeys.pushEnabled) ?? false,
+      categories: raw == null
+          ? ActivityPushSettings.defaults
+          : raw.map(ActivityCategoryX.parse).toSet(),
+    );
+  }
+
+  Future<void> setEnabled(bool value) async {
+    state = state.copyWith(enabled: value);
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setBool(ActivityKeys.pushEnabled, value);
+  }
+
+  Future<void> setCategory(ActivityCategory category, bool allowed) async {
+    final next = {...state.categories};
+    if (allowed) {
+      next.add(category);
+    } else {
+      next.remove(category);
+    }
+    state = state.copyWith(categories: next);
+    final prefs = await ActivityPrefs.resolve();
+    await prefs.setStringList(
+      ActivityKeys.pushCategories,
+      next.map((c) => c.name).toList(),
+    );
+  }
+}
+
+// ---------- 深链：通知点击后要打开的消息 ----------
+
+/// 非空时，App 外壳会打开动态中心并定位该条消息（值 = 消息指纹，或 [kActivityCenterPayload]）。
+final activityOpenProvider = StateProvider<String?>((ref) => null);
+
+/// 合并推送的 payload：只打开动态中心列表，不定位具体某条。
+const String kActivityCenterPayload = '__activity_center__';
+
+// ---------- 状态栏推送控制 ----------
+
+final activityPushControllerProvider = Provider<ActivityPushController>(
+  (ref) => ActivityPushController(ref),
+);
+
+class ActivityPushController {
+  ActivityPushController(this._ref);
+
+  final Ref _ref;
+  bool _initialized = false;
+
+  /// 初始化平台通道（仅 Android/iOS 有实现；Web/桌面为 no-op）。
+  /// 同时处理「通知点击冷启动 App」的场景。
+  Future<void> bootstrap() async {
+    if (_initialized) return;
+    _initialized = true;
+    await LocalNotificationPlatform.init(onTap: _handlePayload);
+    final launchPayload = await LocalNotificationPlatform.launchPayload();
+    if (launchPayload != null && launchPayload.isNotEmpty) {
+      _handlePayload(launchPayload);
+    }
+  }
+
+  void _handlePayload(String payload) {
+    _ref.read(activityOpenProvider.notifier).state = payload;
+  }
+
+  /// 申请系统通知权限（Android / iOS）。
+  ///
+  /// 走 permission_handler：查状态 → 弹系统授权对话框 → 永久拒绝时跳系统
+  /// 设置页。插件自带的 requestNotificationsPermission() 在 MIUI 上不弹窗，
+  /// 所以不作为主路径。
+  Future<bool> requestPermission() => NotificationPermission.request();
+
+  /// 当前是否已有通知权限（设置页展示用，不弹窗）。
+  Future<bool> hasPermission() => NotificationPermission.isGranted();
+
+  /// App 退到后台时补推：把「还没推送过的未读 / 待处理」合并成一条。
+  ///
+  /// 前台不推（用户正看着 App，红点够了），所以真正的提醒时机就是这一刻。
+  Future<int> flushOnBackground() async {
+    final settings = _ref.read(activityPushSettingsProvider);
+    if (!settings.enabled) return 0;
+
+    final entries = _ref.read(activityMessagesProvider);
+    final flags = _ref.read(activityFlagsProvider);
+    final sent = flags.pushSent.toSet();
+
+    final candidates = [
+      for (final e in entries)
+        if (settings.allows(e.category) &&
+            !sent.contains(e.id) &&
+            (!e.read || e.isPending))
+          e,
+    ];
+    if (candidates.isEmpty) return 0;
+
+    if (candidates.length == 1) {
+      final only = candidates.first;
+      await LocalNotificationPlatform.show(
+        id: activityPushIdOf(only.id),
+        title: only.message.title,
+        body: only.message.body ?? '',
+        category: only.category,
+        payload: only.id,
+      );
+    } else {
+      final pending = candidates.where((e) => e.isPending).length;
+      final others = candidates.length - pending;
+      final parts = [
+        if (pending > 0) '待处理 $pending 条',
+        if (others > 0) '未读 $others 条',
+      ];
+      await LocalNotificationPlatform.show(
+        id: activityPushIdOf(kActivityCenterPayload),
+        title: '有 ${candidates.length} 条动态待查看',
+        body: parts.join(' · '),
+        category: ActivityCategory.pending,
+        payload: kActivityCenterPayload,
+      );
+    }
+
+    await _ref
+        .read(activityFlagsProvider.notifier)
+        .markPushed(candidates.map((e) => e.id));
+    return candidates.length;
+  }
+
+  /// 标记已读/已办后撤掉对应的状态栏通知，避免残留。
+  Future<void> dismissSystemNotification(String messageId) async {
+    final settings = _ref.read(activityPushSettingsProvider);
+    if (!settings.enabled) return;
+    await LocalNotificationPlatform.cancel(activityPushIdOf(messageId));
+  }
+}

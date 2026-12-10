@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/activity_provider.dart';
 import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/breakpoints.dart';
@@ -13,6 +14,7 @@ import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_fab.dart';
 import '../widgets/xp_frosted_bar.dart';
+import '../widgets/xp_status_pill.dart';
 import 'accounts_page.dart';
 import 'bookkeeping_page.dart';
 import 'home_page.dart';
@@ -94,18 +96,23 @@ class MainShellState extends ConsumerState<MainShell> {
 
   static const _labels = ['明细', '资产', '统计', '我的'];
 
-  static const _glassItems = [
-    LiquidGlassNavItem(
+  /// 「我的」tab 的下标：未读红点只挂它。
+  static const int _mineTabIndex = 3;
+
+  /// 悬浮胶囊的图标项。[showDot] 只影响「我的」项（红点画在图标右上角，
+  /// 不参与布局，因此胶囊几何与镜像放大副本都不受影响）。
+  List<LiquidGlassNavItem> _glassItems(bool showDot) => [
+    const LiquidGlassNavItem(
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
       label: '明细',
     ),
-    LiquidGlassNavItem(
+    const LiquidGlassNavItem(
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
       label: '资产',
     ),
-    LiquidGlassNavItem(
+    const LiquidGlassNavItem(
       icon: Icons.pie_chart_outline,
       selectedIcon: Icons.pie_chart,
       label: '统计',
@@ -114,6 +121,7 @@ class MainShellState extends ConsumerState<MainShell> {
       icon: Icons.person_outline,
       selectedIcon: Icons.person,
       label: '我的',
+      showDot: showDot,
     ),
   ];
 
@@ -142,7 +150,7 @@ class MainShellState extends ConsumerState<MainShell> {
   }
 
   /// 宽屏：左侧带文字标签的宽侧栏 + 内容区。
-  Widget _buildWide() {
+  Widget _buildWide({required bool showDot}) {
     return Stack(
       children: [
         Row(
@@ -169,8 +177,14 @@ class MainShellState extends ConsumerState<MainShell> {
               destinations: [
                 for (var i = 0; i < _labels.length; i++)
                   NavigationRailDestination(
-                    icon: AppIcon(icon: _icons[i]),
-                    selectedIcon: AppIcon(icon: _selectedIcons[i]),
+                    icon: XpDotOverlay(
+                      show: showDot && i == _mineTabIndex,
+                      child: AppIcon(icon: _icons[i]),
+                    ),
+                    selectedIcon: XpDotOverlay(
+                      show: showDot && i == _mineTabIndex,
+                      child: AppIcon(icon: _selectedIcons[i]),
+                    ),
                     label: Text(_labels[i]),
                   ),
               ],
@@ -191,6 +205,7 @@ class MainShellState extends ConsumerState<MainShell> {
     required GlassNavStyle navStyle,
     required bool glassEnabled,
     required bool classicFrosted,
+    required bool showDot,
   }) {
     final body = LazyIndexedStack(index: _index, pages: _pages);
     final floating = navStyle == GlassNavStyle.floating;
@@ -207,8 +222,8 @@ class MainShellState extends ConsumerState<MainShell> {
             )
           : body,
       bottomNavigationBar: floating
-          ? _buildGlassNav()
-          : _buildClassicNav(frosted: classicFrosted),
+          ? _buildGlassNav(showDot)
+          : _buildClassicNav(frosted: classicFrosted, showDot: showDot),
       floatingActionButton: _index == 0 ? _buildFab() : null,
     );
   }
@@ -216,7 +231,7 @@ class MainShellState extends ConsumerState<MainShell> {
   /// 悬浮胶囊：液态玻璃开时是折射玻璃，关时由 [LiquidGlassNavBar] 退化为
   /// 同形态的磨砂胶囊（不再换成横条栏，见类注释）。
   /// 只订阅玻璃配置，拖滑块时只重建这颗子树。
-  Widget _buildGlassNav() {
+  Widget _buildGlassNav(bool showDot) {
     return Consumer(
       builder: (context, ref, _) {
         final config = ref.watch(liquidGlassProvider);
@@ -224,7 +239,7 @@ class MainShellState extends ConsumerState<MainShell> {
           config: config,
           index: _index,
           onIndexChanged: _selectTab,
-          items: _glassItems,
+          items: _glassItems(showDot),
           capture: _capture,
         );
       },
@@ -232,7 +247,7 @@ class MainShellState extends ConsumerState<MainShell> {
   }
 
   /// 原来的横条底部导航栏：**不叠加液态玻璃**，只跟随磨砂玻璃总开关。
-  Widget _buildClassicNav({required bool frosted}) {
+  Widget _buildClassicNav({required bool frosted, required bool showDot}) {
     final nav = NavigationBar(
       selectedIndex: _index,
       onDestinationSelected: _selectTab,
@@ -242,8 +257,14 @@ class MainShellState extends ConsumerState<MainShell> {
       destinations: [
         for (var i = 0; i < _labels.length; i++)
           NavigationDestination(
-            icon: AppIcon(icon: _icons[i]),
-            selectedIcon: AppIcon(icon: _selectedIcons[i]),
+            icon: XpDotOverlay(
+              show: showDot && i == _mineTabIndex,
+              child: AppIcon(icon: _icons[i]),
+            ),
+            selectedIcon: XpDotOverlay(
+              show: showDot && i == _mineTabIndex,
+              child: AppIcon(icon: _selectedIcons[i]),
+            ),
             label: _labels[i],
           ),
       ],
@@ -270,16 +291,21 @@ class MainShellState extends ConsumerState<MainShell> {
     final classicFrosted = ref.watch(
       frostedGlassProvider.select((state) => state.barsOn),
     );
+    // 只订阅布尔：未读数变化不该重建整壳（消息一多会白跑四次页面 build）。
+    final hasUnread = ref.watch(
+      activityUnreadCountProvider.select((count) => count > 0),
+    );
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kWideBreakpoint;
         return wide
-            ? _buildWide()
+            ? _buildWide(showDot: hasUnread)
             : _buildNarrow(
                 navStyle: navStyle,
                 glassEnabled: glassEnabled,
                 classicFrosted: classicFrosted,
+                showDot: hasUnread,
               );
       },
     );

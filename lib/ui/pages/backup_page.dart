@@ -14,6 +14,8 @@ import '../../data/backup/saver.dart';
 import '../../domain/ai/ai_config.dart';
 import '../../domain/ai/ai_scope.dart';
 import '../../domain/ai/ai_service.dart';
+import '../../domain/activity/activity_message.dart';
+import '../../state/activity_provider.dart';
 import '../../state/auto_backup_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/icon_pack_provider.dart';
@@ -652,10 +654,28 @@ class _BackupPageState extends ConsumerState<BackupPage>
       final info = await AutoBackupService(mgr).run(manual: true);
       await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
       if (!mounted) return;
+      ref
+          .read(activitySessionProvider.notifier)
+          .addRecord(
+            type: 'backupSucceeded',
+            title: '定时备份已完成',
+            body: '已保存到：$info',
+            related: const ActivityRelated('backup'),
+            searchParts: const ['备份', '定时备份'],
+          );
       showXpSnack(context, '已备份到：$info');
     } catch (e) {
       await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
       if (!mounted) return;
+      ref
+          .read(activitySessionProvider.notifier)
+          .addPending(
+            type: 'backupFailedManual',
+            title: '备份失败',
+            body: AutoBackupService.describeError(e),
+            related: const ActivityRelated('backup'),
+            searchParts: const ['备份', '失败'],
+          );
       showXpSnack(context, '备份失败：${AutoBackupService.describeError(e)}');
     } finally {
       if (mounted) setState(() => _runningAutoNow = false);
@@ -885,9 +905,27 @@ class _BackupPageState extends ConsumerState<BackupPage>
       final saved = await saveBackupTo(name, json);
       if (!mounted) return;
       if (saved == null) return; // IO 平台：用户在系统保存窗口点了取消
+      ref
+          .read(activitySessionProvider.notifier)
+          .addRecord(
+            type: 'backupSucceededManual',
+            title: '手动备份已完成',
+            body: '已保存到：$saved',
+            related: const ActivityRelated('backup'),
+            searchParts: const ['备份', '手动备份'],
+          );
       showXpSnack(context, '备份完成：$saved');
     } catch (e) {
       if (!mounted) return;
+      ref
+          .read(activitySessionProvider.notifier)
+          .addPending(
+            type: 'backupFailedManual',
+            title: '备份失败',
+            body: AutoBackupService.describeError(e),
+            related: const ActivityRelated('backup'),
+            searchParts: const ['备份', '失败'],
+          );
       showXpSnack(context, '备份失败：$e', error: true);
     } finally {
       if (mounted) setState(() => _backingUp = false);

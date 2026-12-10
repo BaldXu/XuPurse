@@ -12,6 +12,7 @@ class AutoBackupState {
     this.dir,
     this.includeSettings = true,
     this.lastError,
+    this.lastErrorAt,
   });
 
   final bool enabled;
@@ -31,6 +32,9 @@ class AutoBackupState {
   /// 上次自动备份失败原因（成功时为空）。
   final String? lastError;
 
+  /// 上次失败发生时间（毫秒；无失败为 null）。动态中心「备份失败」待办用。
+  final int? lastErrorAt;
+
   AutoBackupState copyWith({
     bool? enabled,
     int? lastAt,
@@ -38,6 +42,7 @@ class AutoBackupState {
     String? dir,
     bool? includeSettings,
     String? lastError,
+    int? lastErrorAt,
   }) {
     return AutoBackupState(
       enabled: enabled ?? this.enabled,
@@ -46,6 +51,7 @@ class AutoBackupState {
       dir: dir ?? this.dir,
       includeSettings: includeSettings ?? this.includeSettings,
       lastError: lastError ?? this.lastError,
+      lastErrorAt: lastErrorAt ?? this.lastErrorAt,
     );
   }
 }
@@ -74,6 +80,7 @@ class AutoBackupNotifier extends Notifier<AutoBackupState> {
       dir: p?.getString(AutoBackupService.kDir),
       includeSettings: p?.getBool(AutoBackupService.kIncludeSettings) ?? true,
       lastError: p?.getString(AutoBackupService.kLastError),
+      lastErrorAt: p?.getInt(AutoBackupService.kLastErrorAt),
     );
   }
 
@@ -89,6 +96,7 @@ class AutoBackupNotifier extends Notifier<AutoBackupState> {
       includeSettings:
           p.getBool(AutoBackupService.kIncludeSettings) ?? true,
       lastError: p.getString(AutoBackupService.kLastError),
+      lastErrorAt: p.getInt(AutoBackupService.kLastErrorAt),
     );
   }
 

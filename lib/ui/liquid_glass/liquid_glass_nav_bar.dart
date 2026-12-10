@@ -11,6 +11,7 @@ import 'glass_config.dart';
 import 'glass_geometry.dart';
 import 'glass_program.dart';
 import 'glass_spring.dart';
+import '../tokens/design_tokens.dart';
 import '../widgets/xp_frosted_bar.dart';
 
 /// 一个导航项。
@@ -20,11 +21,16 @@ class LiquidGlassNavItem {
     required this.icon,
     required this.selectedIcon,
     required this.label,
+    this.showDot = false,
   });
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
+
+  /// 图标右上角的未读红点。画在图标框外、**不参与布局**，因此胶囊的
+  /// 测量/几何/镜面放大副本都不受影响（沿用同一 child，自动带上红点）。
+  final bool showDot;
 }
 
 /// 悬浮底栏（正式版）。
@@ -525,10 +531,10 @@ class _NavItemView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            selected ? item.selectedIcon : item.icon,
-            size: 24,
+          _IconWithDot(
+            icon: selected ? item.selectedIcon : item.icon,
             color: color,
+            showDot: item.showDot,
           ),
           const SizedBox(height: 2),
           Text(
@@ -543,6 +549,47 @@ class _NavItemView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 导航图标 + 右上角未读红点。
+///
+/// 红点用 [Stack] 叠在图标框外（`Clip.none`），**不改变 24×24 的测量尺寸**，
+/// 所以胶囊的几何、弹簧与镜面放大副本都不受影响。
+class _IconWithDot extends StatelessWidget {
+  const _IconWithDot({
+    required this.icon,
+    required this.color,
+    required this.showDot,
+  });
+
+  final IconData icon;
+  final Color color;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Icon(icon, size: 24, color: color);
+    if (!showDot) return base;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        base,
+        Positioned(
+          right: -1,
+          top: -1,
+          child: Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: XpSemanticColors.expenseStrong,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 1.2),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -22,6 +22,9 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications 10+ 依赖 Java 8+ API desugaring
+        // （定时/延时通知在旧系统上的兼容实现），不开会直接编译失败。
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -36,6 +39,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 通知插件（desugar 后的 JDK 库）+ 现有依赖已越过单 dex 上限。
+        multiDexEnabled = true
     }
 
     signingConfigs {
@@ -61,4 +66,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Java 8+ API desugaring 运行时库（compileOptions 里开启的对偶项）。
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

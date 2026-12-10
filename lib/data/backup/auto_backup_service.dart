@@ -35,6 +35,9 @@ class AutoBackupService {
   /// 上次自动备份的失败原因（成功时清空；备份页展示，避免静默失败没人知道）。
   static const String kLastError = 'auto_backup_last_error';
 
+  /// 上次失败发生时间（毫秒）。动态中心用它给「备份失败」待办排序/显示时间。
+  static const String kLastErrorAt = 'auto_backup_last_error_at';
+
   /// 自动备份间隔：超过 24 小时才触发下一次。
   static const Duration interval = Duration(hours: 24);
 
@@ -48,9 +51,14 @@ class AutoBackupService {
     try {
       await run();
       await prefs.remove(kLastError);
+      await prefs.remove(kLastErrorAt);
     } catch (e) {
       // 不打断启动流程，但把原因留下来，备份页能看到「上次失败原因」
       await prefs.setString(kLastError, describeError(e));
+      await prefs.setInt(
+        kLastErrorAt,
+        DateTime.now().millisecondsSinceEpoch,
+      );
     }
   }
 
@@ -91,8 +99,10 @@ class AutoBackupService {
         kLastError,
         '自选目录写入失败，本次已保存到 $info，请重新选一次目录',
       );
+      await prefs.setInt(kLastErrorAt, DateTime.now().millisecondsSinceEpoch);
     } else {
       await prefs.remove(kLastError);
+      await prefs.remove(kLastErrorAt);
     }
     if (!manual) {
       await prefs.setInt(kLastAt, DateTime.now().millisecondsSinceEpoch);

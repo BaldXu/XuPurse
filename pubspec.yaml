@@ -43,6 +43,14 @@ dependencies:
   http: ^1.6.0
   package_info_plus: ^8.1.0
 
+  # 状态栏本地通知（动态中心推送；Web/桌面走空实现，见 data/notifications/）
+  # 版本上限受基线 SDK 约束：v20 起要求 Flutter ≥3.32，v21+ 要求 ≥3.44（不可用）。
+  flutter_local_notifications: ^19.4.2
+  timezone: ^0.10.0
+
+  # 系统权限（状态栏通知权限的真实申请与跳转设置页）
+  permission_handler: ^12.0.1
+
   # 备份加密（AES-GCM + Argon2id，Web 端走 WebCrypto / 纯 Dart 派生）
   cryptography: ^2.7.0
   web: ^1.1.1

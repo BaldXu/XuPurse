@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 资源保留清单：ic_notification 是状态栏通知小图标，只由
+     flutter_local_notifications 在运行时按名字查找，代码/XML 里没有静态引用，
+     release 构建的资源压缩会把它当无用资源删掉（症状：PlatformException
+     invalid_icon, The resource ic_notification could not be found）。
+     这里用 tools:keep 显式保留。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

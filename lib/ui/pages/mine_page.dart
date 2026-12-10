@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/book_stats_repository.dart';
+import '../../state/activity_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../../state/update_provider.dart';
@@ -14,8 +15,10 @@ import '../widgets/xp_card.dart';
 import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
+import '../widgets/xp_status_pill.dart';
 import '../widgets/xp_user_avatar.dart';
 import 'about_page.dart';
+import 'activity_center_page.dart';
 import 'ai_settings_page.dart';
 import 'all_features_page.dart';
 import 'auto_capture_page.dart';
@@ -89,6 +92,10 @@ class _MinePageState extends ConsumerState<MinePage>
         children: [
           // ── 区 1：用户卡（仅展示，点头像进用户设置；本卡不加分组标题） ──
           _ProfileCard(stats: stats),
+          const SizedBox(height: XpSpacing.l),
+
+          // ── 区 1.5：动态中心（消息通知 / 待处理 / 数据动态统一入口） ──
+          _ActivityCard(),
           const SizedBox(height: XpSpacing.l),
 
           // ── 区 2：功能宫格 ──
@@ -218,6 +225,93 @@ class _MinePageState extends ConsumerState<MinePage>
 
   void _push(Widget page) {
     Navigator.of(context).push(XpRoute(builder: (_) => page));
+  }
+}
+
+/// 动态中心入口卡：消息通知 / 待处理事项 / 数据动态。
+///
+/// 右侧胶囊表达「有没有」：未读（红）/ 待办（橙），两者都有就都显示，
+/// 都没有就不显示（不显示数量，用户定）。底部导航红点负责「有新信息」，
+/// 本卡负责「详细状态」。
+class _ActivityCard extends ConsumerWidget {
+  const _ActivityCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final hasUnread = ref.watch(
+      activityUnreadCountProvider.select((count) => count > 0),
+    );
+    final hasPending = ref.watch(
+      activityPendingCountProvider.select((count) => count > 0),
+    );
+
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(
+          context,
+        ).push(XpRoute(builder: (_) => const ActivityCenterPage())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: XpSpacing.l,
+            vertical: XpSpacing.m + 2,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: ShapeDecoration(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  shape: XpShape.smooth(
+                    borderRadius: BorderRadius.circular(XpRadius.s),
+                  ),
+                ),
+                child: AppIcon(
+                  icon: Icons.inbox_outlined,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: XpSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('动态中心', style: textTheme.bodyLarge),
+                    const SizedBox(height: 1),
+                    Text(
+                      '消息通知、待处理事项与数据动态',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasUnread) ...[
+                XpStatusPill.unread(),
+                const SizedBox(width: XpSpacing.xs),
+              ],
+              if (hasPending) ...[
+                XpStatusPill.pending(),
+                const SizedBox(width: XpSpacing.xs),
+              ],
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

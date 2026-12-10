@@ -11,6 +11,7 @@ import 'domain/ai/ai_service.dart';
 import 'domain/services/currency_service.dart';
 import 'state/auto_backup_provider.dart';
 import 'state/auto_capture_provider.dart';
+import 'state/activity_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/icon_pack_provider.dart';
@@ -22,6 +23,8 @@ import 'state/theme_provider.dart';
 import 'state/update_provider.dart';
 import 'state/user_profile_provider.dart';
 import 'ui/liquid_glass/glass_program.dart';
+import 'ui/layout/xp_page_scaffold_mixin.dart';
+import 'ui/pages/activity_center_page.dart';
 import 'ui/pages/main_shell.dart';
 import 'ui/theme.dart';
 import 'ui/tokens/design_tokens.dart';
@@ -48,6 +51,7 @@ Future<void> main() async {
   await AiChatNotifier.init();
   await AutoBackupNotifier.init();
   await AutoCaptureNotifier.init();
+  await ActivityPrefs.init();
   await UserProfileNotifier.init();
 
   // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开第一个账本
@@ -92,6 +96,8 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       ref.read(updateProvider.notifier).checkOnLaunch();
       // 自动记账：把原生队列里的采集事件搬进数据库（失败静默，不影响启动）。
       ref.read(autoCaptureControllerProvider).sync();
+      // 状态栏通知通道 + 冷启动点击来源（点通知进 App 时直达动态中心）。
+      unawaited(ref.read(activityPushControllerProvider).bootstrap());
     });
   }
 
@@ -107,6 +113,11 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     if (state == AppLifecycleState.resumed) {
       ref.read(autoCaptureControllerProvider).sync();
     }
+    // 退到后台：把「没推过的未读 / 待处理」合并成一条状态栏通知。
+    // 前台不弹（用户正看着 App，红点胶囊已足够），所以这是唯一的提醒时机。
+    if (state == AppLifecycleState.paused) {
+      unawaited(ref.read(activityPushControllerProvider).flushOnBackground());
+    }
   }
 
   @override
@@ -118,6 +129,22 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 转场动画固定开启；仅尊重系统「减少动画」无障碍设置:开启时禁用主题级转场动画
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final cardFrosted = ref.watch(frostedGlassProvider).cardsOn;
+    // 点击状态栏通知 → 打开动态中心（payload = 消息指纹，合并推送时为占位符）。
+    ref.listen<String?>(activityOpenProvider, (previous, next) {
+      if (next == null || next == previous) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = appNavigatorKey.currentState;
+        ref.read(activityOpenProvider.notifier).state = null;
+        if (nav == null) return;
+        nav.push(
+          XpRoute<void>(
+            builder: (_) => ActivityCenterPage(
+              highlightId: next == kActivityCenterPayload ? null : next,
+            ),
+          ),
+        );
+      });
+    });
     return MaterialApp(
       title: 'XuPurse',
       navigatorKey: appNavigatorKey,

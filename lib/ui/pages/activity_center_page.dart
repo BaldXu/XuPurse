@@ -1,0 +1,1225 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/activity/activity_aggregator.dart';
+import '../../domain/activity/activity_message.dart';
+import '../../state/activity_provider.dart';
+import '../layout/xp_page_scaffold_mixin.dart';
+import '../tokens/design_tokens.dart';
+import '../widgets/activity_message_tile.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/xp_card.dart';
+import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_sheet.dart';
+import '../widgets/xp_sliding_segmented.dart';
+import '../widgets/xp_snack.dart';
+import 'about_page.dart';
+import 'backup_page.dart';
+import 'import_page.dart';
+import 'notification_settings_page.dart';
+
+/// 动态中心：消息通知、待处理事项与数据动态的统一入口。
+///
+/// 规则（2026-12-10）：
+/// - 「全部」页 = 两个互斥区域：待处理事项（卡堆）+ 最近动态（时间线）；
+/// - 需要用户行动 → 待处理；其余 → 最近动态；
+/// - 点待处理卡 → 卡包展开动画（堆叠竖向铺开成列表），点空白处收起；
+/// - 长按列表里的待办 → **就地展开**出「标记为已处理」，点击后该条淡出、
+///   剩余条目平滑重排（不弹窗，避免弹窗把展开态顶掉）；
+/// - 最近动态标题行右侧「一键清除」灰胶囊（只清时间线，保留待处理）。
+class ActivityCenterPage extends ConsumerStatefulWidget {
+  const ActivityCenterPage({super.key, this.highlightId});
+
+  final String? highlightId;
+
+  static Future<void> push(BuildContext context, {String? highlightId}) {
+    return Navigator.of(context).push(
+      XpRoute<void>(
+        builder: (_) => ActivityCenterPage(highlightId: highlightId),
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<ActivityCenterPage> createState() => _ActivityCenterPageState();
+}
+
+enum _ActivityTab { all, pending, notice, record }
+
+class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
+    with XpPageScaffold<ActivityCenterPage> {
+  _ActivityTab _tab = _ActivityTab.all;
+  bool _searching = false;
+  bool _unreadOnly = false;
+  String _keyword = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.highlightId;
+    if (id != null && id != kActivityCenterPayload) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(activityFlagsProvider.notifier).markRead(id);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // ---------- 区域划分（互斥） ----------
+
+  List<ActivityEntry> _todoZone(List<ActivityEntry> all) =>
+      [for (final e in all) if (e.isPending) e];
+
+  List<ActivityEntry> _timelineZone(List<ActivityEntry> all) =>
+      [for (final e in all) if (!e.isPending) e];
+
+  List<ActivityEntry> _byTab(List<ActivityEntry> all, _ActivityTab tab) {
+    return switch (tab) {
+      _ActivityTab.all => all,
+      _ActivityTab.pending => _todoZone(all),
+      _ActivityTab.notice => [
+        for (final e in all) if (e.category == ActivityCategory.notice) e,
+      ],
+      _ActivityTab.record => [
+        for (final e in all)
+          if (e.category == ActivityCategory.record ||
+              (e.category == ActivityCategory.pending && e.done))
+            e,
+      ],
+    };
+  }
+
+  List<ActivityEntry> _applyQuery(List<ActivityEntry> entries) {
+    final keyword = _keyword.trim().toLowerCase();
+    return [
+      for (final entry in entries)
+        if ((!_unreadOnly || !entry.read) &&
+            (keyword.isEmpty || entry.message.searchText.contains(keyword)))
+          entry,
+    ];
+  }
+
+  /// 用户当前「看得到」的列表：搜索/仅未读 → 筛选结果；分类 tab → 该 tab；
+  /// 「全部」→ 全部（待处理 + 最近动态两个区域都可见）。
+  ///
+  /// 「标为已读」只作用于这个集合：看到什么才能标什么。
+  List<ActivityEntry> _visible(List<ActivityEntry> all) {
+    if (_searching || _unreadOnly) return _applyQuery(_byTab(all, _tab));
+    if (_tab != _ActivityTab.all) return _byTab(all, _tab);
+    return all;
+  }
+
+  // ---------- 动作 ----------
+
+  /// 点击动态：标为已读；有关联对象就跳过去（**不会**直接办结）。
+  Future<void> _open(ActivityEntry entry) async {
+    await ref.read(activityFlagsProvider.notifier).markRead(entry.id);
+    if (!mounted) return;
+    final related = entry.message.related;
+    if (related == null) return;
+    final page = switch (related.type) {
+      'backup' => const BackupPage(),
+      'import' => const ImportPage(),
+      'update' => const AboutPage(),
+      _ => null,
+    };
+    if (page == null) return;
+    await Navigator.of(context).push(XpRoute<void>(builder: (_) => page));
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  /// 时间线里的待办：长按走确认弹窗（这里没有展开态，弹窗不会顶掉什么）。
+  Future<void> _confirmDone(ActivityEntry entry) async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '标记为已处理？',
+      content: '「${entry.message.title}」会从待处理移到最近动态。',
+      confirmLabel: '标记已处理',
+    );
+    if (!ok || !mounted) return;
+    await _markDone(entry);
+  }
+
+  /// 标记已处理（卡包展开态与时间线共用）。
+  Future<void> _markDone(ActivityEntry entry) async {
+    await ref.read(activityFlagsProvider.notifier).markDone(entry.id);
+    await ref
+        .read(activityPushControllerProvider)
+        .dismissSystemNotification(entry.id);
+  }
+
+  Future<void> _markAllRead(List<ActivityEntry> entries) async {
+    if (entries.isEmpty) return;
+    await ref
+        .read(activityFlagsProvider.notifier)
+        .markAllRead(entries.map((e) => e.id));
+    if (!mounted) return;
+    showXpSnack(context, '已全部标为已读');
+  }
+
+  Future<void> _clearTimeline(List<ActivityEntry> entries) async {
+    if (entries.isEmpty) return;
+    final ok = await confirmXpDialog(
+      context,
+      title: '清除最近动态？',
+      content: '将清空最近动态里的 ${entries.length} 条消息，待处理事项会保留。',
+      confirmLabel: '清除',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    await ref
+        .read(activityFlagsProvider.notifier)
+        .clearAll(entries.map((e) => e.id));
+    if (!mounted) return;
+    showXpSnack(context, '已清除');
+  }
+
+  /// 点待处理卡：卡包从堆叠竖向展开成列表（连续动画）。
+  Future<void> _expandTodo(List<ActivityEntry> entries) async {
+    if (entries.isEmpty) return;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: Duration.zero,
+      pageBuilder: (dialogContext, _, __) => _CardPackOverlay(
+        entries: entries,
+        // 单击卡片只标已读（**不关闭浮层**，避免「点一下整堆就没了」）
+        onTapEntry: (entry) async {
+          await ref.read(activityFlagsProvider.notifier).markRead(entry.id);
+        },
+        // 展开行里的「查看关联事项」才关闭浮层并跳转
+        onOpenRelated: (entry) {
+          Navigator.of(dialogContext).pop();
+          _open(entry);
+        },
+        onMarkDone: (entry) async {
+          await _markDone(entry);
+          if (!mounted) return;
+          showXpSnack(context, '已标为处理完成，已移到最近动态');
+        },
+        onClosed: () => Navigator.of(dialogContext).pop(),
+      ),
+    );
+  }
+
+  // ---------- 页面 ----------
+
+  @override
+  Widget build(BuildContext context) {
+    final all = ref.watch(activityMessagesProvider);
+    // 「全部已读」只作用于用户当前看到的列表（见 _visible）。
+    final visible = _visible(all);
+
+    return buildXpScaffold(
+      appBar: AppBar(
+        title: const Text('动态中心'),
+        actions: [
+          IconButton(
+            tooltip: _searching ? '关闭搜索' : '搜索',
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) {
+                _searchController.clear();
+                _keyword = '';
+              }
+            }),
+            icon: Icon(_searching ? Icons.close : Icons.search),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // 分类查询视图（上）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              XpSpacing.l,
+              XpSpacing.s,
+              XpSpacing.l,
+              0,
+            ),
+            child: XpSlidingSegmented<_ActivityTab>(
+              items: const [
+                XpSegmentedItem(value: _ActivityTab.all, label: '全部'),
+                XpSegmentedItem(value: _ActivityTab.pending, label: '待处理'),
+                XpSegmentedItem(value: _ActivityTab.notice, label: '通知'),
+                XpSegmentedItem(value: _ActivityTab.record, label: '记录'),
+              ],
+              selected: _tab,
+              onChanged: (value) => setState(() => _tab = value),
+            ),
+          ),
+          // 圆形磨砂按钮（下，靠右）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              XpSpacing.l,
+              XpSpacing.m,
+              XpSpacing.l,
+              0,
+            ),
+            child: Row(
+              children: [
+                const Spacer(),
+                _GlassCircleButton(
+                  icon: Icons.done_all,
+                  tooltip: '把当前列表标为已读',
+                  onPressed: visible.isEmpty
+                      ? null
+                      : () => _markAllRead(visible),
+                ),
+                const SizedBox(width: XpSpacing.s),
+                _GlassCircleButton(
+                  icon: Icons.tune,
+                  tooltip: '通知设置',
+                  onPressed: () => Navigator.of(context).push(
+                    XpRoute<void>(
+                      builder: (_) => const NotificationSettingsPage(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_searching || _unreadOnly)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                XpSpacing.l,
+                0,
+                XpSpacing.l,
+                XpSpacing.s,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: _searchField()),
+                  const SizedBox(width: XpSpacing.s),
+                  FilterChip(
+                    label: const Text('仅未读'),
+                    selected: _unreadOnly,
+                    onSelected: (value) => setState(() => _unreadOnly = value),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(child: _body(all)),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      autofocus: true,
+      textInputAction: TextInputAction.search,
+      onChanged: (value) => setState(() => _keyword = value),
+      decoration: InputDecoration(
+        hintText: '搜索标题、金额、账户…',
+        isDense: true,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        filled: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(XpRadius.s),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  Widget _body(List<ActivityEntry> all) {
+    if (all.isEmpty) {
+      return const XpEmptyState(
+        icon: Icons.inbox_outlined,
+        title: '暂无动态',
+        message: '备份、导入与新版本等消息会出现在这里',
+      );
+    }
+
+    final queryActive = _searching || _unreadOnly;
+    if (queryActive) {
+      final results = _applyQuery(_byTab(all, _tab));
+      if (results.isEmpty) {
+        return const XpEmptyState(
+          icon: Icons.search_off,
+          title: '没有符合条件的动态',
+          message: '换个关键词，或关掉「仅未读」再试',
+        );
+      }
+      return _list(results);
+    }
+
+    if (_tab != _ActivityTab.all) {
+      final entries = _byTab(all, _tab);
+      if (entries.isEmpty) {
+        return XpEmptyState(
+          icon: Icons.inbox_outlined,
+          title: '暂无${_tabLabel(_tab)}',
+          message: _tab == _ActivityTab.pending
+              ? '当前没有需要你处理的事项'
+              : '暂时没有这一类的动态',
+        );
+      }
+      return _list(entries);
+    }
+
+    final todo = _todoZone(all);
+    final timeline = _timelineZone(all);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        0,
+        XpSpacing.l,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        if (todo.isNotEmpty) ...[
+          _SectionLabel('待处理事项', trailing: '${todo.length}'),
+          _TodoStackCard(
+            entries: todo,
+            onTap: () => _expandTodo(todo),
+            onAction: () {
+              final first = todo.first;
+              if (first.message.related != null) {
+                _open(first);
+              } else {
+                _expandTodo(todo);
+              }
+            },
+          ),
+          const SizedBox(height: XpSpacing.xl),
+        ],
+        if (timeline.isNotEmpty) ...[
+          _SectionLabel(
+            '最近动态',
+            trailingWidget: _ClearPill(
+              onTap: () => _clearTimeline(timeline),
+            ),
+          ),
+          _list(timeline),
+        ],
+        if (todo.isEmpty && timeline.isEmpty)
+          const XpEmptyState(
+            icon: Icons.inbox_outlined,
+            title: '暂无动态',
+            message: '备份、导入与新版本等消息会出现在这里',
+          ),
+      ],
+    );
+  }
+
+  String _tabLabel(_ActivityTab tab) => switch (tab) {
+    _ActivityTab.all => '动态',
+    _ActivityTab.pending => '待处理',
+    _ActivityTab.notice => '通知',
+    _ActivityTab.record => '记录',
+  };
+
+  Widget _list(List<ActivityEntry> entries) {
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 60,
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ActivityMessageTile(
+              entry: entries[i],
+              onTap: () => _open(entries[i]),
+              onLongPress: entries[i].isPending
+                  ? () => _confirmDone(entries[i])
+                  : null,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 圆形磨砂半透明玻璃按钮（内容区第一行的工具按钮）。
+class _GlassCircleButton extends StatelessWidget {
+  const _GlassCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.42),
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Icon(
+                  icon,
+                  size: 19,
+                  color: enabled
+                      ? scheme.onSurface.withValues(alpha: 0.85)
+                      : scheme.onSurface.withValues(alpha: 0.3),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「一键清除」灰胶囊。
+class _ClearPill extends StatelessWidget {
+  const _ClearPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(XpRadius.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: XpSpacing.m,
+          vertical: 3,
+        ),
+        decoration: BoxDecoration(
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(XpRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cleaning_services_outlined,
+              size: 13,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '一键清除',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 待处理卡堆（折叠态）：前面一张完整卡 + 后面露 1~2 层边。
+class _TodoStackCard extends StatelessWidget {
+  const _TodoStackCard({
+    required this.entries,
+    required this.onTap,
+    required this.onAction,
+  });
+
+  final List<ActivityEntry> entries;
+  final VoidCallback onTap;
+  final VoidCallback onAction;
+
+  static const double _frontHeight = 126;
+  static const Color _accent = XpSemanticColors.warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final newest = entries.first;
+    final layers = math.min(entries.length - 1, 2);
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: _frontHeight + layers * 9,
+        child: Stack(
+          children: [
+            for (var layer = layers; layer >= 1; layer--)
+              Positioned(
+                top: layer * 9.0,
+                left: layer * 10.0,
+                right: layer * 10.0,
+                height: _frontHeight,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: scheme.surface.withValues(
+                      alpha: layer == 1 ? 0.92 : 0.72,
+                    ),
+                    borderRadius: BorderRadius.circular(XpRadius.m),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: _frontHeight,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(
+                  XpSpacing.m,
+                  XpSpacing.m,
+                  XpSpacing.m,
+                  XpSpacing.s,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(XpRadius.m),
+                  border: Border.all(color: _accent.withValues(alpha: 0.30)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: XpElevation.shadow.withValues(alpha: 0.06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: _accent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(XpRadius.c),
+                          ),
+                          child: const AppIcon(
+                            icon: Icons.priority_high_rounded,
+                            size: 20,
+                            color: _accent,
+                          ),
+                        ),
+                        const SizedBox(width: XpSpacing.s),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                newest.message.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                newest.message.body ?? '',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule,
+                          size: 14,
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          activityRelativeTime(newest.time),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.85,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        FilledButton.tonal(
+                          onPressed: onAction,
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: XpSpacing.m,
+                            ),
+                            minimumSize: const Size(0, 30),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('去处理'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 卡包展开动画：多层堆叠 → 竖向铺开成列表（连续插值）。
+///
+/// 展开完成后切换到「列表模式」：每张卡用 [AnimatedPositioned] 布局，
+/// 长按就地展开操作行、点击「标记为已处理」该条淡出并让剩余卡片平滑重排。
+/// 点卡片以外的空白处收起（不再需要右上角关闭按钮）。
+class _CardPackOverlay extends StatefulWidget {
+  const _CardPackOverlay({
+    required this.entries,
+    required this.onTapEntry,
+    required this.onOpenRelated,
+    required this.onMarkDone,
+    required this.onClosed,
+  });
+
+  final List<ActivityEntry> entries;
+
+  /// 单击卡片：只标已读（不关闭浮层）。
+  final Future<void> Function(ActivityEntry) onTapEntry;
+
+  /// 展开行里的「查看关联事项」：关闭浮层并跳转。
+  final ValueChanged<ActivityEntry> onOpenRelated;
+
+  final Future<void> Function(ActivityEntry) onMarkDone;
+  final VoidCallback onClosed;
+
+  @override
+  State<_CardPackOverlay> createState() => _CardPackOverlayState();
+}
+
+class _CardPackOverlayState extends State<_CardPackOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: XpMotion.container,
+    // 退场比进场快：用户要它走的时候别磨蹭。
+    reverseDuration: const Duration(milliseconds: 240),
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: XpMotion.easeOut,
+    reverseCurve: XpMotion.easeIn,
+  );
+
+  static const double _cardH = 104;
+  static const double _expandedExtra = 46;
+  static const double _gap = 8;
+  static const double _stackStep = 9;
+  static const double _startY = 84;
+  static const Duration _reorderMs = Duration(milliseconds: 220);
+
+  late List<ActivityEntry> _entries = List.of(widget.entries);
+
+  /// 当前就地展开操作行的卡片 id。
+  String? _expandedId;
+
+  /// 正在淡出的卡片 id（动画结束后从列表移除）。
+  final Set<String> _removing = {};
+
+  bool _expandedMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        // t=1 时 Stack 中卡片位置与 ListView 初始位置一致，切换无跳动。
+        setState(() => _expandedMode = true);
+      }
+    });
+    // 尊重系统「减少动画」：直接落到展开态，不做位移动画。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (reduce) {
+        _controller.value = 1;
+        setState(() => _expandedMode = true);
+      } else {
+        _controller.forward();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    if (_controller.isDismissed) return;
+    await _controller.reverse();
+    widget.onClosed();
+  }
+
+  double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+  double _heightOf(ActivityEntry entry) =>
+      _expandedId == entry.id ? _cardH + _expandedExtra : _cardH;
+
+  /// 展开动画的目标顶部（与展开完成后的 ListView 几何一致）。
+  Map<String, double> _layoutTops() {
+    final tops = <String, double>{};
+    var top = _startY;
+    for (final entry in _entries) {
+      tops[entry.id] = top;
+      top += _cardH + _gap;
+    }
+    return tops;
+  }
+
+  void _toggleExpand(ActivityEntry entry) {
+    // 展开即视为查看过：顺带标为已读（不关闭浮层）。
+    widget.onTapEntry(entry);
+    setState(() {
+      _expandedId = _expandedId == entry.id ? null : entry.id;
+    });
+  }
+
+  Future<void> _markDone(ActivityEntry entry) async {
+    if (_removing.contains(entry.id)) return;
+    setState(() {
+      _removing.add(entry.id);
+      if (_expandedId == entry.id) _expandedId = null;
+    });
+    await widget.onMarkDone(entry);
+    // 让淡出/缩放先跑完再真正移除，剩余卡片随后平滑重排。
+    await Future<void>.delayed(const Duration(milliseconds: 170));
+    if (!mounted) return;
+    setState(() {
+      _entries = [
+        for (final e in _entries)
+          if (e.id != entry.id) e,
+      ];
+      _removing.remove(entry.id);
+      if (_entries.isEmpty) _expandedId = null;
+    });
+    if (_entries.isEmpty) {
+      await _close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final contentHeight = _entries.fold<double>(
+            0,
+            (sum, entry) => sum + _heightOf(entry) + _gap,
+          );
+          // 列表一直铺到屏幕底部（只让出安全区 + 一点呼吸位），
+          // 不再预留底部提示条的空间——提示已移除，留白会露成一条灰带。
+          final bottomInset =
+              MediaQuery.paddingOf(context).bottom + XpSpacing.l;
+          final availableHeight =
+              constraints.maxHeight - _startY - bottomInset;
+          final listHeight = math.min(contentHeight, availableHeight);
+
+          return Stack(
+            children: [
+              // 遮罩只负责变暗，不参与手势命中。
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _t,
+                    builder: (context, _) => ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.45 * _t.value),
+                    ),
+                  ),
+                ),
+              ),
+              // 空白处收起层在卡片后方；ListView/卡片自身负责滚动与长按。
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _close,
+                ),
+              ),
+              if (_expandedMode)
+                Positioned(
+                  top: _startY,
+                  // 与外层动画结束时的几何保持一致：左右不再加内边距，
+                  // 卡片宽度只由 _PackCard 自身的 margin 决定（否则切换瞬间
+                  // 卡片会突然变窄）。
+                  left: 0,
+                  right: 0,
+                  height: listHeight.clamp(0.0, availableHeight),
+                  child: _expandedList(),
+                )
+              else
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _t,
+                    builder: (context, _) => Stack(
+                      children: _interpolatedCards(_t.value),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// 展开完成后切换为原生 ListView：滚动与长按由 Flutter 标准滚动手势处理，
+  /// 不再用全屏 DragGestureRecognizer 与每张卡的 LongPressGestureRecognizer 竞争。
+  ///
+  /// 几何必须与展开动画的终态严格一致（高度 = 卡片高 + 间距，左右 0 内边距），
+  /// 否则动画结束切到列表的那一帧会看到卡片「突然变窄变高」。
+  Widget _expandedList() {
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: XpSpacing.s),
+      itemCount: _entries.length,
+      itemBuilder: (context, index) {
+        final entry = _entries[index];
+        final removing = _removing.contains(entry.id);
+        final expanded = _expandedId == entry.id;
+        final targetHeight = expanded ? _cardH + _expandedExtra : _cardH;
+
+        return AnimatedSize(
+          duration: _reorderMs,
+          curve: XpMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: AnimatedOpacity(
+            opacity: removing ? 0 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: _gap),
+              child: SizedBox(
+                height: removing ? 0 : targetHeight,
+                child: removing
+                    ? const SizedBox.shrink()
+                    : _PackCard(
+                        entry: entry,
+                        expanded: expanded,
+                        // 单击即展开操作行（再次单击收起）
+                        onTap: () => _toggleExpand(entry),
+                        onLongPress: null,
+                        onOpenRelated: entry.message.related == null
+                            ? null
+                            : () => widget.onOpenRelated(entry),
+                        onMarkDone: () => _markDone(entry),
+                      ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 展开动画进行中的逐帧插值：堆叠位置 → 列表位置。
+  List<Widget> _interpolatedCards(double t) {
+    final cards = <Widget>[];
+    final tops = _layoutTops();
+    for (var i = _entries.length - 1; i >= 0; i--) {
+      final entry = _entries[i];
+      final stackTop = _startY + i * _stackStep;
+      final listTop = tops[entry.id] ?? stackTop;
+      final top = _lerp(stackTop, listTop, t);
+      final inset = _lerp(i * 10.0, 0.0, t);
+      cards.add(
+        Positioned(
+          top: top,
+          left: inset,
+          right: inset,
+          height: _cardH,
+          child: Opacity(
+            opacity: i == 0 ? 1 : t.clamp(0.0, 1.0),
+            child: _PackCard(
+              entry: entry,
+              expanded: false,
+              onTap: null,
+              onLongPress: null,
+              onOpenRelated: null,
+              onMarkDone: null,
+            ),
+          ),
+        ),
+      );
+    }
+    return cards;
+  }
+
+}
+
+/// 展开态的一张待处理卡：长按就地展开操作行。
+class _PackCard extends StatelessWidget {
+  const _PackCard({
+    required this.entry,
+    required this.expanded,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onOpenRelated,
+    required this.onMarkDone,
+  });
+
+  final ActivityEntry entry;
+  final bool expanded;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// 展开行里的「查看关联事项」。
+  final VoidCallback? onOpenRelated;
+  final VoidCallback? onMarkDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    const accent = XpSemanticColors.warning;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(XpRadius.m),
+        border: Border.all(color: accent.withValues(alpha: 0.30)),
+        boxShadow: [
+          BoxShadow(
+            color: XpElevation.shadow.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              XpSpacing.m,
+              XpSpacing.m,
+              XpSpacing.m,
+              XpSpacing.s,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(XpRadius.c),
+                      ),
+                      child: const AppIcon(
+                        icon: Icons.priority_high_rounded,
+                        size: 18,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(width: XpSpacing.s),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.message.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.message.body ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(left: XpSpacing.s),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(XpRadius.pill),
+                      ),
+                      child: Text(
+                        '待处理',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.schedule,
+                      size: 13,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      activityRelativeTime(entry.time),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+                // 就地展开的操作行：高度动画由列表项的 AnimatedSize 统一负责，
+                // 这里只决定「有没有这一行」，避免内外两层动画互相打架。
+                if (expanded)
+                  Padding(
+                    padding: const EdgeInsets.only(top: XpSpacing.s),
+                    child: SizedBox(
+                      height: 34,
+                      child: Row(
+                        children: [
+                          if (onOpenRelated != null) ...[
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: onOpenRelated,
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  textStyle: textTheme.labelLarge,
+                                ),
+                                child: const Text('查看关联'),
+                              ),
+                            ),
+                            const SizedBox(width: XpSpacing.s),
+                          ],
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: onMarkDone,
+                              icon: const Icon(Icons.task_alt, size: 16),
+                              label: const Text('标记已处理'),
+                              style: FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                textStyle: textTheme.labelLarge,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 分组小标题（卡片外，可带右侧控件）。
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label, {this.trailing, this.trailingWidget});
+
+  final String label;
+  final String? trailing;
+  final Widget? trailingWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.xs,
+        0,
+        XpSpacing.xs,
+        XpSpacing.s,
+      ),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: XpSpacing.xs),
+            Text(
+              trailing!,
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (trailingWidget != null) trailingWidget!,
+        ],
+      ),
+    );
+  }
+}

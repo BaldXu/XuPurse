@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/enums.dart';
 import '../../data/import/import_models.dart';
+import '../../domain/activity/activity_message.dart';
+import '../../state/activity_provider.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/app_icon.dart';
@@ -268,12 +270,30 @@ class _ImportPageState extends ConsumerState<ImportPage>
         _result = result;
         _importing = false;
       });
+      ref
+          .read(activitySessionProvider.notifier)
+          .addRecord(
+            type: 'importSucceeded',
+            title: '导入完成',
+            body: '新增 ${result.created} 条，更新 ${result.updated} 条',
+            related: const ActivityRelated('import'),
+            searchParts: ['导入', '${result.created}', '${result.updated}'],
+          );
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _importing = false;
         _error = '导入失败：$e';
       });
+      ref
+          .read(activitySessionProvider.notifier)
+          .addPending(
+            type: 'importFailed',
+            title: '导入失败',
+            body: '$e',
+            related: const ActivityRelated('import'),
+            searchParts: const ['导入', '失败'],
+          );
     }
   }
 

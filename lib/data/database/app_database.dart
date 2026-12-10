@@ -149,15 +149,30 @@ WHERE NOT EXISTS (
       }
       if (from < 8) {
         // v8：待确认候选增加页面备注与近似分类建议，均不自动确认入账。
-        await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.note);
-        await m.addColumn(
-          autoCaptureDrafts,
-          autoCaptureDrafts.suggestedCategoryName,
-        );
-        await m.addColumn(
-          autoCaptureDrafts,
-          autoCaptureDrafts.suggestedCategoryScore,
-        );
+        // 从 v6 一路升上来时，v7 的 createTable 用的是当前 schema（已含这
+        // 三列），这里再 addColumn 会报 duplicate column name —— 先查列再补
+        // （与 v5 的 section_id 同一个坑、同一套修法）。
+        final columns = await customSelect(
+          'PRAGMA table_info(auto_capture_drafts)',
+        ).get();
+        final existing = {
+          for (final row in columns) row.read<String>('name'),
+        };
+        if (!existing.contains('note')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.note);
+        }
+        if (!existing.contains('suggested_category_name')) {
+          await m.addColumn(
+            autoCaptureDrafts,
+            autoCaptureDrafts.suggestedCategoryName,
+          );
+        }
+        if (!existing.contains('suggested_category_score')) {
+          await m.addColumn(
+            autoCaptureDrafts,
+            autoCaptureDrafts.suggestedCategoryScore,
+          );
+        }
       }
     },
   );
