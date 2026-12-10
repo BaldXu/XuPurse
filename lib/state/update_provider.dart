@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/services/update_platform.dart';
 import '../domain/services/update_service.dart';
@@ -30,6 +31,7 @@ class UpdateState {
   const UpdateState({
     this.phase = UpdatePhase.idle,
     this.release,
+    this.firstNotice = false,
     this.received = 0,
     this.total = 0,
   });
@@ -38,6 +40,15 @@ class UpdateState {
 
   /// 查到的新版本；无更新时为 null。
   final AppRelease? release;
+
+  /// 这个版本**本次启动**是不是第一次被检测到。
+  ///
+  /// 同一个版本只提醒用户一次（动态中心消息 + 状态栏通知各一次）：
+  /// - 首次检测到：true → 聚合出「发现新版本」消息，切后台时推一条状态栏；
+  /// - 之后每次启动：false → 不再生成消息、不再推送，避免反复骚扰。
+  ///
+  /// 该标记由 [UpdateNotifier] 持久化到 prefs（键 [UpdateNotifier.notifiedVersionKey]）。
+  final bool firstNotice;
 
   /// 已下载字节数。
   final int received;
@@ -71,6 +82,16 @@ class UpdateNotifier extends Notifier<UpdateState> {
   /// 本进程只查一次（每次打开 App 查一次，不是每次进页面）。
   static bool _checked = false;
   static String? _localVersion;
+
+  /// 已经向用户提醒过的版本号（持久化）：同一个版本只提醒一次。
+  static const String notifiedVersionKey = 'update_notified_version';
+
+  /// 本次启动里首次发现的那个版本号（进程内有效）。
+  ///
+  /// 与 prefs 里的 [notifiedVersionKey] 配合：prefs 记录「提醒过谁」，
+  /// 这个静态字段记录「是不是这次启动才提醒的」——重启后自然清空，
+  /// 于是同一条消息不会再出现在动态中心。
+  static String? _firstNoticeVersion;
 
   String? _apkPath;
   DateTime _lastProgressAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -141,6 +162,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
     state = UpdateState(
       phase: path == null ? UpdatePhase.available : UpdatePhase.downloaded,
       release: release,
+      firstNotice: await _resolveFirstNotice(release.version),
       received: path == null ? 0 : release.apkSize,
       total: release.apkSize,
     );
@@ -170,9 +192,28 @@ class UpdateNotifier extends Notifier<UpdateState> {
     state = UpdateState(
       phase: path == null ? UpdatePhase.available : UpdatePhase.downloaded,
       release: release,
+      firstNotice: await _resolveFirstNotice(release.version),
       received: path == null ? 0 : release.apkSize,
       total: release.apkSize,
     );
+  }
+
+  /// 判断本次发现是否属于「首次提醒」，并把版本号落盘。
+  ///
+  /// 规则：同一个版本只提醒一次。已经提醒过的版本（prefs 里有记录）返回
+  /// false —— 动态中心不再出消息、不再推状态栏；新版本号则记下并返回 true。
+  /// 读不到 prefs 时按「已提醒过」处理：宁可不打扰。
+  Future<bool> _resolveFirstNotice(String version) async {
+    if (_firstNoticeVersion == version) return true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(notifiedVersionKey) == version) return false;
+      _firstNoticeVersion = version;
+      await prefs.setString(notifiedVersionKey, version);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 下载安装包（Android）。成功返回 null，失败返回中文原因。
@@ -184,9 +225,13 @@ class UpdateNotifier extends Notifier<UpdateState> {
     if (url == null || url.isEmpty) return '该版本没有提供安装包';
 
     _lastProgressAt = DateTime.fromMillisecondsSinceEpoch(0);
+    // 「是否本版本首次提醒」跟着状态走：下载/安装各阶段都不能把它丢掉，
+    // 否则一次下载进度刷新就会让动态中心的消息凭空消失。
+    final firstNotice = state.firstNotice;
     state = UpdateState(
       phase: UpdatePhase.downloading,
       release: release,
+      firstNotice: firstNotice,
       total: release.apkSize,
     );
     final error = await downloadApk(
@@ -205,6 +250,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
         state = UpdateState(
           phase: UpdatePhase.downloading,
           release: release,
+          firstNotice: firstNotice,
           received: received,
           total: total > 0 ? total : state.total,
         );
@@ -214,6 +260,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       state = UpdateState(
         phase: UpdatePhase.available,
         release: release,
+        firstNotice: firstNotice,
         total: release.apkSize,
       );
       return error;
@@ -223,6 +270,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       state = UpdateState(
         phase: UpdatePhase.available,
         release: release,
+        firstNotice: firstNotice,
         total: release.apkSize,
       );
       return '下载完成但找不到安装包，请重试';
@@ -230,6 +278,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
     state = UpdateState(
       phase: UpdatePhase.downloaded,
       release: release,
+      firstNotice: firstNotice,
       received: release.apkSize,
       total: release.apkSize,
     );
@@ -250,6 +299,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       state = UpdateState(
         phase: UpdatePhase.available,
         release: release,
+        firstNotice: state.firstNotice,
         total: release.apkSize,
       );
       return InstallOutcome.missingFile;
@@ -260,6 +310,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       state = UpdateState(
         phase: UpdatePhase.available,
         release: release,
+        firstNotice: state.firstNotice,
         total: release.apkSize,
       );
     }

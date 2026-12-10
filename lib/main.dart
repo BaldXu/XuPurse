@@ -102,7 +102,23 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 检查更新：每次打开 App 查一次。等首帧之后再发请求，不抢启动帧和转场；
     // 查不到（断网 / 超时 / GitHub 连不上）按「已是最新」处理，静默。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(updateProvider.notifier).checkOnLaunch();
+      unawaited(
+        ref
+            .read(updateProvider.notifier)
+            .checkOnLaunch()
+            .then((_) {
+              if (!mounted) return;
+              // 新版本只提醒一次：如果检测是在退到后台之后才完成（弱网常见），
+              // 切后台那一刻的 flushOnBackground 还没看到这条消息，这里补推一次；
+              // 前台不推（用户正看着 App，红点胶囊已经够了）。
+              if (WidgetsBinding.instance.lifecycleState !=
+                  AppLifecycleState.resumed) {
+                unawaited(
+                  ref.read(activityPushControllerProvider).flushOnBackground(),
+                );
+              }
+            }),
+      );
       // 自动记账：把原生队列里的采集事件搬进数据库（失败静默，不影响启动）。
       ref.read(autoCaptureControllerProvider).sync();
       // 状态栏通知通道 + 冷启动点击来源（点通知进 App 时直达动态中心）。

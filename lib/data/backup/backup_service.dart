@@ -55,8 +55,11 @@ class BackupService {
   /// 排除定时备份相关键（`auto_backup_` 前缀）：其中含加密密码明文，
   /// 绝不能随备份文件外泄；还有旧版本遗留的大体积定时备份 JSON、目录
   /// 配置等，一并保持本地隔离，避免随备份导出或恢复后状态错乱。
+  ///
+  /// 另外排除「新版本已提醒」标记（`update_notified_version`）：它属于本机
+  /// 提醒状态，跟着备份跑到别的设备会让人错过那一次更新提醒。
   static bool _isExcludedSettingKey(String key) =>
-      key.startsWith('auto_backup_');
+      key.startsWith('auto_backup_') || key == 'update_notified_version';
 
   static Future<Map<String, Object?>> _exportSettings() async {
     final prefs = await SharedPreferences.getInstance();

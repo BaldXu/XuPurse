@@ -277,7 +277,12 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
     ActivitySources(
       backupError: backup.lastError,
       backupErrorAt: backup.lastErrorAt,
-      updateVersion: update.hasUpdate ? update.release?.version : null,
+      // 同一个版本只提醒一次：只有「本次启动首次检测到」才生成这条消息。
+      // 之后每次启动 update.firstNotice 为 false，动态中心里不会再冒出来，
+      // 也就不会再有红点 / 状态栏通知反复打扰（详见 UpdateNotifier）。
+      updateVersion: update.hasUpdate && update.firstNotice
+          ? update.release?.version
+          : null,
       updatePublishedAt: update.release?.publishedAt?.millisecondsSinceEpoch,
       sessionEvents: session,
       recurringEvents: buildRecurringMessages(recurring),
