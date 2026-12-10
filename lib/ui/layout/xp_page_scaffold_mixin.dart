@@ -224,7 +224,7 @@ mixin XpPageScaffold<T extends StatefulWidget> on State<T> {
           child: AnimatedSwitcher(
             duration: XpMotion.component,
             switchInCurve: XpMotion.easeOut,
-            switchOutCurve: XpMotion.easeIn,
+            switchOutCurve: XpMotion.easeOut,
             // 骨架淡入淡出；真实内容不加壳级透明度过渡 —— 内容自己的
             // XpStaggerIn/转场已负责入场，两层淡入叠加会「闪两下」。
             transitionBuilder: (child, animation) {

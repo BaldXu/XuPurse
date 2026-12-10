@@ -155,15 +155,23 @@ abstract final class XpMotion {
   /// 页面转场退出/返回
   static const Duration pageExit = Duration(milliseconds: 550);
 
-  /// 进入一律 easeOut
-  static const Curve easeOut = Curves.easeOutCubic;
+  /// 进入一律强 ease-out：起步快 = 主观响应快。
+  ///
+  /// 强曲线 (0.22,1,0.36,1) 比旧的 [Curves.easeOutCubic] (0.215,0.61,0.355,1)
+  /// 前 30% 时间多走约 15% 进度（83% vs 68%）。这是全站跟手感的唯一旋钮，
+  /// 页面里不要再另写曲线。
+  static const Curve easeOut = Cubic(0.22, 1, 0.36, 1);
 
   /// 页面转场曲线：对称缓动（慢起—加速—慢收）。用 easeOutCubic 时前 30% 时间
-  /// 就走完 65% 进度，加时长只会拉长静止尾巴，观感依旧"快"。
+  /// 就走完 68% 进度，加时长只会拉长静止尾巴，观感依旧"快"。
   static const Curve pageCurve = Curves.easeInOutCubic;
 
-  /// 退出一律 easeIn
-  static const Curve easeIn = Curves.easeInCubic;
+  // 退场一律也用 [easeOut] 家族，禁止 easeIn。
+  //
+  // CurvedAnimation 反向时算 `1 - curve.transform(1 - t)`，所以反向下给 easeIn
+  // 等于「退场前 1/3 时间原地不动」——easeInCubic 在时间过 30% 时只走 5%，
+  // 观感是「先黏一下再嗖地消失」，与「退场要比进场快」自相矛盾。
+  // 反向也走 easeOut：时间过 30% 时已退掉 68%，才是"要它走就立刻走"。
 
   // ── 页面转场「空间层级」参数（XpPageTransitionsBuilder 消费，调整只改这里）──
 

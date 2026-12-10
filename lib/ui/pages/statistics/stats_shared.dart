@@ -116,7 +116,7 @@ Widget xpFadeGate<T>(AsyncSnapshot<T> snap, Widget Function() build) {
   return AnimatedSwitcher(
     duration: XpMotion.component,
     switchInCurve: XpMotion.easeOut,
-    switchOutCurve: XpMotion.easeIn,
+    switchOutCurve: XpMotion.easeOut,
     child: KeyedSubtree(
       key: ValueKey<bool>(snap.connectionState == ConnectionState.done),
       child: build(),

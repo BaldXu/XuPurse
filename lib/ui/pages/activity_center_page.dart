@@ -77,18 +77,23 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
 
   // ---------- 区域划分（互斥） ----------
 
-  List<ActivityEntry> _todoZone(List<ActivityEntry> all) =>
-      [for (final e in all) if (e.isPending) e];
+  List<ActivityEntry> _todoZone(List<ActivityEntry> all) => [
+    for (final e in all)
+      if (e.isPending) e,
+  ];
 
-  List<ActivityEntry> _timelineZone(List<ActivityEntry> all) =>
-      [for (final e in all) if (!e.isPending) e];
+  List<ActivityEntry> _timelineZone(List<ActivityEntry> all) => [
+    for (final e in all)
+      if (!e.isPending) e,
+  ];
 
   List<ActivityEntry> _byTab(List<ActivityEntry> all, _ActivityTab tab) {
     return switch (tab) {
       _ActivityTab.all => all,
       _ActivityTab.pending => _todoZone(all),
       _ActivityTab.notice => [
-        for (final e in all) if (e.category == ActivityCategory.notice) e,
+        for (final e in all)
+          if (e.category == ActivityCategory.notice) e,
       ],
       _ActivityTab.record => [
         for (final e in all)
@@ -365,9 +370,7 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         return XpEmptyState(
           icon: Icons.inbox_outlined,
           title: '暂无${_tabLabel(_tab)}',
-          message: _tab == _ActivityTab.pending
-              ? '当前没有需要你处理的事项'
-              : '暂时没有这一类的动态',
+          message: _tab == _ActivityTab.pending ? '当前没有需要你处理的事项' : '暂时没有这一类的动态',
         );
       }
       return _list(entries);
@@ -402,9 +405,7 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         if (timeline.isNotEmpty) ...[
           _SectionLabel(
             '最近动态',
-            trailingWidget: _ClearPill(
-              onTap: () => _clearTimeline(timeline),
-            ),
+            trailingWidget: _ClearPill(onTap: () => _clearTimeline(timeline)),
           ),
           _list(timeline),
         ],
@@ -750,7 +751,8 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
   late final Animation<double> _t = CurvedAnimation(
     parent: _controller,
     curve: XpMotion.easeOut,
-    reverseCurve: XpMotion.easeIn,
+    // 反向也用 easeOut：easeIn 会让收起动画先黏住再消失。
+    reverseCurve: XpMotion.easeOut,
   );
 
   static const double _cardH = 104;
@@ -865,8 +867,7 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
           // 不再预留底部提示条的空间——提示已移除，留白会露成一条灰带。
           final bottomInset =
               MediaQuery.paddingOf(context).bottom + XpSpacing.l;
-          final availableHeight =
-              constraints.maxHeight - _startY - bottomInset;
+          final availableHeight = constraints.maxHeight - _startY - bottomInset;
           final listHeight = math.min(contentHeight, availableHeight);
 
           return Stack(
@@ -904,9 +905,8 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _t,
-                    builder: (context, _) => Stack(
-                      children: _interpolatedCards(_t.value),
-                    ),
+                    builder: (context, _) =>
+                        Stack(children: _interpolatedCards(_t.value)),
                   ),
                 ),
             ],
@@ -995,7 +995,6 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
     }
     return cards;
   }
-
 }
 
 /// 展开态的一张待处理卡：长按就地展开操作行。

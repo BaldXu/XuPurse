@@ -28,7 +28,8 @@ mixin XpAsyncView<T extends StatefulWidget> on State<T> {
     return AnimatedSwitcher(
       duration: XpMotion.component,
       switchInCurve: XpMotion.easeOut,
-      switchOutCurve: XpMotion.easeIn,
+      // 退场也走 easeOut：反向时 easeIn 等于骨架先原地黏住再消失（见 XpMotion 注释）。
+      switchOutCurve: XpMotion.easeOut,
       // 顶部对齐:列表骨架 → 列表内容 交叉淡变时内容不居中跳动。
       layoutBuilder: (currentChild, previousChildren) => Stack(
         alignment: Alignment.topCenter,

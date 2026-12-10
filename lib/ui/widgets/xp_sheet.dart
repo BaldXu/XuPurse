@@ -401,7 +401,7 @@ Widget _xpDialogTransition(
   final curved = CurvedAnimation(
     parent: animation,
     curve: XpMotion.easeOut,
-    reverseCurve: XpMotion.easeIn,
+    reverseCurve: XpMotion.easeOut,
   );
   return FadeTransition(
     opacity: curved,
