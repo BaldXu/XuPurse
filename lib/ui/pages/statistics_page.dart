@@ -12,8 +12,8 @@ import '../widgets/xp_skeleton.dart';
 import 'statistics/stats_budget_section.dart';
 import 'statistics/stats_category_section.dart';
 import 'statistics/stats_overview_section.dart';
+import 'statistics/stats_period_section.dart';
 import 'statistics/stats_shared.dart';
-import 'statistics/stats_tag_section.dart';
 import 'statistics/stats_trend_section.dart';
 
 export 'statistics/stats_shared.dart' show statsDataVersionProvider;
@@ -22,10 +22,10 @@ export 'statistics/stats_shared.dart' show statsDataVersionProvider;
 ///
 /// 分区：
 /// - 总览：收支汇总 KPI + 环比 + 日均
+/// - 报告：与上一周期同期的对比报告（金额 / 日均 / 分类变化 / 本地小结）
 /// - 分类：支出 / 收入分类占比
 /// - 趋势：支出趋势（粒度随范围自适应：日 → 周 → 月）
 /// - 预算：预算执行进度
-/// - 标签：标签支出 Top
 ///
 /// 分区实现与共享基建在 `statistics/` 子目录（stats_shared + 5 个分区文件）。
 class StatisticsPage extends ConsumerStatefulWidget {
@@ -42,10 +42,10 @@ class StatisticsPage extends ConsumerStatefulWidget {
 /// 分区（顺序即 TabBar 顺序）。
 enum _Section {
   overview('总览'),
+  period('报告'),
   category('分类'),
   trend('趋势'),
-  budget('预算'),
-  tag('标签');
+  budget('预算');
 
   const _Section(this.label);
 
@@ -62,7 +62,8 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
   /// 分区 Tab 控制器（点击 Tab 与左右滑动切换共用同一实例）。
   late final TabController _tabController;
 
-  StatsRangePreset _preset = StatsRangePreset.thisMonth;
+  /// 默认「本周」：进入统计页先看当前这周，符合「今天花了多少」的直觉。
+  StatsRangePreset _preset = StatsRangePreset.thisWeek;
   DateTimeRange? _customRange;
 
   /// 最早账单时间（日历自定义范围的下界）；无账单时为 null。
@@ -82,7 +83,7 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
   }
 
   /// 仅性能采集使用（`lib/main_profile.dart`）：切到第 [i] 个分区
-  /// （0=总览 … 4=标签）。生产代码不调用。
+  /// （0=总览 1=报告 2=分类 3=趋势 4=预算）。生产代码不调用。
   void debugSelectSection(int i) {
     if (i < 0 || i >= _Section.values.length) return;
     _tabController.animateTo(i);
@@ -100,6 +101,9 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
   ({int start, int end}) get _range {
     final now = DateTime.now();
     switch (_preset) {
+      case StatsRangePreset.thisWeek:
+        // 周一起算：[本周一 00:00, 下周一 00:00)，与「天」颗粒度的周一~周日对齐。
+        return thisWeekRange(now);
       case StatsRangePreset.thisMonth:
         return (
           start: DateTime(now.year, now.month).millisecondsSinceEpoch,
@@ -119,12 +123,6 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
         return (
           start: DateTime(now.year - 1).millisecondsSinceEpoch,
           end: DateTime(now.year).millisecondsSinceEpoch,
-        );
-      case StatsRangePreset.lastWeek:
-        final today = DateTime(now.year, now.month, now.day);
-        return (
-          start: today.subtract(const Duration(days: 6)).millisecondsSinceEpoch,
-          end: today.add(const Duration(days: 1)).millisecondsSinceEpoch,
         );
       case StatsRangePreset.custom:
         final r = _customRange;
@@ -176,6 +174,17 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
     return '${fmtDate(s)} ~ ${fmtDate(e)}';
   }
 
+  /// 切换预设范围（下拉菜单与报告空态共用）。
+  void _selectPreset(StatsRangePreset p) {
+    if (p == StatsRangePreset.custom) {
+      _pickCustomRange();
+      return;
+    }
+    setState(() {
+      _preset = p;
+    });
+  }
+
   Future<void> _pickCustomRange() async {
     final now = DateTime.now();
     final first = _earliest ?? now.subtract(const Duration(days: 365 * 5));
@@ -217,13 +226,7 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
               _RangeDropdown(
                 label: _rangeLabel,
                 preset: _preset,
-                onPresetSelected: (p) {
-                  if (p == StatsRangePreset.custom) {
-                    _pickCustomRange();
-                  } else {
-                    setState(() => _preset = p);
-                  }
-                },
+                onPresetSelected: _selectPreset,
               ),
               Padding(
                 padding: const EdgeInsets.only(top: XpSpacing.xs),
@@ -304,6 +307,15 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
         key: key,
         start: range.start,
         end: range.end,
+        preset: _preset,
+        onReady: onReady,
+      ),
+      _Section.period => StatsPeriodSection(
+        key: key,
+        start: range.start,
+        end: range.end,
+        preset: _preset,
+        onPresetSelected: _selectPreset,
         onReady: onReady,
       ),
       _Section.category => StatsCategorySection(
@@ -319,12 +331,6 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
         onReady: onReady,
       ),
       _Section.budget => StatsBudgetSection(
-        key: key,
-        start: range.start,
-        end: range.end,
-        onReady: onReady,
-      ),
-      _Section.tag => StatsTagSection(
         key: key,
         start: range.start,
         end: range.end,

@@ -125,17 +125,43 @@ Widget xpFadeGate<T>(AsyncSnapshot<T> snap, Widget Function() build) {
 }
 
 /// 预设时间范围（统计页日期范围下拉共用）。
+///
+/// 周期口径一律「左闭右开 [start, end)」：本周 = 周一 00:00 → 下周一 00:00，
+/// 本月 = 1 日 00:00 → 次月 1 日 00:00，本年同法（周起始日固定周一）。
 enum StatsRangePreset {
+  thisWeek('本周'),
   thisMonth('本月'),
   lastMonth('上月'),
   thisYear('本年'),
   lastYear('去年'),
-  lastWeek('最近一周'),
   custom('自定义范围');
 
   const StatsRangePreset(this.label);
 
   final String label;
+
+  /// 该范围是否有「上一周期」可比（自定义范围不提供周期对比）。
+  bool get hasComparison => this != StatsRangePreset.custom;
+
+  /// 当前周期的人话称呼。
+  String get periodWord => switch (this) {
+    StatsRangePreset.thisWeek => '本周',
+    StatsRangePreset.thisMonth => '本月',
+    StatsRangePreset.lastMonth => '上月',
+    StatsRangePreset.thisYear => '本年',
+    StatsRangePreset.lastYear => '去年',
+    StatsRangePreset.custom => '本周期',
+  };
+
+  /// 上一周期的人话称呼。
+  String get prevPeriodWord => switch (this) {
+    StatsRangePreset.thisWeek => '上周',
+    StatsRangePreset.thisMonth => '上月',
+    StatsRangePreset.lastMonth => '上上月',
+    StatsRangePreset.thisYear => '去年',
+    StatsRangePreset.lastYear => '前年',
+    StatsRangePreset.custom => '上一周期',
+  };
 }
 
 /// 趋势聚合粒度。
@@ -254,7 +280,151 @@ String spanLabel(int spanMs) {
   );
 }
 
-/// 分类饼图/排行与标签条形共用的图表调色板。
+/// 当日 00:00（本地时区）。
+DateTime dayStartOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
+/// 以周一为起始的本周区间 [周一 00:00, 下周一 00:00)。
+///
+/// 用「日期 + N 天」而不是 `Duration(days: 7)` 构造边界：跨夏令时的时区下
+/// 加固定毫秒会把边界推到 23:00 / 01:00。
+({int start, int end}) thisWeekRange(DateTime now) {
+  final today = dayStartOf(now);
+  final monday = DateTime(
+    today.year,
+    today.month,
+    today.day - (today.weekday - 1),
+  );
+  return (
+    start: monday.millisecondsSinceEpoch,
+    end: DateTime(
+      monday.year,
+      monday.month,
+      monday.day + 7,
+    ).millisecondsSinceEpoch,
+  );
+}
+
+/// 周期对比窗口：把「当前区间 + 上一周期」换算成可直接查库的两段区间。
+///
+/// 口径（见需求「同期比较」）：
+/// - 正在进行的周期只统计**已经发生的自然日**：当前 [end] 截到今天 24:00；
+/// - 上一周期只取**同一批自然日**：[prevEnd] 按相同天数从上周起截断；
+/// - 已经结束的周期两段都取完整区间；
+/// - [prevFullEnd] 始终是上一完整周期终点，供「上周全周」这类辅助参考。
+class PeriodWindow {
+  const PeriodWindow({
+    required this.start,
+    required this.end,
+    required this.fullEnd,
+    required this.prevStart,
+    required this.prevEnd,
+    required this.prevFullEnd,
+    required this.days,
+    required this.ongoing,
+  });
+
+  /// 当前周期起点（毫秒，含）。
+  final int start;
+
+  /// 当前周期已发生部分的终点（毫秒，不含）。
+  final int end;
+
+  /// 当前周期的原始终点（毫秒，不含；未结束周期也给出完整范围的终点）。
+  final int fullEnd;
+
+  /// 上一周期同期起点（毫秒，含）。
+  final int prevStart;
+
+  /// 上一周期同期终点（毫秒，不含）。
+  final int prevEnd;
+
+  /// 上一完整周期终点（毫秒，不含）。
+  final int prevFullEnd;
+
+  /// 当前周期已发生的自然日数（同时是上一周期同期的天数）。
+  final int days;
+
+  /// 当前周期是否尚未结束。
+  final bool ongoing;
+
+  /// 上一周期是否已经取满（取满时「同期」=「完整周期」）。
+  bool get prevIsFull => prevEnd >= prevFullEnd;
+}
+
+int _spanDays(int start, int end) {
+  final s = dayStartOf(DateTime.fromMillisecondsSinceEpoch(start));
+  var days = 0;
+  var cursor = s;
+  while (cursor.millisecondsSinceEpoch < end) {
+    days++;
+    cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
+  }
+  return days;
+}
+
+/// 构造周期对比窗口（详见 [PeriodWindow]）。
+PeriodWindow buildPeriodWindow(int start, int end, DateTime now) {
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final ongoing = end > now.millisecondsSinceEpoch;
+  final effectiveEnd = ongoing && end > tomorrow.millisecondsSinceEpoch
+      ? tomorrow.millisecondsSinceEpoch
+      : end;
+  final days = _spanDays(start, effectiveEnd).clamp(1, 3660);
+
+  final prev = prevCalendarRange(start, end);
+  final prevStartDt = DateTime.fromMillisecondsSinceEpoch(prev.start);
+  final syncEnd = DateTime(
+    prevStartDt.year,
+    prevStartDt.month,
+    prevStartDt.day + days,
+  ).millisecondsSinceEpoch;
+  return PeriodWindow(
+    start: start,
+    end: effectiveEnd,
+    fullEnd: end,
+    prevStart: prev.start,
+    prevEnd: syncEnd < prev.end ? syncEnd : prev.end,
+    prevFullEnd: prev.end,
+    days: days,
+    ongoing: ongoing,
+  );
+}
+
+/// 星期中文（周一=1 … 周日=7）。
+const _weekdayCn = ['一', '二', '三', '四', '五', '六', '日'];
+
+String cnWeekday(int weekday) => _weekdayCn[(weekday - 1) % 7];
+
+/// 「同期」范围的人话描述（报告小字用）。
+String prevSyncLabel(StatsRangePreset preset, PeriodWindow w) {
+  switch (preset) {
+    case StatsRangePreset.thisWeek:
+      if (w.prevIsFull && w.days == 7) return '上周全周';
+      final last = DateTime.fromMillisecondsSinceEpoch(w.prevEnd - 1).weekday;
+      return w.days == 1 ? '上周一' : '上周一至周${cnWeekday(last)}';
+    case StatsRangePreset.thisMonth:
+      return w.prevIsFull ? '上月全月' : '上月 1–${w.days} 日';
+    case StatsRangePreset.thisYear:
+      return w.prevIsFull ? '去年全年' : '去年 1–${w.days} 日';
+    case StatsRangePreset.lastMonth:
+      return '上上月同期';
+    case StatsRangePreset.lastYear:
+      return '前年同期';
+    case StatsRangePreset.custom:
+      return '';
+  }
+}
+
+/// 报告卡片副标题用的日期区间（如 `12/08 – 12/14`）。
+String periodRangeDetail(int start, int end) {
+  final s = DateTime.fromMillisecondsSinceEpoch(start);
+  final e = DateTime.fromMillisecondsSinceEpoch(end - 1);
+  String d(DateTime v) =>
+      '${v.month.toString().padLeft(2, '0')}/${v.day.toString().padLeft(2, '0')}';
+  return '${d(s)} – ${d(e)}';
+}
+
+/// 分类饼图 / 排行共用的图表调色板。
 const piePalette = [
   Color(0xFF5470C6),
   Color(0xFF91CC75),

@@ -11,16 +11,22 @@ import '../../widgets/xp_skeleton.dart';
 import 'stats_shared.dart';
 
 /// 总览分区：收支汇总 KPI + 环比 + 日均。
+///
+/// 口径与「报告」分区统一：环比走 [buildPeriodWindow] 的同期窗口
+/// （未结束周期只比已经发生的自然日），日均分母是**已发生天数**而不是
+/// 整段天数——否则周一进来「本周日均」会被 7 天摊薄成很小的数。
 class StatsOverviewSection extends ConsumerStatefulWidget {
   const StatsOverviewSection({
     super.key,
     required this.start,
     required this.end,
+    required this.preset,
     this.onReady,
   });
 
   final int start;
   final int end;
+  final StatsRangePreset preset;
 
   /// 数据加载完成（成功或失败）后的回调；统计页用它切换分区可见性。
   final VoidCallback? onReady;
@@ -42,11 +48,14 @@ class _OverviewData {
   final int income;
   final int prevExpense;
   final int prevIncome;
-  final double days;
+
+  /// 已发生的自然日数（日均分母）。
+  final int days;
 }
 
 class _OverviewSectionState extends ConsumerState<StatsOverviewSection>
-    with StatsSectionRefresh,
+    with
+        StatsSectionRefresh,
         AutomaticKeepAliveClientMixin<StatsOverviewSection> {
   /// 保活：TabBarView 的 PageView 未开 allowImplicitScrolling（cacheExtent=0），
   /// 不保活时切走即 dispose、切回重新查库重建图表。保活后切回直接复用数据，
@@ -85,26 +94,26 @@ class _OverviewSectionState extends ConsumerState<StatsOverviewSection>
 
   Future<_OverviewData> _load() async {
     final repo = ref.read(billRepoProvider);
+    final window = buildPeriodWindow(widget.start, widget.end, DateTime.now());
     final expense = await repo.sumByType(
-      widget.start,
-      widget.end,
+      window.start,
+      window.end,
       BillType.expense,
     );
     final income = await repo.sumByType(
-      widget.start,
-      widget.end,
+      window.start,
+      window.end,
       BillType.income,
     );
-    // 环比：与上一段等长区间对比
-    final span = widget.end - widget.start;
+    // 环比：与上一周期的**同期**对比（日历对齐 + 只算已发生天数）。
     final prevExpense = await repo.sumByType(
-      widget.start - span,
-      widget.start,
+      window.prevStart,
+      window.prevEnd,
       BillType.expense,
     );
     final prevIncome = await repo.sumByType(
-      widget.start - span,
-      widget.start,
+      window.prevStart,
+      window.prevEnd,
       BillType.income,
     );
     return _OverviewData(
@@ -112,7 +121,7 @@ class _OverviewSectionState extends ConsumerState<StatsOverviewSection>
       income: income,
       prevExpense: prevExpense,
       prevIncome: prevIncome,
-      days: span / 86400000,
+      days: window.days,
     );
   }
 
@@ -154,6 +163,8 @@ class _OverviewSectionState extends ConsumerState<StatsOverviewSection>
               income: d.income,
               prevExpense: d.prevExpense,
               prevIncome: d.prevIncome,
+              prevWord: widget.preset.prevPeriodWord,
+              days: d.days,
             ),
             const SizedBox(height: XpSpacing.l),
             _DailyCard(expense: d.expense, income: d.income, days: d.days),
@@ -216,13 +227,15 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// 环比卡：本期 vs 上一段等长区间，展示涨跌幅。
+/// 环比卡：本期 vs 上一周期同期，展示涨跌幅。
 class _CompareCard extends StatelessWidget {
   const _CompareCard({
     required this.expense,
     required this.income,
     required this.prevExpense,
     required this.prevIncome,
+    required this.prevWord,
+    required this.days,
   });
 
   final int expense;
@@ -230,13 +243,32 @@ class _CompareCard extends StatelessWidget {
   final int prevExpense;
   final int prevIncome;
 
+  /// 上一周期的人话称呼（上周 / 上月 / 去年 …）。
+  final String prevWord;
+
+  /// 已发生天数（口径说明用）。
+  final int days;
+
   @override
   Widget build(BuildContext context) {
+    final muted = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     return XpCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('环比对比', style: Theme.of(context).textTheme.titleSmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '与$prevWord同期对比',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Text('同期 $days 天', style: muted),
+            ],
+          ),
           const SizedBox(height: XpSpacing.m),
           _row(context, '支出', expense, prevExpense, upIsGood: false),
           const SizedBox(height: XpSpacing.s),
@@ -277,7 +309,7 @@ class _CompareCard extends StatelessWidget {
         ),
         Text(
           pct == null
-              ? '上期 $label 无数据'
+              ? '$prevWord同期无$label'
               : '$arrow ${pct.abs().toStringAsFixed(1)}%',
           style: Theme.of(
             context,
@@ -298,17 +330,17 @@ class _DailyCard extends StatelessWidget {
 
   final int expense;
   final int income;
-  final double days;
+  final int days;
 
   @override
   Widget build(BuildContext context) {
-    final d = days > 0 ? days : 1.0;
+    final d = days > 0 ? days : 1;
     return XpCard(
       child: Row(
         children: [
           _cell(context, '日均支出', formatYuan((expense / d).round())),
           _cell(context, '日均收入', formatYuan((income / d).round())),
-          _cell(context, '统计天数', days.toStringAsFixed(0)),
+          _cell(context, '统计天数', '$days'),
         ],
       ),
     );

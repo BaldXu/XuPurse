@@ -265,7 +265,7 @@ class BillRepository {
     return row.data['t'] as int?;
   }
 
-  /// 时间段内按标签汇总金额（统计页标签分区；不含转账；不含「不计入收支」）。
+  /// 时间段内按标签汇总金额（AI 摘要 / 年度报告按标签排行用；不含转账；不含「不计入收支」）。
   /// 支出按净额（扣退款）汇总。
   Future<List<({String tagId, int amount})>> sumByTagInRange(
     int start,
