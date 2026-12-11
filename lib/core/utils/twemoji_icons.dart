@@ -183,6 +183,18 @@ const Map<String, String> twemojiIconRegistry = {
   'screen_rotation': tw.Twemoji.mobile_phone_with_arrow,
   // 记录位置：红色圆头图钉
   'place': tw.Twemoji.round_pushpin,
+
+  // 自动记账（2026-12-11 补登记：入口图标与页内能力状态行）
+  // 自动记账：机器人脸（与 AI 的 robot 区分开）
+  'auto_mode': tw.Twemoji.robot_face,
+  // 无障碍权限：通用无障碍标志（蓝底轮椅）
+  'accessibility': tw.Twemoji.wheelchair_symbol,
+  // 服务状态：卫星天线 = 信号/连接
+  'sensors': tw.Twemoji.satellite_antenna,
+  // 最近一次捕获：秒表 = 时间点
+  'schedule': tw.Twemoji.stopwatch,
+  // 最近一次未生成（被跳过）：禁止标志
+  'filter_alt_off': tw.Twemoji.prohibited,
 };
 
 /// Material Icons → 语义名映射（界面图标，值复用 [twemojiIconRegistry] 的键）。
@@ -314,4 +326,13 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.grid_view_outlined: 'filter', // 「更多功能」宫格入口
   Icons.call_made: 'north_east',
   Icons.call_received: 'south_west',
+
+  // 自动记账：入口（我的页功能宫格 / 帮助中心）与页面能力状态行（2026-12-11 补登记）
+  Icons.auto_mode: 'auto_mode',
+  Icons.auto_mode_outlined: 'auto_mode',
+  Icons.accessibility_new: 'accessibility',
+  Icons.sensors: 'sensors',
+  Icons.schedule: 'schedule',
+  Icons.filter_alt_off_outlined: 'filter_alt_off',
+  Icons.filter_alt_off: 'filter_alt_off',
 };
