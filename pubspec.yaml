@@ -92,6 +92,8 @@ flutter:
   # 应用品牌图标（assets/icon/icon.png）：应用信息页固定展示，不参与图标包切换。
   assets:
     - assets/icon/
+    # 品牌图标（真实品牌的彩色 SVG，不参与图标包切换）；新增品牌丢文件即可。
+    - assets/brand_icons/
 
   # 液态玻璃的光学着色器（P1 验证中）。
   shaders:

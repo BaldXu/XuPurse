@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/brand/brand_registry.dart';
 import '../../state/icon_pack_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_card.dart';
 import '../widgets/xp_snack.dart';
+import 'brand_icon_gallery_page.dart';
 import '../tokens/design_tokens.dart';
 
 /// 图标选择页：展示全部图标包，选择后点右上角「确认」应用，整个 App 刷新图标。
@@ -93,6 +96,28 @@ class _IconSettingsPageState extends ConsumerState<IconSettingsPage>
             ),
             const SizedBox(height: XpSpacing.l),
           ],
+          Text('品牌图标', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: XpSpacing.xs),
+          Text(
+            '支付宝、美团、ChatGPT 等真实品牌的彩色图标。与上面的图标包无关，'
+            '不随图标包切换变化，也不参与主题染色。',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          XpCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.apps, color: scheme.primary),
+              title: const Text('品牌图标库'),
+              subtitle: Text('${brandIconList.length} 个品牌 · 浏览与检索'),
+              trailing: const Icon(Icons.chevron_right, size: 20),
+              onTap: () => Navigator.of(context).push(
+                XpRoute<void>(builder: (_) => const BrandIconGalleryPage()),
+              ),
+            ),
+          ),
         ],
       ),
     );

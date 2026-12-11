@@ -18,7 +18,7 @@ import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
-import 'account_form_sheet.dart';
+import 'account_form_page.dart';
 import 'bookkeeping_page.dart';
 
 /// 账户详情：顶部账户 Hero（余额大金额 tabular）→ 调账/快照入口 →
@@ -58,7 +58,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
           IconButton(
             tooltip: '编辑',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => AccountFormSheet.show(context, account: current),
+            onPressed: () => AccountFormPage.push(context, account: current),
           ),
           IconButton(
             tooltip: '删除',

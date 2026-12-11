@@ -19,7 +19,7 @@ import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_skeleton.dart';
 import 'account_detail_page.dart';
-import 'account_form_sheet.dart';
+import 'account_form_page.dart';
 import 'account_manage_page.dart';
 import 'trend_page.dart';
 
@@ -65,7 +65,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
         IconButton(
           tooltip: '新建账户',
           icon: const Icon(Icons.add),
-          onPressed: () => AccountFormSheet.show(context),
+          onPressed: () => AccountFormPage.push(context),
         ),
       ],
     );

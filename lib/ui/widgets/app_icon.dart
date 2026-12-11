@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/brand/brand_registry.dart';
 import '../../core/utils/icons.dart';
 import '../../core/utils/twemoji_icons.dart';
 import '../../state/icon_pack_provider.dart';
 import '../../state/theme_provider.dart';
+import 'brand_icon_view.dart';
 
 /// 纯操作符号（方向/关闭/确认/更多等），设计上不参与图标包切换，
 /// 因此不计入 [AppIcon] 的未登记映射告警。
@@ -70,6 +72,10 @@ class AppIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 品牌图标（`brand:<id>`）自带品牌色，不参与图标包切换——
+    // 切换简约/twemoji 时真实品牌仍必须保持自己的颜色。
+    final brand = brandIconOf(name);
+    if (brand != null) return BrandIconView(icon: brand, size: size);
     final p = pack ?? ref.watch(iconPackProvider);
     final iconData = icon;
     if (name == null &&
