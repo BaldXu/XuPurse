@@ -177,6 +177,12 @@ const Map<String, String> twemojiIconRegistry = {
   'keyboard': tw.Twemoji.keyboard,
   'merge_type': tw.Twemoji.left_right_arrow,
   'download_done': tw.Twemoji.check_mark_button,
+
+  // 偏好设置 / 位置（2026-12-11 补登记）
+  // 屏幕旋转：手机 + 转向箭头，语义最贴近「跟随系统旋转」
+  'screen_rotation': tw.Twemoji.mobile_phone_with_arrow,
+  // 记录位置：红色圆头图钉
+  'place': tw.Twemoji.round_pushpin,
 };
 
 /// Material Icons → 语义名映射（界面图标，值复用 [twemojiIconRegistry] 的键）。
@@ -299,6 +305,12 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.keyboard_alt_outlined: 'keyboard',
   Icons.merge_type: 'merge_type',
   Icons.download_done: 'download_done',
+
+  // 偏好设置：跟随系统旋转 / 记录位置（2026-12-11 补登记）
+  Icons.screen_rotation_outlined: 'screen_rotation',
+  Icons.screen_rotation: 'screen_rotation',
+  Icons.place_outlined: 'place',
+  Icons.place: 'place',
   Icons.grid_view_outlined: 'filter', // 「更多功能」宫格入口
   Icons.call_made: 'north_east',
   Icons.call_received: 'south_west',
