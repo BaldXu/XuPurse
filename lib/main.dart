@@ -169,6 +169,9 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(currentThemeProvider);
+    // 常驻订阅「无障碍权限被关」：不打开动态中心也要能发状态栏提醒 / 生成待办。
+    // 用 listen 而不是 watch：状态变化只需通知，不必重建整个 MaterialApp。
+    ref.listen(autoCapturePermissionLossProvider, (previous, next) {});
     // 暗色主题是独立预设(preset_dark):系统暗色时生效它的配置;
     // 用户自定义主题只在浅色模式生效,不参与暗色(已决策)。
     final dark = theme.isDark;

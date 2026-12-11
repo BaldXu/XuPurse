@@ -17,6 +17,7 @@ class ActivitySources {
     this.sessionEvents = const [],
     this.recurringEvents = const [],
     this.captureEvents = const [],
+    this.capturePermissionLostAt,
   });
 
   /// 上次自动/手动定时备份的失败原因（null/空 = 当前没有失败）。
@@ -39,6 +40,12 @@ class ActivitySources {
 
   /// 自动记账待确认候选投影出的消息（来自账本库，确认/取消后自动消失）。
   final List<ActivityMessage> captureEvents;
+
+  /// 「无障碍权限被关」的发生时间（毫秒）。null = 权限正常（或自动记账没开）。
+  ///
+  /// 只有「用户开着自动记账、但系统里的无障碍权限被关掉」才成立：用户自己
+  /// 在 App 内关掉自动记账不算，那种情况不该再打扰他。
+  final int? capturePermissionLostAt;
 }
 
 /// 聚合出当前应展示的消息：同 id 去重（先到先得）、时间倒序。
@@ -92,6 +99,23 @@ List<ActivityMessage> aggregateActivity(ActivitySources sources) {
 
   for (final message in sources.captureEvents) {
     byId.putIfAbsent(message.id, () => message);
+  }
+
+  final permissionLostAt = sources.capturePermissionLostAt;
+  if (permissionLostAt != null && permissionLostAt > 0) {
+    final message = ActivityMessage(
+      id: kAutoCapturePermissionTodoId,
+      type: 'autoCapturePermissionLost',
+      category: ActivityCategory.pending,
+      title: '自动记账已暂停：无障碍权限被关闭',
+      body:
+          '系统里的无障碍权限被关掉了，自动记账不会再识别支付页面。'
+          '点「去处理」重新开启；开启后这条待办会自动消失。',
+      time: permissionLostAt,
+      related: const ActivityRelated('autoCapturePermission'),
+      searchParts: const ['自动记账', '无障碍', '辅助权限', '权限', '暂停', '关闭'],
+    );
+    byId[message.id] = message;
   }
 
   final list = byId.values.toList()..sort((a, b) => b.time.compareTo(a.time));

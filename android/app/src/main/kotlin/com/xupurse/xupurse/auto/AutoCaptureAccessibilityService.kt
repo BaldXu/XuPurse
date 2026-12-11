@@ -3,14 +3,17 @@ package com.xupurse.xupurse.auto
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import org.json.JSONArray
@@ -38,6 +41,59 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         @Volatile
         var connected: Boolean = false
             private set
+
+        /**
+         * 无障碍「权限」是否已开（与「服务是否连接」是两件事）。
+         *
+         * 不能用服务生命周期判断：进程被杀后服务不再连接，但权限仍然是开着的。
+         * 先查系统已启用列表，再用 Settings.Secure 的字符串兜底——部分 ROM 的
+         * getEnabledAccessibilityServiceList 只返回「已绑定」的服务。
+         *
+         * 前台服务启动前必须先过这一关：权限没了还挂常驻通知，会让用户误以为
+         * 自动记账还在工作。
+         */
+        fun isPermissionEnabled(context: Context): Boolean {
+            val expected = AutoCaptureAccessibilityService::class.java.name
+            try {
+                val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                val services = am?.getEnabledAccessibilityServiceList(
+                    AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+                )
+                if (services != null) {
+                    for (info in services) {
+                        val si = info.resolveInfo?.serviceInfo ?: continue
+                        if (si.packageName == context.packageName &&
+                            sameServiceClass(si.name, expected)
+                        ) {
+                            return true
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // 继续走 Settings.Secure 兜底
+            }
+            return try {
+                val raw = Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                ) ?: return false
+                raw.split(':').any { entry ->
+                    val parts = entry.split('/')
+                    parts.size == 2 &&
+                        parts[0] == context.packageName &&
+                        sameServiceClass(parts[1], expected)
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        /** 允许 `.AutoCaptureXxx` 简写与全限定名两种写法（不同 ROM 写法不一致）。 */
+        private fun sameServiceClass(actual: String?, expected: String): Boolean {
+            if (actual == null) return false
+            if (actual == expected) return true
+            return actual.substringAfterLast('.') == expected.substringAfterLast('.')
+        }
 
         /** 最近一次收到目标应用事件的时间（心跳，仅用于状态页展示）。 */
         @Volatile

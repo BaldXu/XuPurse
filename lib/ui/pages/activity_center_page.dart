@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -5,6 +6,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/auto_capture/auto_capture_platform.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
@@ -187,6 +189,8 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         }
       case 'bill':
         await _openBill(related.id);
+      case 'autoCapturePermission':
+        await _goAccessibilitySettings();
     }
   }
 
@@ -437,6 +441,56 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         .dismissSystemNotification(entry.id);
   }
 
+  // ---------- 无障碍权限被关的待办（去处理 / 不处理） ----------
+
+  /// 「去处理」：跳系统无障碍设置，回到 App 后复查权限。
+  ///
+  /// 返回 true = 权限已经拿到（待办会随状态源自动消失，调用方据此收起浮层）。
+  Future<bool> _goAccessibilitySettings() async {
+    final opened = await AutoCapturePlatform.openAccessibilitySettings();
+    if (!mounted) return false;
+    if (!opened) {
+      showXpSnack(context, '打不开系统设置，请手动到「设置 → 无障碍」里开启', error: true);
+      return false;
+    }
+    // 系统设置是外部 Activity：等 App 回到前台再查，别在离开前抢跑。
+    if (!await _waitForResume()) return false;
+    if (!mounted) return false;
+    final regained = await _refreshCaptureStatus();
+    if (!mounted) return false;
+    if (regained) {
+      showXpSnack(context, '无障碍权限已开启，自动记账恢复运行');
+    }
+    return regained;
+  }
+
+  /// 等下一次「App 回到前台」（最长 3 分钟，超时按未返回处理）。
+  Future<bool> _waitForResume() {
+    final completer = Completer<bool>();
+    late final _AppResumeWaiter waiter;
+    waiter = _AppResumeWaiter(() {
+      if (!completer.isCompleted) completer.complete(true);
+    });
+    WidgetsBinding.instance.addObserver(waiter);
+    return completer.future
+        .timeout(const Duration(minutes: 3), onTimeout: () => false)
+        .whenComplete(() => WidgetsBinding.instance.removeObserver(waiter));
+  }
+
+  /// 从系统设置回来后刷新原生权限/服务状态（顺带按权限启停前台服务）。
+  /// 返回权限是否已经拿到。
+  Future<bool> _refreshCaptureStatus() async {
+    await ref.read(autoCaptureControllerProvider).sync();
+    if (!mounted) return false;
+    try {
+      final status = await ref.refresh(autoCaptureStatusProvider.future);
+      return status.permissionEnabled;
+    } catch (_) {
+      // 原生通道异常时保持现状，不弹错。
+      return false;
+    }
+  }
+
   Future<void> _markAllRead(List<ActivityEntry> entries) async {
     if (entries.isEmpty) return;
     await ref
@@ -481,6 +535,15 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         onOpenRelated: (entry) {
           Navigator.of(dialogContext).pop();
           _open(entry);
+        },
+        // 无障碍权限待办的「去处理」：跳系统设置；权限拿到后待办已消失，
+        // 顺手把卡包收起，别留一张已失效的卡。
+        onGoSettings: (entry) async {
+          final regained = await _goAccessibilitySettings();
+          if (!regained) return;
+          // 权限拿到后待办已消失：收起卡包，别留一张失效的卡。
+          if (!dialogContext.mounted) return;
+          Navigator.of(dialogContext).pop();
         },
         onMarkDone: (entry) async {
           await _markDone(entry);
@@ -1059,6 +1122,7 @@ class _CardPackOverlay extends StatefulWidget {
     required this.entries,
     required this.onTapEntry,
     required this.onOpenRelated,
+    required this.onGoSettings,
     required this.onMarkDone,
     required this.onClosed,
   });
@@ -1070,6 +1134,9 @@ class _CardPackOverlay extends StatefulWidget {
 
   /// 展开行里的「查看关联事项」：关闭浮层并跳转。
   final ValueChanged<ActivityEntry> onOpenRelated;
+
+  /// 展开行里的「去处理」（无障碍权限待办）：跳系统设置，不关闭浮层。
+  final Future<void> Function(ActivityEntry) onGoSettings;
 
   final Future<void> Function(ActivityEntry) onMarkDone;
   final VoidCallback onClosed;
@@ -1268,6 +1335,7 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
         final removing = _removing.contains(entry.id);
         final expanded = _expandedId == entry.id;
         final targetHeight = expanded ? _cardH + _expandedExtra : _cardH;
+        final isPermission = entry.message.type == 'autoCapturePermissionLost';
 
         return AnimatedSize(
           duration: _reorderMs,
@@ -1288,7 +1356,11 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
                         // 单击即展开操作行（再次单击收起）
                         onTap: () => _toggleExpand(entry),
                         onLongPress: null,
-                        onOpenRelated: entry.message.related == null
+                        actionLabel: isPermission ? '去处理' : '查看关联',
+                        doneLabel: isPermission ? '不处理' : '标记已处理',
+                        onOpenRelated: isPermission
+                            ? () => widget.onGoSettings(entry)
+                            : entry.message.related == null
                             ? null
                             : () => widget.onOpenRelated(entry),
                         onMarkDone: () => _markDone(entry),
@@ -1344,6 +1416,8 @@ class _PackCard extends StatelessWidget {
     required this.onLongPress,
     required this.onOpenRelated,
     required this.onMarkDone,
+    this.actionLabel = '查看关联',
+    this.doneLabel = '标记已处理',
   });
 
   final ActivityEntry entry;
@@ -1351,9 +1425,13 @@ class _PackCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  /// 展开行里的「查看关联事项」。
+  /// 展开行里的「查看关联事项」（无障碍权限待办做成「去处理」）。
   final VoidCallback? onOpenRelated;
   final VoidCallback? onMarkDone;
+
+  /// 主操作 / 次要操作的按钮文案（按待办类型定制）。
+  final String actionLabel;
+  final String doneLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1489,7 +1567,7 @@ class _PackCard extends StatelessWidget {
                                   padding: EdgeInsets.zero,
                                   textStyle: textTheme.labelLarge,
                                 ),
-                                child: const Text('查看关联'),
+                                child: Text(actionLabel),
                               ),
                             ),
                             const SizedBox(width: XpSpacing.s),
@@ -1498,7 +1576,7 @@ class _PackCard extends StatelessWidget {
                             child: FilledButton.tonalIcon(
                               onPressed: onMarkDone,
                               icon: const Icon(Icons.task_alt, size: 16),
-                              label: const Text('标记已处理'),
+                              label: Text(doneLabel),
                               style: FilledButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
                                 padding: EdgeInsets.zero,
@@ -1558,5 +1636,17 @@ class _SectionLabel extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// 等 App 回到前台的一次性监听（跳系统无障碍设置后复查权限用）。
+class _AppResumeWaiter with WidgetsBindingObserver {
+  _AppResumeWaiter(this._onResume);
+
+  final VoidCallback _onResume;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _onResume();
   }
 }

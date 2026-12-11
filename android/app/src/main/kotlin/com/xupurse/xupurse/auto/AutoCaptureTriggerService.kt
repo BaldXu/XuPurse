@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.xupurse.xupurse.MainActivity
 import com.xupurse.xupurse.R
 
@@ -51,8 +52,17 @@ class AutoCaptureTriggerService : Service() {
         @Volatile
         private var running: Boolean = false
 
-        /** 启动前台服务；App 不在前台时启动会失败，调用方负责在合适时机调用。 */
+        /**
+         * 启动前台服务；App 不在前台时启动会失败，调用方负责在合适时机调用。
+         *
+         * 启动前必须先检查权限：**没有无障碍权限就绝不显示这个常驻通知**
+         * （服务本身没意义，挂着只会让用户以为自动记账还在工作）；
+         * 通知权限没开同样不启动（Android 13+ 常驻通知会被系统隐藏）。
+         */
         fun start(context: Context) {
+            if (!AutoCaptureStore.isEnabled(context)) return
+            if (!AutoCaptureAccessibilityService.isPermissionEnabled(context)) return
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             val intent = Intent(context, AutoCaptureTriggerService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -236,6 +246,14 @@ class AutoCaptureTriggerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 权限中途被关（或 START_STICKY 被系统拉起时开关已关）：直接结束，
+        // 别把「自动记账正在工作」的常驻通知留在状态栏上。
+        if (!AutoCaptureStore.isEnabled(this) ||
+            !AutoCaptureAccessibilityService.isPermissionEnabled(this)
+        ) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         running = true
         startAsForeground()
         return START_STICKY

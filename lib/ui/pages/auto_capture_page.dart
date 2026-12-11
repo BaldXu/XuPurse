@@ -45,17 +45,30 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
-  /// 总开关：打开时申请通知权限并启动状态栏「一键识别」前台服务。
+  /// 总开关：打开时申请通知权限；通知权限 + 无障碍权限都在才启动状态栏
+  /// 「一键识别」前台服务（缺无障碍权限时不显示常驻通知，改由动态中心待办提醒）。
   Future<void> _toggle(bool value) async {
     final granted = await ref
         .read(autoCaptureSettingsProvider.notifier)
         .setEnabled(value);
-    if (!mounted || !value || granted) return;
-    showXpSnack(
-      context,
-      '没有通知权限：状态栏一键识别不可用，可到系统设置里给 XuPurse 打开通知',
-      error: true,
-    );
+    if (!mounted || !value) return;
+    if (!granted) {
+      showXpSnack(
+        context,
+        '没有通知权限：状态栏一键识别不可用，可到系统设置里给 XuPurse 打开通知',
+        error: true,
+      );
+      return;
+    }
+    var permissionOn = true;
+    try {
+      final status = await ref.refresh(autoCaptureStatusProvider.future);
+      permissionOn = status.permissionEnabled;
+    } catch (_) {
+      // 原生通道异常时别拦提示。
+    }
+    if (!mounted || permissionOn) return;
+    showXpSnack(context, '无障碍权限未开启：状态栏一键识别暂不可用，动态中心里有待办提醒');
   }
 
   Future<void> _sync() async {

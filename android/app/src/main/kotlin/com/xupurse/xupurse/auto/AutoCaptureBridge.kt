@@ -1,12 +1,9 @@
 package com.xupurse.xupurse.auto
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -90,7 +87,7 @@ class AutoCaptureBridge(
         }
         return mapOf(
             "enabled" to AutoCaptureStore.isEnabled(activity),
-            "permissionEnabled" to accessibilityPermissionEnabled(),
+            "permissionEnabled" to AutoCaptureAccessibilityService.isPermissionEnabled(activity),
             "serviceConnected" to AutoCaptureAccessibilityService.connected,
             "targets" to AutoCaptureStore.targets(activity),
             "queueSize" to AutoCaptureStore.size(activity),
@@ -109,51 +106,11 @@ class AutoCaptureBridge(
     }
 
     /**
-     * 无障碍「权限」是否已开。
-     *
-     * 不能用服务生命周期判断：进程被杀后服务不再连接，但权限仍然是开着的。
-     * 这里查系统已启用列表，再用 Settings.Secure 的字符串兜底——部分 ROM 的
-     * getEnabledAccessibilityServiceList 只返回「已绑定」的服务。
+     * 无障碍「权限」是否已开（判断逻辑在 [AutoCaptureAccessibilityService]，
+     * 前台服务启动前也要用同一份判断）。
      */
-    private fun accessibilityPermissionEnabled(): Boolean {
-        try {
-            val am = activity.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            val services = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            if (services != null) {
-                for (info in services) {
-                    val si = info.resolveInfo?.serviceInfo ?: continue
-                    if (si.packageName == activity.packageName &&
-                        sameServiceClass(si.name, AutoCaptureAccessibilityService::class.java.name)
-                    ) {
-                        return true
-                    }
-                }
-            }
-        } catch (_: Throwable) {
-            // 继续走 Settings.Secure 兜底
-        }
-        return try {
-            val raw = Settings.Secure.getString(
-                activity.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            ) ?: return false
-            raw.split(':').any { entry ->
-                val parts = entry.split('/')
-                parts.size == 2 &&
-                    parts[0] == activity.packageName &&
-                    sameServiceClass(parts[1], AutoCaptureAccessibilityService::class.java.name)
-            }
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    /** 允许 `.AutoCaptureXxx` 简写与全限定名两种写法（不同 ROM 写法不一致）。 */
-    private fun sameServiceClass(actual: String?, expected: String): Boolean {
-        if (actual == null) return false
-        if (actual == expected) return true
-        return actual.substringAfterLast('.') == expected.substringAfterLast('.')
-    }
+    private fun accessibilityPermissionEnabled(): Boolean =
+        AutoCaptureAccessibilityService.isPermissionEnabled(activity)
 
     private fun openAccessibilitySettings(): Boolean = try {
         activity.startActivity(

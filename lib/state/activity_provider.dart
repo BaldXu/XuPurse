@@ -17,6 +17,7 @@ import '../data/database/app_database.dart';
 import '../domain/activity/activity_aggregator.dart';
 import '../domain/activity/activity_message.dart';
 import '../domain/auto_capture/auto_capture_activity.dart';
+import '../domain/auto_capture/auto_capture_models.dart';
 import '../domain/recurring/recurring_activity.dart';
 import 'auto_backup_provider.dart';
 import 'auto_capture_provider.dart';
@@ -170,6 +171,28 @@ class ActivityFlagsNotifier extends Notifier<ActivityFlags> {
     await prefs.setStringList(ActivityKeys.readIds, state.readIds.toList());
   }
 
+  /// 清掉某条动态的「已处理 / 已推送」标记（状态源恢复后调用）。
+  ///
+  /// 用途：像「无障碍权限被关」这种固定 id 的待办，用户点过「不处理」后
+  /// 标记会永久留着；权限恢复时清一次，下次再被关掉才能重新提醒。
+  Future<void> resetFlags(String id) async {
+    final done = [
+      for (final e in state.doneIds)
+        if (e != id) e,
+    ];
+    final pushed = [
+      for (final e in state.pushSent)
+        if (e != id) e,
+    ];
+    final doneChanged = done.length != state.doneIds.length;
+    final pushedChanged = pushed.length != state.pushSent.length;
+    if (!doneChanged && !pushedChanged) return;
+    state = state.copyWith(doneIds: done.toSet(), pushSent: pushed);
+    final prefs = await ActivityPrefs.resolve();
+    if (doneChanged) await prefs.setStringList(ActivityKeys.doneIds, done);
+    if (pushedChanged) await prefs.setStringList(ActivityKeys.pushSent, pushed);
+  }
+
   /// 一键全部已读。
   Future<void> markAllRead(Iterable<String> ids) async {
     final next = _appendCapped(
@@ -263,6 +286,69 @@ class ActivitySessionNotifier extends Notifier<List<ActivityMessage>> {
   }
 }
 
+// ---------- 自动记账：无障碍权限被关的待办 ----------
+
+/// 「无障碍权限被系统关掉」的状态：null = 正常；非 null = 丢失时刻（毫秒）。
+///
+/// 成不成立的判定条件（**都要满足**）：
+/// 1. 用户在 App 内**开着**自动记账（`auto_capture_enabled`）；
+/// 2. 系统里的无障碍权限确实是关的（原生 `status.permissionEnabled == false`）。
+///
+/// 用户自己在 App 里关掉自动记账不算权限丢失，不该再冒待办/通知。
+final autoCapturePermissionLossProvider =
+    NotifierProvider<AutoCapturePermissionLossNotifier, int?>(
+      AutoCapturePermissionLossNotifier.new,
+    );
+
+class AutoCapturePermissionLossNotifier extends Notifier<int?> {
+  @override
+  int? build() {
+    // 状态源 = 原生状态（启动 / 回前台 / 进自动记账页 / 从系统设置返回时刷新）。
+    ref.listen(autoCaptureStatusProvider, (previous, next) {
+      final status = next.valueOrNull;
+      if (status == null) return;
+      unawaited(_apply(status));
+    });
+    // 监听建立前状态可能已经就绪（provider 被缓存），补一次判定。
+    final cached = ref.read(autoCaptureStatusProvider).valueOrNull;
+    if (cached != null) {
+      unawaited(Future<void>.microtask(() => _apply(cached)));
+    }
+    return null;
+  }
+
+  Future<void> _apply(AutoCaptureStatus status) async {
+    final enabled = ref.read(autoCaptureSettingsProvider).enabled;
+    if (!status.supported || !enabled) {
+      state = null;
+      return;
+    }
+    if (status.permissionEnabled) {
+      final wasLost = state != null;
+      state = null;
+      // 权限恢复正常：清掉「不处理 / 已提醒」标记，否则下次再被系统关掉时
+      // 会被旧的已办标记永久压住、永远不提醒（App 没运行时恢复也一样要清）。
+      await ref
+          .read(activityFlagsProvider.notifier)
+          .resetFlags(kAutoCapturePermissionTodoId);
+      if (wasLost) {
+        // 待办已经随状态消失，状态栏那条提醒也一起撤掉。
+        await ref
+            .read(activityPushControllerProvider)
+            .dismissSystemNotification(kAutoCapturePermissionTodoId);
+      }
+      return;
+    }
+    if (state != null) return;
+    state = DateTime.now().millisecondsSinceEpoch;
+    // 没有无障碍权限就不启动前台服务（见 AutoCaptureNotifier.ensureTrigger），
+    // 改由状态栏通知 + App 内待办告诉用户。
+    await ref
+        .read(activityPushControllerProvider)
+        .notifyCapturePermissionLost();
+  }
+}
+
 // ---------- 聚合列表与计数 ----------
 
 /// 当前应展示的动态（已读状态已合并；已处理的不出现）。
@@ -277,6 +363,9 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   // 自动记账：候选表就是事实来源，pending 行投影成待办，确认/取消后自动消失。
   final captureDrafts =
       ref.watch(autoCapturePendingProvider).value ?? const <AutoCaptureDraft>[];
+  // 无障碍权限被关：只在「用户开着自动记账、权限确实没了」时才投影成待办。
+  final captureEnabled = ref.watch(autoCaptureSettingsProvider).enabled;
+  final permissionLostAt = ref.watch(autoCapturePermissionLossProvider);
 
   final messages = aggregateActivity(
     ActivitySources(
@@ -292,6 +381,7 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
       sessionEvents: session,
       recurringEvents: buildRecurringMessages(recurring),
       captureEvents: buildAutoCaptureMessages(captureDrafts),
+      capturePermissionLostAt: captureEnabled ? permissionLostAt : null,
     ),
   );
 
@@ -535,10 +625,33 @@ class ActivityPushController {
     );
   }
 
+  /// 「无障碍权限被系统关掉」的状态栏提醒。
+  ///
+  /// 与普通动态推送的区别：**不受「状态栏提醒」总开关约束**——原本常驻状态栏
+  /// 的「一键识别」前台服务正是因为这个权限才存在，它被关掉等于功能静默失效；
+  /// 只要用户开着自动记账且授了通知权限，就必须让他知道。同一次丢失只提醒
+  /// 一次（已推送标记在权限恢复时清掉，下次再关会重新提醒）。
+  Future<void> notifyCapturePermissionLost() async {
+    final flags = _ref.read(activityFlagsProvider);
+    if (flags.pushSent.contains(kAutoCapturePermissionTodoId)) return;
+    if (!await NotificationPermission.isGranted()) return;
+    await LocalNotificationPlatform.show(
+      id: activityPushIdOf(kAutoCapturePermissionTodoId),
+      title: '自动记账已暂停：无障碍权限被关闭',
+      body: '打开 XuPurse 点「去处理」重新开启；开了自动记账才会提醒你这件事。',
+      category: ActivityCategory.pending,
+      payload: kAutoCapturePermissionTodoId,
+    );
+    await _ref.read(activityFlagsProvider.notifier).markPushed([
+      kAutoCapturePermissionTodoId,
+    ]);
+  }
+
   /// 标记已读/已办后撤掉对应的状态栏通知，避免残留。
+  ///
+  /// 不判「状态栏提醒」总开关：无障碍权限提醒那条是绕过总开关发的，关闭时
+  /// 同样要能撤掉（对没发过的 id 调用 cancel 无副作用）。
   Future<void> dismissSystemNotification(String messageId) async {
-    final settings = _ref.read(activityPushSettingsProvider);
-    if (!settings.enabled) return;
     await LocalNotificationPlatform.cancel(activityPushIdOf(messageId));
   }
 }

@@ -73,12 +73,25 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
     await pushConfig();
     if (!value) {
       await _stopTrigger();
+      ref.invalidate(autoCaptureStatusProvider);
       return true;
     }
     if (!NotificationPermission.supported) return false;
     final granted = await NotificationPermission.request();
-    if (granted) await _startTrigger();
+    // 前台服务要同时满足「通知权限 + 无障碍权限」，由 ensureTrigger 统一判定。
+    if (granted) await ensureTrigger();
+    ref.invalidate(autoCaptureStatusProvider);
     return granted;
+  }
+
+  /// 无障碍权限是否真的开着（决定能不能启动前台服务）。
+  Future<bool> _accessibilityGranted() async {
+    try {
+      final status = await AutoCapturePlatform.status();
+      return status.supported && status.permissionEnabled;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _startTrigger() async {
@@ -97,12 +110,29 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
     }
   }
 
-  /// 启动补齐：开关开着且已授权通知 → 确保状态栏「一键识别」服务在跑。
+  /// 按当前权限状态启停状态栏「一键识别」前台服务。
+  ///
+  /// 启动 / 回前台 / 从系统设置返回时都会调用：
+  /// - 通知权限被拒 → 不启动（也没法显示常驻通知）；
+  /// - **无障碍权限被关 → 不启动，并把已在跑的服务停掉**：服务本身没意义，
+  ///   常驻通知还会让用户误以为自动记账还在工作。此时由动态中心的
+  ///   「无障碍权限被关闭」待办 + 状态栏提醒接管（见 activity_provider）。
   Future<void> ensureTrigger() async {
-    if (!state.enabled) return;
+    if (!state.enabled) {
+      await _stopTrigger();
+      return;
+    }
     if (!NotificationPermission.supported) return;
     try {
-      if (await NotificationPermission.isGranted()) await _startTrigger();
+      if (!await NotificationPermission.isGranted()) {
+        await _stopTrigger();
+        return;
+      }
+      if (await _accessibilityGranted()) {
+        await _startTrigger();
+      } else {
+        await _stopTrigger();
+      }
     } catch (_) {
       // 忽略
     }
@@ -184,6 +214,9 @@ class AutoCaptureController {
     } catch (_) {
       // 非 Android 平台（Web/桌面）没有通道，静默跳过。
     }
+    // 每次同步都按权限复核一次前台服务：无障碍被关 → 不启动/停掉，
+    // 权限恢复（用户从系统设置回来）→ 自动恢复常驻通知。
+    await _ref.read(autoCaptureSettingsProvider.notifier).ensureTrigger();
     if (!settings.enabled) {
       _ref.invalidate(autoCaptureStatusProvider);
       return AutoCaptureSyncResult.empty;

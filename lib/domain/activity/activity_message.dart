@@ -43,6 +43,13 @@ extension ActivityCategoryX on ActivityCategory {
 /// 业务处理状态。与「读没读」完全独立：打开消息只置已读，不置已处理。
 enum ActivityStatus { open, done, dismissed }
 
+/// 「自动记账的无障碍权限被系统关掉」这条待办的稳定指纹。
+///
+/// 固定 id（不随时间变化）才能让「不处理」的已办标记在重启后继续生效；
+/// 而权限恢复时会把这条的已办/已推送标记清掉，所以下次再被关掉仍会提醒。
+const String kAutoCapturePermissionTodoId =
+    'autoCapturePermission:accessibility';
+
 /// 关联的业务对象（可空；对象已删除时 UI 降级展示，不崩不跳）。
 class ActivityRelated {
   const ActivityRelated(this.type, [this.id]);
@@ -111,8 +118,7 @@ class ActivityEntry {
   ActivityCategory get category => message.category;
 
   /// 业务状态：已处理优先于消息自带状态。
-  ActivityStatus get status =>
-      done ? ActivityStatus.done : message.status;
+  ActivityStatus get status => done ? ActivityStatus.done : message.status;
 
   int get time => message.time;
   String get id => message.id;
