@@ -5,8 +5,8 @@
   能力边界（刻意收窄）：
   - 只声明三种事件：窗口切换（主力）、窗口内容变化（用于 debounce 计时，
     不逐条处理）、多窗口变化。
-  - 不声明 canTakeScreenshot：OCR 属于后续阶段，届时再单独评估与授权，
-    避免服务在系统设置里显示用不到的能力。
+  - canTakeScreenshot：状态栏「一键识别」需要用无障碍截图做 OCR。
+    只由用户点通知主动触发，不做后台自动截图。
   - packageNames 不写死：运行时按用户在 App 内启用的目标应用动态设置
     （见 AutoCaptureAccessibilityService.applyTargets），未启用的应用
     系统层就不会投递事件。
@@ -24,6 +24,7 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:description="@string/auto_capture_service_desc"
     android:isAccessibilityTool="true"
     android:notificationTimeout="200"

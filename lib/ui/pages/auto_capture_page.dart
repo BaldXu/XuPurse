@@ -8,6 +8,7 @@
 /// 采集本身由原生无障碍服务完成，页面不参与采集。
 library;
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +19,7 @@ import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../state/auto_capture_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/auto_capture_confirm_sheet.dart';
+import 'auto_capture_result_page.dart';
 import 'help/auto_capture_help_page.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
@@ -42,6 +43,19 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     super.initState();
     // 进页面先同步一次原生队列（用户可能刚从微信/支付宝切过来）。
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  /// 总开关：打开时申请通知权限并启动状态栏「一键识别」前台服务。
+  Future<void> _toggle(bool value) async {
+    final granted = await ref
+        .read(autoCaptureSettingsProvider.notifier)
+        .setEnabled(value);
+    if (!mounted || !value || granted) return;
+    showXpSnack(
+      context,
+      '没有通知权限：状态栏一键识别不可用，可到系统设置里给 XuPurse 打开通知',
+      error: true,
+    );
   }
 
   Future<void> _sync() async {
@@ -113,16 +127,12 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             child: XpParamRow(
               leadingIcon: Icons.auto_mode,
               label: '自动记账',
-              subtitle: '支付完成后生成待确认账单',
+              subtitle: '支付后自动识别，或点状态栏通知手动识别',
               showChevron: false,
-              onTap: () => ref
-                  .read(autoCaptureSettingsProvider.notifier)
-                  .setEnabled(!settings.enabled),
+              onTap: () => _toggle(!settings.enabled),
               valueWidget: Switch(
                 value: settings.enabled,
-                onChanged: (v) => ref
-                    .read(autoCaptureSettingsProvider.notifier)
-                    .setEnabled(v),
+                onChanged: _toggle,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
@@ -264,7 +274,9 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 icon: Icons.receipt_long_outlined,
                 title: '还没有待确认账单',
                 message: settings.enabled
-                    ? '在微信/支付宝完成一笔支付后回到这里看看。也可以先用下面的「模拟一条」验证链路。'
+                    ? (kReleaseMode
+                          ? '在支付宝完成一笔支付后回到这里看看。'
+                          : '在支付宝完成一笔支付后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
                     : '先打开上面的总开关，并授予无障碍权限。',
               ),
             )
@@ -288,14 +300,30 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _bullet('只读取你启用应用界面上的文字，不截屏、不联网、不上传任何内容。'),
+                _bullet('支付完成后会自动读取页面文字生成待确认账单；不联网、不上传，也不会在后台截图。'),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
+                _bullet(
+                  '识别到的账单同时会作为待办出现在「动态中心」，'
+                  '点「查看」可以编辑 / 确认 / 放弃。',
+                ),
                 _bullet('小米 / Redmi 需要允许自启动并关闭电池优化，否则服务会被杀。'),
                 _bullet(
-                  'OCR 二级识别（节点读不全时截图识别）在后续版本接入，'
-                  '开启前会单独向你确认截图授权。',
+                  '如果自动识别没触发：下拉通知栏，点「自动记账」里的「识别」按钮，'
+                  '会截一张当前页面做本地 OCR 兜底（仅点击那一刻截图）。',
                 ),
+                _bullet('OCR 只在本机识别，不保留截图、不上传。'),
                 const SizedBox(height: XpSpacing.s),
+                if (!kReleaseMode) ...[
+                  XpParamRow(
+                    leadingIcon: Icons.science_outlined,
+                    label: '模拟一条（开发用）',
+                    subtitle: '插入假候选，验证「动态中心待办 → 结果页 → 入账」',
+                    onTap: _simulateDraft,
+                  ),
+                  const XpParamDivider(
+                    indent: kXpParamDividerIndentWithLeading,
+                  ),
+                ],
                 XpParamRow(
                   leadingIcon: Icons.help_outline,
                   label: '自动记账说明',
@@ -427,9 +455,14 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
   // ---------- 动作 ----------
 
   Future<void> _openDraft(AutoCaptureDraft draft) async {
-    final handled = await AutoCaptureConfirmSheet.show(context, draft);
-    if (handled == true && mounted) {
-      showXpSnack(context, '已处理这条待确认');
+    final action = await AutoCaptureResultPage.open(context, draft.id);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case AutoCaptureResultAction.confirmed:
+      case AutoCaptureResultAction.saved:
+        showXpSnack(context, '已入账');
+      case AutoCaptureResultAction.discarded:
+        showXpSnack(context, '已放弃，未入账');
     }
   }
 
@@ -443,6 +476,12 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     );
     if (ok != true) return;
     await ref.read(autoCaptureRepoProvider).deleteById(draft.id);
+  }
+
+  Future<void> _simulateDraft() async {
+    await ref.read(autoCaptureControllerProvider).simulateDraft();
+    if (!mounted) return;
+    showXpSnack(context, '已插入一条模拟候选，去「动态中心 → 待处理」看看');
   }
 
   Future<void> _openAccessibilitySettings() async {
@@ -480,12 +519,22 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
   String _rejectLabel(String reason) => switch (reason) {
     '' => '—',
     'ok' => '已通过：生成待确认',
+    'ok_ocr' => '已通过：截图 OCR 识别',
     'ok_result_page' => '已通过：收款/转账结果页',
+    'chat_page' => '聊天/会话页（不是交易结果页）',
+    'list_page' => '列表页（整屏多笔金额，不是单笔交易）',
     'no_payment_keyword' => '不是支付页面（有金额但没有支付特征）',
     'no_amount_no_txid' => '页面没有金额/单号',
     'root_unavailable' => '读不到窗口节点',
     'empty_tree' => '页面没有可读文字',
     'cooldown' => '同一页面冷却中（已处理过）',
+    'service_not_connected' => '无障碍服务没在运行',
+    'screenshot_unsupported' => '系统版本不支持截图（需 Android 11+）',
+    'screenshot_decode_failed' => '截图解析失败',
+    'ocr_empty' => 'OCR 没识别到文字',
+    'not_target' => '当前页面不是支付宝/微信',
+    'disabled' => '自动记账已关闭',
+    _ when reason.startsWith('screenshot_failed') => '截图失败（系统限制）',
     _ => reason,
   };
 

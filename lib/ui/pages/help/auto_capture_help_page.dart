@@ -20,9 +20,10 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
   static const _steps = <String>[
     '「我的」→「功能」→「自动记账」，打开总开关',
     '点「无障碍权限」，在系统设置里找到「XuPurse 自动记账」并开启',
+    '同意通知权限：状态栏会出现「自动记账」，没自动识别时点里面的「识别」兜底',
     '小米 / Redmi 建议同时允许自启动、关闭电池优化，否则服务会被系统清理',
-    '正常付款后回到「自动记账」，识别结果会出现在「待确认」里',
-    '核对金额、收支、分类、账户后点「确认入账」，才真正写进账本',
+    '付款后识别结果会出现在「自动记账 → 待确认」和「动态中心」待办里',
+    '点「查看」核对，确认无误就入账；识别错了可以编辑，不需要就放弃',
   ];
 
   @override
@@ -40,8 +41,9 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
         ),
         children: [
           Text(
-            '自动记账只做一件事：在你付款后读出页面上的文字，生成一条'
-            '「待确认账单」。它不会自动入账，也不会把任何内容传到网上。',
+            '自动记账有两条路：付款后自动读页面文字；如果页面读不到（支付宝很多页面'
+            '是自绘的），下拉状态栏点「自动记账」里的「识别」，截一张当前页面在本地'
+            '做 OCR。两条路都只生成「待确认账单」，不会自动入账，也不会把内容传到网上。',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -87,18 +89,17 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           ),
           const SizedBox(height: XpSpacing.xl),
 
-          const HelpSectionTitle('以后可能怎么补'),
+          const HelpSectionTitle('页面读不到的时候'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.image_search_outlined,
-            title: 'OCR 截图识别（尚未接入）',
+            title: '截图 OCR（点状态栏「识别」时才截）',
             points: [
-              '思路是对「节点读不出来」的页面截图后在本地做文字识别，'
+              '对「节点读不出来」的页面截图，在手机本地做文字识别，'
                   '再把结果送进同一套解析与待确认流程',
-              '前提是系统允许截图（含敏感内容的窗口会直接失败），'
-                  '而且识别准确率要经过真机验证',
-              '在你明确同意「截图用于识别」之前不会开启；'
-                  '识别在手机本地完成，图片不落盘、不上传',
+              '截图只在你点「识别」的那一刻发生，不后台截屏；'
+                  '含敏感内容的窗口系统会直接禁止截图，这时会提示换个页面',
+              '识别在本机完成，图片不落盘、不上传，用完立即回收',
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
@@ -111,7 +112,7 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
             points: [
               '只监听你在「监听目标」里开着的应用，其他应用系统层就不投递事件',
               '不读通讯录、不读短信、不读取非交易页面的内容',
-              '不截图、不联网、不上传任何识别结果',
+              '不后台截图、不联网、不上传任何识别结果',
               '候选只存在本机账本库里，随时可以长按删除',
             ],
           ),

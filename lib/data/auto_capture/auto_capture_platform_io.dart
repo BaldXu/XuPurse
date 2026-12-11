@@ -47,7 +47,9 @@ class AutoCapturePlatform {
       try {
         final json = jsonDecode(text);
         if (json is Map) {
-          events.add(NativeCaptureEvent.fromJson(Map<String, dynamic>.from(json)));
+          events.add(
+            NativeCaptureEvent.fromJson(Map<String, dynamic>.from(json)),
+          );
         }
       } catch (_) {
         // 单行坏了不影响其它事件（原生写文件可能被中途截断）。
@@ -57,6 +59,13 @@ class AutoCapturePlatform {
   }
 
   static Future<void> clearQueue() => _channel.invokeMethod<void>('clearQueue');
+
+  /// 启动状态栏「一键识别」前台服务（常驻通知，点一下截图 + OCR）。
+  static Future<void> startTrigger() =>
+      _channel.invokeMethod<void>('startTrigger');
+
+  static Future<void> stopTrigger() =>
+      _channel.invokeMethod<void>('stopTrigger');
 
   static Future<bool> openAccessibilitySettings() async =>
       await _channel.invokeMethod<bool>('openSettings') ?? false;

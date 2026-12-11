@@ -21,6 +21,10 @@ class AutoCapturePlatform {
 
   static Future<void> clearQueue() async {}
 
+  static Future<void> startTrigger() async {}
+
+  static Future<void> stopTrigger() async {}
+
   static Future<bool> openAccessibilitySettings() async => false;
 
   static Future<bool> openAppDetails() async => false;

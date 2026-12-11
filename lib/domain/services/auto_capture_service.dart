@@ -36,10 +36,7 @@ class AutoCaptureSyncResult {
 }
 
 class AutoCaptureService {
-  AutoCaptureService(
-    this._repo, {
-    this.parser = const AutoCaptureParser(),
-  });
+  AutoCaptureService(this._repo, {this.parser = const AutoCaptureParser()});
 
   final AutoCaptureRepository _repo;
   final AutoCaptureParser parser;
@@ -87,17 +84,21 @@ class AutoCaptureService {
     );
   }
 
-  /// 去重指纹：单号优先，没有单号时用组合指纹（分钟级时间窗）。
+  /// 去重指纹：单号优先，没有单号时用组合指纹（10 分钟时间桶）。
+  ///
+  /// 时间桶从 1 分钟放宽到 10 分钟（2026-12-11 真机取证）：支付结果页停留、
+  /// 内容变化重抓会把同一笔按分钟刷成多条待确认；同一商户 + 金额在 10 分钟内
+  /// 重复出现，按同一笔合并更符合直觉（真连买两杯的情况用户可在确认时改）。
   static String fingerprintOf(TransactionCandidate candidate) {
     final txId = candidate.txId?.trim();
     if (txId != null && txId.isNotEmpty) {
       return 'tx:${candidate.sourceApp}:$txId';
     }
     final merchant = _normalize(candidate.merchant);
-    final minute = candidate.time == null
+    final bucket = candidate.time == null
         ? 'na'
-        : (candidate.time! ~/ 60000).toString();
-    return 'fp:${candidate.sourceApp}:${candidate.amount ?? 'na'}:$merchant:$minute:${candidate.type}';
+        : (candidate.time! ~/ (10 * 60 * 1000)).toString();
+    return 'fp:${candidate.sourceApp}:${candidate.amount ?? 'na'}:$merchant:$bucket:${candidate.type}';
   }
 
   static String _normalize(String? text) {

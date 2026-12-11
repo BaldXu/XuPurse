@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -187,13 +186,12 @@ class _MinePageState extends ConsumerState<MinePage>
       icon: Icons.label_outline,
       onTap: () => _push(const TagManagePage()),
     ),
-    // 自动记账还在打磨期：release 包不暴露入口，只在 debug/profile 里可见。
-    if (!kReleaseMode)
-      XpFeatureItem(
-        title: '自动记账',
-        icon: Icons.auto_mode,
-        onTap: () => _push(const AutoCapturePage()),
-      ),
+    // 自动记账：2026-12-11 起 release 包也开放（入口在动态中心待办里配合使用）。
+    XpFeatureItem(
+      title: '自动记账',
+      icon: Icons.auto_mode,
+      onTap: () => _push(const AutoCapturePage()),
+    ),
     XpFeatureItem(
       title: '消费清单',
       icon: Icons.receipt_long_outlined,

@@ -53,6 +53,30 @@ const double _inlineFieldWidth = 160;
 /// 分类选中态的描边宽度。
 const double _cellBorderWidth = 1.5;
 
+/// 记账页的预填值（新建账单时使用）。
+///
+/// 供「自动记账结果页」这类入口把识别结果直接带进标准记账页，
+/// 用户在同一个页面里改完保存，保存后由 [BookkeepingPage.onSaved] 回传账单 id。
+class BookkeepingPrefill {
+  const BookkeepingPrefill({
+    required this.amount,
+    this.type = BillType.expense,
+    this.categoryId,
+    this.accountId,
+    this.date,
+    this.comment,
+  });
+
+  /// 万分之元；<= 0 表示留空让用户自己填。
+  final int amount;
+
+  final BillType type;
+  final String? categoryId;
+  final String? accountId;
+  final DateTime? date;
+  final String? comment;
+}
+
 /// 记账页：支出 / 收入 / 转账 + 二级分类 + 明细参数 + 独立数字键盘。
 ///
 /// 进入页面不自动弹出键盘；点击顶部金额区或页面右下角可上下拖拽的悬浮
@@ -60,19 +84,30 @@ const double _cellBorderWidth = 1.5;
 /// 键盘「确认」与标题栏右上角「保存」等价：均提交整笔账单并关闭本页。
 /// [initialBill] 非空时为编辑模式（保存走 updateBill）。
 class BookkeepingPage extends ConsumerStatefulWidget {
-  const BookkeepingPage({super.key, this.initialBill, this.listId});
+  const BookkeepingPage({
+    super.key,
+    this.initialBill,
+    this.listId,
+    this.prefill,
+    this.onSaved,
+  });
 
   final Bill? initialBill;
 
   /// 非空时表示「在某个消费清单里记一笔」，保存后自动加入该清单。
   final String? listId;
 
+  /// 新建时的预填值（分类/账户/金额/日期/备注），[initialBill] 非空时忽略。
+  final BookkeepingPrefill? prefill;
+
+  /// 保存成功后回传账单 id（页面随后自行关闭）。
+  ///
+  /// 用回调而不是 pop 返回值：本页既可能被 `XpRoute<void>` 直接 push，
+  /// 也可能被带类型的入口 push，回调不会踩到路由返回值类型不匹配。
+  final void Function(String billId)? onSaved;
+
   /// 全库统一样式进入本页（[XpRoute] 转场）。
-  static Future<void> push(
-    BuildContext context, {
-    Bill? bill,
-    String? listId,
-  }) {
+  static Future<void> push(BuildContext context, {Bill? bill, String? listId}) {
     return Navigator.of(context).push(
       XpRoute<void>(
         builder: (_) => BookkeepingPage(initialBill: bill, listId: listId),
@@ -91,6 +126,9 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   final ValueNotifier<String> _amountText = ValueNotifier('');
   String? _parentId;
   String? _subId;
+
+  /// 预填分类：分类流就绪后在 [_ensureDefaultCategory] 里一次性落到 _parentId/_subId。
+  String? _prefillCategoryId;
   String? _accountId;
   String? _incomeAccountId;
   final _feeController = TextEditingController();
@@ -159,7 +197,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     // 定位档位在进入页面时快照（中途改设置不影响本次账目）。
     _precision = ref.read(locationPrecisionProvider);
     _recordLocation = bill == null && _precision.isOn;
-    _type = bill == null ? BillType.expense : BillType.values.byName(bill.type);
+    final prefill = bill == null ? widget.prefill : null;
+    _type = bill != null
+        ? BillType.values.byName(bill.type)
+        : (prefill?.type ?? BillType.expense);
     // 分类 / 账户流就绪时补选默认项（原逻辑写在 build 内，已移出）
     ref.listenManual(
       categoriesProvider,
@@ -187,6 +228,16 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       if (bill.type == BillType.transfer.name) _loadTransferFee();
       if (bill.type == BillType.expense.name) _loadRefund();
       _loadTags();
+    }
+    if (prefill != null) {
+      if (prefill.amount > 0) {
+        _amountText.value = formatYuan(prefill.amount);
+      }
+      _accountId = prefill.accountId;
+      _commentController.text = prefill.comment ?? '';
+      if (prefill.date != null) _date = prefill.date!;
+      _prefillCategoryId = prefill.categoryId;
+      _applyPrefillCategory();
     }
     // 位置：编辑时读已有；新增时按设置档位在后台起定位。
     WidgetsBinding.instance.addPostFrameCallback((_) => _initPlace());
@@ -364,8 +415,32 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     });
   }
 
+  /// 预填分类落地：分类流就绪后把预填分类映射到 _parentId/_subId。
+  ///
+  /// 分类可能还没加载完：返回 false 时保留 [_prefillCategoryId]，
+  /// 等 provider 就绪后 [_ensureDefaultCategory] 再试一次。
+  bool _applyPrefillCategory() {
+    final wanted = _prefillCategoryId;
+    if (wanted == null) return false;
+    final all = ref.read(categoriesProvider).valueOrNull ?? const <Category>[];
+    if (all.isEmpty) return false;
+    for (final c in all) {
+      if (c.id != wanted) continue;
+      _parentId = c.parentId ?? c.id;
+      final hasSubs = all.any((x) => x.parentId == c.id);
+      // 叶子分类直接选中；一级分类有子分类时留给用户选二级。
+      _subId = c.parentId == null ? (hasSubs ? null : c.id) : c.id;
+      _prefillCategoryId = null;
+      return true;
+    }
+    // 预填分类不在当前账本（换账本/被删）：清掉，回到默认分类。
+    _prefillCategoryId = null;
+    return false;
+  }
+
   /// 无选中时兜底默认分类（从 build 内移出，避免构建期间写状态）。
   void _ensureDefaultCategory() {
+    if (_applyPrefillCategory()) return;
     if (_parentId != null) return;
     final all = ref.read(categoriesProvider).valueOrNull ?? const <Category>[];
     if (_type == BillType.transfer) {
@@ -511,6 +586,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   Future<void> _confirm() async {
     final billId = await _save();
     if (billId == null || !mounted) return;
+    // 先回传给调用方（自动记账结果页要拿它回写候选），再收起弹层关页面。
+    widget.onSaved?.call(billId);
     // 先收起键盘弹窗，再出等待框——避免两个弹层叠在一起。
     if (_keyboardOpen) {
       Navigator.of(context).pop();
@@ -1247,10 +1324,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
                   ),
                 ),
                 const SizedBox(height: XpSpacing.s),
-                Text(
-                  '图标',
-                  style: Theme.of(dialogContext).textTheme.titleSmall,
-                ),
+                Text('图标', style: Theme.of(dialogContext).textTheme.titleSmall),
                 const SizedBox(height: XpSpacing.s),
                 CategoryIconPicker(
                   selected: selectedIcon,
@@ -1453,9 +1527,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       XpParamRow(
         leadingIcon: Icons.place_outlined,
         label: '记录位置',
-        subtitle: locationAvailable
-            ? _precision.hint
-            : '已关闭（我的 → 设置 → 记录位置）',
+        subtitle: locationAvailable ? _precision.hint : '已关闭（我的 → 设置 → 记录位置）',
         showChevron: false,
         onTap: locationAvailable
             ? () => _setRecordLocation(!_recordLocation)
@@ -1936,9 +2008,7 @@ class _AddSubCategoryCell extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: scheme.primary.withValues(alpha: 0.08),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.45),
-              ),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.45)),
             ),
             child: Icon(Icons.add, size: 22, color: scheme.primary),
           ),

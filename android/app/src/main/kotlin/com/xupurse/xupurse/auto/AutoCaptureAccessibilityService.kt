@@ -1,10 +1,15 @@
 package com.xupurse.xupurse.auto
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -13,7 +18,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * 自动记账：一级采集（无障碍节点）。
+ * 自动记账：无障碍采集（节点文本 + 状态栏一键截图 OCR）。
  *
  * 设计要点（见 .hermes/plans/2026-12-09_auto-capture-plan.md 第 3 章）：
  * 1. **事件驱动，不做轮询**。窗口切换 / 内容变化触发，靠 debounce 等待页面稳定。
@@ -23,8 +28,8 @@ import java.util.concurrent.Executors
  *    字段解析（金额/商户/时间/单号）统一在 Dart 侧做，规则集中可测。
  * 4. **不做无差别监听**：包名白名单同时写进 serviceInfo.packageNames（系统层
  *    就不投递其他应用的事件）与事件回调双重校验。
- *
- * 本阶段（Phase 2）不截图、不 OCR：只采集节点文本，字段缺失时留空由用户补全。
+ * 5. **截图 OCR 只走手动触发**：用户点状态栏通知 → 收起状态栏 → 截图识别。
+ *    自动截图在支付宝这类页面上既截不到关键内容也耗电，手动触发最稳。
  */
 class AutoCaptureAccessibilityService : AccessibilityService() {
 
@@ -55,6 +60,39 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             instance?.applyTargets(targetsCache)
         }
 
+        /**
+         * 状态栏通知被点开：等状态栏收起、目标应用回到前台后截图 + OCR。
+         *
+         * 调用方是广播接收器，这里只做「取服务实例 + 延时调度」，不阻塞广播。
+         */
+        fun requestScreenCapture(context: Context) {
+            val service = instance
+            if (service == null) {
+                AutoCaptureStore.noteRejected(
+                    context,
+                    "service_not_connected",
+                    System.currentTimeMillis(),
+                )
+                return
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                AutoCaptureStore.noteRejected(
+                    context,
+                    "screenshot_unsupported",
+                    System.currentTimeMillis(),
+                )
+                return
+            }
+            // 通知按钮点击**不一定会收起**状态栏（MIUI 尤其如此）：先看焦点是不是
+            // 还在 SystemUI，是的话按一次返回键把栏收起来，再等目标应用回到前台。
+            service.main.postDelayed({
+                if (service.isShadeOpen()) {
+                    service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                }
+                service.main.postDelayed({ service.captureForTrigger(0) }, 400L)
+            }, 120L)
+        }
+
         // ---- 采集节奏与判定阈值（调参集中在这里） ----
 
         /** 页面内容静默多久算稳定。 */
@@ -70,16 +108,43 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         const val MAX_NODES = 300
         const val MAX_DEPTH = 12
 
-        /** 支付语义关键词（页面级判定的第一道闸）。 */
-        val PAYMENT_KEYWORDS = listOf(
-            "支付成功", "付款成功", "交易成功", "支付完成", "已支付",
-            "收款成功", "转账成功", "转账给",
+        /** 同一页面最多抓几次：空壳/金额后加载时补一次（支付宝 H5 常见）。 */
+        const val MAX_ATTEMPTS = 2
+
+        /** 第一次没抓到内容时的重试延迟。 */
+        const val RETRY_DELAY_MS = 700L
+
+        /**
+         * 结果页/详情页的「强」特征：出现即基本可认定是交易页。
+         *
+         * 与「弱特征」分开的原因（2026-12-11 真机取证）：支付宝的
+         * 「资金往来记录」聊天页里会出现「刘全转账给你」「¥1580.00」，
+         * 只按「转账给」这种弱词判定会把聊天页当支付页，识别出一堆假账单。
+         */
+        val STRONG_KEYWORDS = listOf(
+            "支付成功", "付款成功", "交易成功", "支付完成", "已支付", "付款金额",
+            "收款成功", "收款到账", "转账成功", "收到转账",
             "退款成功", "已退款", "原路退回",
-            "交易详情", "账单详情", "订单详情", "付款详情", "交易单号", "收款方", "付款方",
+            "还款成功", "缴费成功", "充值成功", "提现成功", "扣款成功",
+            "交易详情", "账单详情", "订单详情", "付款详情", "交易单号", "订单号",
+        )
+
+        /**
+         * 聊天 / 会话页排除特征：命中 2 条以上直接判 `chat_page`。
+         *
+         * 支付宝的转账聊天页是自动记账最大的假阳性来源：页面里有金额、
+         * 有「转账」字样，但那是历史消息，不是一笔新交易。
+         */
+        val CHAT_NOISE = listOf(
+            "发送消息", "聊天设置", "资金往来记录", "灵感回复", "回个话",
+            "表情", "语音", "通讯录", "消息列表", "加为好友", "聊天记录",
         )
 
         /** 金额形态：带币种符号，或「数字 + 元」。 */
         val AMOUNT_RE = Regex("[¥￥]\\s*\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?\\s*元")
+
+        /** 带符号金额：账单详情页的主金额常常是不带 ¥ 的「-25.00」「+1,580.00」。 */
+        val SIGNED_AMOUNT_RE = Regex("^[+\\-−＋－]\\s*[¥￥]?\\s*\\d[\\d,]*(?:\\.\\d{1,2})?$")
 
         /** 单号标签（出现即认为值得采集，即使金额没读出来）。 */
         val TXID_HINT_RE = Regex("(交易单号|订单号|商户单号|流水号)")
@@ -224,47 +289,66 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
 
     // ---------- 采集 ----------
 
-    private fun capture(pkg: String, firedAt: Long) {
-        val root = activeRoot(pkg)
-        if (root == null) {
+    private fun capture(pkg: String, firedAt: Long, attempt: Int = 0) {
+        val roots = candidateRoots(pkg)
+        if (roots.isEmpty()) {
             AutoCaptureStore.noteRejected(this, "root_unavailable", firedAt)
             AutoCaptureStore.noteSample(this, "root_unavailable", "", emptyList(), 0, lastWindowCount)
+            retryCapture(pkg, attempt)
             return
         }
-        val snapshot = readSnapshot(root)
-        if (snapshot.texts.isEmpty()) {
+
+        // 支付宝会同时挂多个窗口：活动窗口常常只是个空白壳，文字在另一个窗口里。
+        // 逐个读、取「读到文字最多」的那份，避免被空白壳窗口骗成 empty_tree。
+        var snapshot: Snapshot? = null
+        var scannedNodes = 0
+        for (root in roots) {
+            val snap = readSnapshot(root)
+            scannedNodes += snap.nodeCount
+            val current = snapshot
+            if (current == null || snap.texts.size > current.texts.size) {
+                snapshot = snap
+            }
+        }
+        val best = snapshot ?: return
+
+        if (best.texts.isEmpty()) {
             AutoCaptureStore.noteRejected(this, "empty_tree", firedAt)
             AutoCaptureStore.noteSample(
                 this,
                 "empty_tree",
-                snapshot.rootClass,
+                best.rootClass,
                 emptyList(),
-                snapshot.nodeCount,
+                scannedNodes,
                 lastWindowCount,
             )
+            retryCapture(pkg, attempt)
             return
         }
 
-        val pageKey = pkg + "|" + snapshot.signature
+        val pageKey = pkg + "|" + best.signature
         val last = recentPages[pageKey]
         if (last != null && firedAt - last < PAGE_COOLDOWN_MS) {
             AutoCaptureStore.noteRejected(this, "cooldown", firedAt)
             return
         }
 
-        val verdict = classify(snapshot.texts)
+        val verdict = classify(best.texts)
         // 无论通过与否都留一份"最近页面"样本：真机调参全靠它判断
         // 是规则太窄，还是页面根本读不出节点。
         AutoCaptureStore.noteSample(
             this,
             if (verdict.looksLikeTransaction) "ok" else verdict.reason,
-            snapshot.rootClass,
-            snapshot.texts,
-            snapshot.nodeCount,
+            best.rootClass,
+            best.texts,
+            best.nodeCount,
             lastWindowCount,
         )
         if (!verdict.looksLikeTransaction) {
             AutoCaptureStore.noteRejected(this, verdict.reason, firedAt)
+            // 只有「像支付页但金额还没出来」才值得再等一次：
+            // H5 / 自绘结果页的金额常比标题晚几百毫秒渲染。
+            if (verdict.reason == "no_amount_no_txid") retryCapture(pkg, attempt)
             return
         }
 
@@ -275,31 +359,249 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             put("appLabel", appLabel(pkg))
             put("capturedAt", firedAt)
             put("status", "ok")
-            put("windowTitle", snapshot.windowTitle)
-            put("windowClass", snapshot.rootClass)
-            put("texts", JSONArray(snapshot.texts))
-            put("nodes", snapshot.nodes)
+            put("windowTitle", best.windowTitle)
+            put("windowClass", best.rootClass)
+            put("texts", JSONArray(best.texts))
+            put("nodes", best.nodes)
         }
         AutoCaptureStore.append(this, event)
         AutoCaptureStore.noteCaptured(this, firedAt)
     }
 
+    /**
+     * 空树 / 金额未渲染时的补抓。
+     *
+     * 只在还在同一目标应用时执行（重试时会重新按包名找窗口），最多
+     * [MAX_ATTEMPTS] 次，不做轮询。
+     */
+    private fun retryCapture(pkg: String, attempt: Int) {
+        if (attempt + 1 >= MAX_ATTEMPTS) return
+        main.postDelayed({
+            worker.execute {
+                capture(pkg, System.currentTimeMillis(), attempt + 1)
+            }
+        }, RETRY_DELAY_MS)
+    }
+
+    // ---------- 状态栏一键识别（截图 + OCR） ----------
+
+    /**
+     * 找到当前前台的目标应用，然后截屏。
+     *
+     * 通知点击后状态栏要收起几百毫秒，这里做有限次重试（最多约 1.3s），
+     * 拿不到目标应用就放弃并给一句通知反馈，不无限等。
+     */
+    private fun captureForTrigger(attempt: Int) {
+        if (!enabledCache) {
+            AutoCaptureStore.noteRejected(this, "disabled", System.currentTimeMillis())
+            return
+        }
+        val pkg = currentForegroundPackage()
+        val isTarget = pkg != null && pkg != packageName && pkg in targetsCache
+        if (!isTarget) {
+            // HyperOS 收起状态栏要几百毫秒，这期间 rootInActiveWindow 还是 SystemUI。
+            // 等足约 3 秒（12 × 250ms）再判定失败，别把「栏还没收完」当「不是目标页」。
+            if (attempt < 12) {
+                main.postDelayed({ captureForTrigger(attempt + 1) }, 250L)
+            } else {
+                val seen = currentForegroundPackage()
+                AutoCaptureStore.noteRejected(
+                    this,
+                    "not_target",
+                    System.currentTimeMillis(),
+                )
+                AutoCaptureTriggerService.updateText(
+                    this,
+                    if (seen?.contains("systemui", ignoreCase = true) == true) {
+                        "状态栏没收起，再点一次「识别」"
+                    } else {
+                        "当前页面不是支付宝/微信，换个页面再点"
+                    },
+                )
+            }
+            return
+        }
+
+        val firedAt = System.currentTimeMillis()
+        val targetPackage = pkg ?: return
+        // 状态栏收起动画可能还没完全结束：再等 120ms 截图，避免截到半收起的通知栏。
+        main.postDelayed({
+            try {
+                takeScreenshot(
+                    Display.DEFAULT_DISPLAY,
+                    mainExecutor,
+                    object : TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: ScreenshotResult) {
+                            handleScreenshot(targetPackage, screenshot, firedAt)
+                        }
+
+                        override fun onFailure(errorCode: Int) {
+                            AutoCaptureStore.noteRejected(
+                                this@AutoCaptureAccessibilityService,
+                                "screenshot_failed_$errorCode",
+                                System.currentTimeMillis(),
+                            )
+                            AutoCaptureTriggerService.updateText(
+                                this@AutoCaptureAccessibilityService,
+                                "截图失败（系统限制），换个页面再点",
+                            )
+                        }
+                    },
+                )
+            } catch (_: Throwable) {
+                AutoCaptureStore.noteRejected(this, "screenshot_failed", firedAt)
+            }
+        }, 120L)
+    }
+
+    /** 当前前台窗口所属包名；读不到返回 null。 */
+    private fun currentForegroundPackage(): String? {
+        return try {
+            rootInActiveWindow?.packageName?.toString()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** 当前焦点是否在状态栏（下拉通知栏展开时，活动窗口是 SystemUI）。 */
+    private fun isShadeOpen(): Boolean {
+        try {
+            val all = windows
+            for (window in all) {
+                if (!window.isActive) continue
+                val pkg = try {
+                    window.root?.packageName?.toString()
+                } catch (_: Throwable) {
+                    null
+                }
+                return pkg?.contains("systemui", ignoreCase = true) == true
+            }
+        } catch (_: Throwable) {
+            // 落到下面的包名判断
+        }
+        return currentForegroundPackage()?.contains("systemui", true) == true
+    }
+
+    /** 截图结果转 Bitmap，再丢给工作线程做 OCR（主线程不做识别）。 */
+    private fun handleScreenshot(pkg: String, screenshot: ScreenshotResult, firedAt: Long) {
+        var bitmap: Bitmap? = null
+        try {
+            val buffer = screenshot.hardwareBuffer
+            try {
+                val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                hardware?.recycle()
+            } finally {
+                buffer.close()
+            }
+        } catch (_: Throwable) {
+            bitmap = null
+        }
+
+        val shot = bitmap
+        if (shot == null) {
+            AutoCaptureStore.noteRejected(this, "screenshot_decode_failed", firedAt)
+            return
+        }
+        worker.execute {
+            try {
+                processOcrScreenshot(pkg, shot, firedAt)
+            } finally {
+                shot.recycle()
+            }
+        }
+    }
+
+    /** OCR → 文本行 → 同一套 classify/事件格式，后续解析/去重全在 Dart。 */
+    private fun processOcrScreenshot(pkg: String, bitmap: Bitmap, firedAt: Long) {
+        val lines = OcrEngine.recognize(bitmap)
+        val texts = lines.map { it.text }
+        if (texts.isEmpty()) {
+            AutoCaptureStore.noteRejected(this, "ocr_empty", firedAt)
+            AutoCaptureStore.noteSample(
+                this,
+                "ocr_empty",
+                "ocr",
+                emptyList(),
+                0,
+                lastWindowCount,
+            )
+            AutoCaptureTriggerService.updateText(this, "没识别到文字，换个页面再点")
+            return
+        }
+
+        val verdict = classify(texts)
+        AutoCaptureStore.noteSample(
+            this,
+            if (verdict.looksLikeTransaction) "ok_ocr" else verdict.reason,
+            "ocr",
+            texts,
+            lines.size,
+            lastWindowCount,
+        )
+        if (!verdict.looksLikeTransaction) {
+            AutoCaptureStore.noteRejected(this, verdict.reason, firedAt)
+            AutoCaptureTriggerService.updateText(this, "这页不像账单，换个页面再点")
+            return
+        }
+
+        val nodes = JSONArray()
+        for (line in lines) {
+            if (line.text.length > 200) continue
+            nodes.put(
+                JSONObject()
+                    .put("t", line.text)
+                    .put("c", "ocr")
+                    .put(
+                        "b",
+                        JSONArray()
+                            .put(line.bounds.left)
+                            .put(line.bounds.top)
+                            .put(line.bounds.right)
+                            .put(line.bounds.bottom),
+                    ),
+            )
+        }
+        val event = JSONObject().apply {
+            put("id", java.util.UUID.randomUUID().toString())
+            put("package", pkg)
+            put("appLabel", appLabel(pkg))
+            put("capturedAt", firedAt)
+            put("status", "ok")
+            put("windowTitle", "")
+            put("windowClass", "ocr")
+            put("texts", JSONArray(texts))
+            put("nodes", nodes)
+        }
+        AutoCaptureStore.append(this, event)
+        AutoCaptureStore.noteCaptured(this, firedAt)
+        AutoCaptureTriggerService.notifyCaptured(this)
+    }
+
     /** 本次抓取时可见窗口数（诊断用：区分「没读到」与「读错窗口」）。 */
     private var lastWindowCount: Int = 0
 
-    /** 取当前活动窗口根节点；活动窗口拿不到时遍历可见窗口按包名兜底。 */
-    private fun activeRoot(pkg: String): AccessibilityNodeInfo? {
+    /**
+     * 该应用当前所有可读窗口的根节点（活动窗口优先）。
+     *
+     * 逐个返回而不是「第一个匹配就返回」：支付宝的壳窗口 / 弹层窗口
+     * 也会匹配包名，先读到它就会得到空页面。调用方按文本量择优。
+     */
+    private fun candidateRoots(pkg: String): List<AccessibilityNodeInfo> {
+        val roots = ArrayList<AccessibilityNodeInfo>(4)
+        val seen = HashSet<Int>()
         try {
-            rootInActiveWindow?.let { if (it.packageName == pkg) return it }
+            val active = rootInActiveWindow
+            if (active != null && active.packageName == pkg && seen.add(active.windowId)) {
+                roots.add(active)
+            }
         } catch (_: Throwable) {
-            // 某些 ROM 会抛 SecurityException，走下面的兜底。
+            // 某些 ROM 会抛 SecurityException，走下面的窗口兜底。
         }
         try {
             val all = windows
             lastWindowCount = all.size
-            // 两轮：先只看应用窗口，再退到所有窗口类型。
-            // 微信的支付结果页有时挂在非 TYPE_APPLICATION 的弹层窗口上，
-            // 只认应用窗口会得到「空页面」的假结论（真机踩到）。
+            // 两轮：先只看应用窗口，再退到所有窗口类型（H5 结果页可能挂在弹层窗口）。
             for (pass in 0..1) {
                 for (window in all) {
                     if (pass == 0 &&
@@ -307,14 +609,17 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                     ) {
                         continue
                     }
-                    val root = window.root ?: continue
-                    if (root.packageName == pkg) return root
+                    val root = try { window.root } catch (_: Throwable) { null } ?: continue
+                    if (root.packageName != pkg) continue
+                    if (!seen.add(root.windowId)) continue
+                    roots.add(root)
+                    if (roots.size >= 3) return roots
                 }
             }
         } catch (_: Throwable) {
             // 忽略
         }
-        return null
+        return roots
     }
 
     private class Snapshot(
@@ -377,37 +682,63 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     private class Verdict(val looksLikeTransaction: Boolean, val reason: String)
 
     /**
-     * 廉价判定：必须同时出现「支付语义关键词」与「金额/单号」，才认为值得生成候选。
+     * 廉价判定：必须同时出现「强支付特征」与「金额/单号」，才认为值得生成候选。
      *
-     * 宁缺勿滥：微信聊天里出现「¥」不生成；纯详情页没有金额也不生成（本阶段
-     * 没有 OCR，生成了也只是噪声）。
+     * 宁缺勿滥：聊天页里出现「¥」或「转账给」不生成（真机实测支付宝
+     * 资金往来聊天页会连出 4 条假账单）；纯详情页没有金额也不生成。
      */
     private fun classify(texts: Collection<String>): Verdict {
-        var hasKeyword = false
+        var hasStrong = false
+        var chatNoise = 0
         var hasAmount = false
         var hasStandaloneAmount = false
+        var standaloneAmounts = 0
         var hasTxId = false
         var hasResultButton = false
         var hasPersonalName = false
         for (text in texts) {
-            if (!hasKeyword) {
-                for (k in PAYMENT_KEYWORDS) {
+            if (!hasStrong) {
+                for (k in STRONG_KEYWORDS) {
                     if (text.contains(k)) {
-                        hasKeyword = true
+                        hasStrong = true
+                        break
+                    }
+                }
+            }
+            if (chatNoise < 2) {
+                for (k in CHAT_NOISE) {
+                    if (text.contains(k)) {
+                        chatNoise++
                         break
                     }
                 }
             }
             if (!hasAmount && AMOUNT_RE.containsMatchIn(text)) hasAmount = true
-            if (!hasStandaloneAmount && STANDALONE_AMOUNT_RE.matches(text.trim())) {
-                hasStandaloneAmount = true
+            if (!hasStandaloneAmount) {
+                val trimmed = text.trim()
+                if (STANDALONE_AMOUNT_RE.matches(trimmed) ||
+                    SIGNED_AMOUNT_RE.matches(trimmed)
+                ) {
+                    hasStandaloneAmount = true
+                }
             }
+            val trimmedText = text.trim()
+            if (STANDALONE_AMOUNT_RE.matches(trimmedText) ||
+                SIGNED_AMOUNT_RE.matches(trimmedText)
+            ) {
+                standaloneAmounts++
+            }
+            if (!hasAmount && SIGNED_AMOUNT_RE.matches(text.trim())) hasAmount = true
             if (!hasTxId && TXID_HINT_RE.containsMatchIn(text)) hasTxId = true
             if (!hasResultButton && text.trim() in RESULT_BUTTON_TEXTS) hasResultButton = true
             if (!hasPersonalName && PERSONAL_NAME_RE.containsMatchIn(text)) hasPersonalName = true
         }
+        // 聊天/会话页先排除：它的转账气泡里既有金额也有「转账给」。
+        if (chatNoise >= 2) return Verdict(false, "chat_page")
+        // 列表页（账单/消息列表）：整屏多个独立金额，是翻阅历史而不是一笔新交易。
+        if (standaloneAmounts >= 3) return Verdict(false, "list_page")
         return when {
-            hasKeyword && (hasAmount || hasTxId) -> Verdict(true, "ok")
+            hasStrong && (hasAmount || hasTxId) -> Verdict(true, "ok")
             // 个人收款/转账结果页：微信这类页面**没有任何「支付成功」字样**，
             // 只有「昵称（**X） + 整屏独立金额 + 完成按钮」。用组合特征认它，
             // 单看关键词会把这类最常见的场景漏掉（真机实测踩到）。
@@ -416,18 +747,27 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             // 有些结果页不暴露底部按钮节点，但能读到对方昵称与独立金额。
             hasStandaloneAmount && hasPersonalName ->
                 Verdict(true, "ok_result_page")
+            // 强特征有了但金额没读出来：金额可能后加载，交给重试。
+            hasStrong -> Verdict(false, "no_amount_no_txid")
             !hasAmount && !hasTxId -> Verdict(false, "no_amount_no_txid")
             else -> Verdict(false, "no_payment_keyword")
         }
     }
 
-    /** 内容变化事件自带的文本里是否已出现支付关键词（金额刷新场景）。 */
+    /** 内容变化事件自带的文本里是否已出现支付特征（金额刷新场景）。 */
     private fun eventTextLooksRelevant(event: AccessibilityEvent): Boolean {
         try {
             val items = event.text ?: return false
             for (item in items) {
                 val s = item.toString()
-                for (k in PAYMENT_KEYWORDS) if (s.contains(k)) return true
+                for (k in STRONG_KEYWORDS) if (s.contains(k)) return true
+                // 结果页有时先刷出金额、关键词在后面的节点里；金额形态也当作线索，
+                // 否则「内容变化 + 没有关键词」的页面会永远不触发会话。
+                if (AMOUNT_RE.containsMatchIn(s)) return true
+                val trimmed = s.trim()
+                if (STANDALONE_AMOUNT_RE.matches(trimmed)) return true
+                if (SIGNED_AMOUNT_RE.matches(trimmed)) return true
+                if (TXID_HINT_RE.containsMatchIn(s)) return true
             }
         } catch (_: Throwable) {
             return false

@@ -62,6 +62,12 @@ android {
             }
         }
     }
+
+    // ML Kit 中文识别是 bundled 模型（.tflite 打进 APK），不能被压缩，
+    // 否则模型要在运行时解压/映射，识别会变慢甚至失败。
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 flutter {
@@ -71,4 +77,6 @@ flutter {
 dependencies {
     // Java 8+ API desugaring 运行时库（compileOptions 里开启的对偶项）。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // 自动记账 OCR：bundled 中文模型，完全离线、不依赖 Google Play 服务。
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 }

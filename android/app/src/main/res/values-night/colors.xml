@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自动记账前台服务通知的配色（深色）。 -->
+<resources>
+    <color name="notification_title">#FFF2F2F5</color>
+    <color name="notification_text">#FFB9B9C0</color>
+    <color name="notification_button_text">#FF16307C</color>
+</resources>

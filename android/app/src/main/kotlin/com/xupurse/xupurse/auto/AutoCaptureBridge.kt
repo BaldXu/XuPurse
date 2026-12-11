@@ -56,6 +56,15 @@ class AutoCaptureBridge(
                     AutoCaptureStore.clear(activity)
                     result.success(statusMap())
                 }
+                // 状态栏「一键识别」前台服务：用户打开自动记账且已授通知权限时启动。
+                "startTrigger" -> {
+                    AutoCaptureTriggerService.start(activity)
+                    result.success(true)
+                }
+                "stopTrigger" -> {
+                    AutoCaptureTriggerService.stop(activity)
+                    result.success(true)
+                }
                 "openSettings" -> {
                     result.success(openAccessibilitySettings())
                 }

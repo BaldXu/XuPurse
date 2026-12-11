@@ -18,6 +18,10 @@
     <!-- 动态中心：状态栏通知。Android 13+ 属运行时权限，
          只在用户在通知设置里打开开关时申请，不在启动时打扰。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 自动记账：状态栏「一键识别」常驻通知挂在前台服务上（Android 8+ 要求）。
+         Android 14+ 用 specialUse 类型并声明用途。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <!-- 状态栏通知：重启后恢复已安排的提醒（定时提醒为后续能力，权限先声明）。 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -55,9 +59,10 @@
             android:value="2" />
 
         <!-- 自动记账（一级采集）：无障碍服务读取支付结果页面的文字节点，
-             生成「待确认账单」，用户确认后才入账。服务不截屏、不联网、
+             生成「待确认账单」，用户确认后才入账。服务不后台截屏、不联网、
              不采集交易无关内容；监听范围由 App 内的目标应用开关动态决定
-             （serviceInfo.packageNames），未启用的应用系统层就不投递事件。 -->
+             （serviceInfo.packageNames），未启用的应用系统层就不投递事件。
+             截图 OCR 只由用户点状态栏「识别」手动触发。 -->
         <service
             android:name=".auto.AutoCaptureAccessibilityService"
             android:exported="true"
@@ -70,6 +75,21 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/auto_capture_service" />
         </service>
+
+        <!-- 自动记账「状态栏一键识别」：常驻前台服务 + 通知点击入口。
+             服务只负责通知与存活；截图/OCR 由上面的无障碍服务完成
+             （普通 App 没有截屏能力，只有无障碍服务能 takeScreenshot）。 -->
+        <service
+            android:name=".auto.AutoCaptureTriggerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="auto_bookkeeping_page_capture" />
+        </service>
+        <receiver
+            android:name=".auto.AutoCaptureTriggerReceiver"
+            android:exported="false" />
 
         <!-- 应用内更新：把下载到 Android/data/<包名>/files/updates 的 APK
              以 content:// 形式交给系统安装器（Android 7+ 禁止 file:// 直传）。 -->
@@ -109,5 +129,9 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- 自动记账：Android 11+ 包可见性限制下，不声明就查不到这些应用的
+             名称（getApplicationInfo 抛异常，待确认里会显示包名而不是「支付宝」）。 -->
+        <package android:name="com.eg.android.AlipayGphone"/>
+        <package android:name="com.tencent.mm"/>
     </queries>
 </manifest>

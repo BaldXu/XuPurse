@@ -83,6 +83,17 @@ AutoCaptureTarget? targetOfPackage(String? packageName) {
   return null;
 }
 
+/// 候选账单的来源应用展示名。
+///
+/// 原生侧 `getApplicationInfo` 在 Android 11+ 的包可见性限制下可能失败，
+/// 会把包名当展示名落库（旧数据里就有），所以这里统一兜底：
+/// 展示名等于包名或为空时，用内置目标应用的名称（支付宝/微信）。
+String autoCaptureAppLabel(String? sourceApp, String? appLabel) {
+  final label = (appLabel ?? '').trim();
+  if (label.isNotEmpty && label != sourceApp) return label;
+  return targetOfPackage(sourceApp)?.label ?? (label.isEmpty ? '未知应用' : label);
+}
+
 /// 节点快照中的一行文字（带屏幕坐标，解析器用它排阅读顺序）。
 class CaptureNode {
   const CaptureNode({

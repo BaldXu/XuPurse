@@ -30,6 +30,8 @@ class AutoCaptureParser {
         : event.capturedAt;
     final time = parsedTime ?? capturedAt;
     final txId = _extractTxId(event.texts);
+    // 原生侧拿不到应用名时会是包名（Android 11+ 包可见性限制），这里统一兜底。
+    final appLabel = autoCaptureAppLabel(event.packageName, event.appLabel);
     final type = _extractType(
       event.texts,
       amountSign: amount?.sign ?? 0,
@@ -37,7 +39,7 @@ class AutoCaptureParser {
     );
     final suggestion = _suggestCategory(
       sourceApp: event.packageName,
-      appLabel: event.appLabel,
+      appLabel: appLabel,
       type: type,
       merchant: merchant,
       note: note,
@@ -63,7 +65,7 @@ class AutoCaptureParser {
     final rawText = event.texts.join('\n');
     return TransactionCandidate(
       sourceApp: event.packageName,
-      appLabel: event.appLabel,
+      appLabel: appLabel,
       amount: amount?.value,
       merchant: merchant,
       time: time,
@@ -194,6 +196,17 @@ class AutoCaptureParser {
       }
       if (raw == null) continue;
 
+      // 正负号有时是独立节点（「-」「25.00」分成两个 View）：紧挨着的上一条
+      // 是纯符号就把它当金额方向。支付宝账单详情/部分结果页是这种布局。
+      if (sign == 0 && item.index > 0) {
+        final prev = ordered[item.index - 1].text.trim();
+        if (prev == '-' || prev == '−' || prev == '－') {
+          sign = -1;
+        } else if (prev == '+' || prev == '＋') {
+          sign = 1;
+        }
+      }
+
       // 太长的文本里出现的数字多半不是"金额本身"（如账单流水段落）。
       if (text.length > 40) score -= 3;
       for (final kw in _amountBoost) {
@@ -293,6 +306,20 @@ class AutoCaptureParser {
   ];
 
   String? _extractMerchant(List<_OrderedText> ordered, int? amountIndex) {
+    // 0) 标签与值分行：支付宝账单详情里「商户名称」「收款方」是独立一行，
+    //    值在下一行。只靠正则（要求同一行）会漏掉这种最常见的布局。
+    const splitLabels = ['商户名称', '商户全称', '收款方', '收款人', '商户'];
+    for (var i = 0; i + 1 < ordered.length; i++) {
+      final label = ordered[i].text.trim().replaceAll(RegExp(r'[:：]$'), '');
+      if (!splitLabels.contains(label)) continue;
+      final raw = ordered[i + 1].text.trim();
+      // 下一行是状态词/单号/时间就不当商户（避免把「交易成功」当商户）。
+      if (_merchantPenalty.any(raw.contains)) continue;
+      if (RegExp(r'[0-9]').hasMatch(raw) && raw.length > 12) continue;
+      final value = _cleanMerchant(raw);
+      if (value != null) return value;
+    }
+
     // 1) 明确标签优先（付款给 / 收款方 …）。
     for (final item in ordered) {
       for (final pattern in _merchantPatterns) {
@@ -309,7 +336,7 @@ class AutoCaptureParser {
       if (_personalNamePattern.hasMatch(text)) return text;
     }
 
-    // 2) 打分兜底：像商户名的短中文文本。
+    // 3) 打分兜底：像商户名的短中文文本。
     String? best;
     int bestScore = 0;
     for (final item in ordered) {
@@ -480,7 +507,15 @@ class AutoCaptureParser {
 
   // ---------- 类型 ----------
 
-  static const List<String> _refundWords = ['退款', '已退款', '原路退回', '退款成功'];
+  // 「退款」单独出现太宽泛（支付结果页的「申请退款」入口也会命中），
+  // 只认明确的退款结果词。
+  static const List<String> _refundWords = [
+    '退款成功',
+    '已退款',
+    '原路退回',
+    '退款到账',
+    '退款金额',
+  ];
   static const List<String> _incomeWords = [
     '收款成功',
     '已收款',
@@ -488,6 +523,7 @@ class AutoCaptureParser {
     '到账',
     '入账',
     '收到转账',
+    '转账给你',
     '已存入零钱',
   ];
 
@@ -530,19 +566,19 @@ class AutoCaptureParser {
     required int amountSign,
     required bool hasAmount,
   }) {
-    // 显式金额符号优先于词语：账单详情上「交易成功」同时适用于收入和支出。
-    if (amountSign > 0) return BillType.income.dbName;
+    // 金额符号是最可靠的依据：账单详情上「交易成功」收支都出现。
+    // 负数一律看作支出——「已退款」的原支出详情页也带退款字样，别误判成退款。
     if (amountSign < 0) return BillType.expense.dbName;
+    if (_hasAny(texts, _refundWords)) return 'refund';
+    if (amountSign > 0) return BillType.income.dbName;
+
+    // 账单详情/结果页会把「收入」「支出」单独放一个标签节点。
     for (final text in texts) {
-      for (final w in _refundWords) {
-        if (text.contains(w)) return 'refund';
-      }
+      final value = text.trim();
+      if (value == '收入' || value == '入账') return BillType.income.dbName;
+      if (value == '支出') return BillType.expense.dbName;
     }
-    for (final text in texts) {
-      for (final w in _incomeWords) {
-        if (text.contains(w)) return BillType.income.dbName;
-      }
-    }
+    if (_hasAny(texts, _incomeWords)) return BillType.income.dbName;
     // 出现"支付/付款"语义才敢判支出。
     for (final text in texts) {
       if (text.contains('支付成功') ||
@@ -556,6 +592,15 @@ class AutoCaptureParser {
     // 没有符号时，仅由明确收入语义判收入；剩余交给用户确认前的默认值。
     if (hasAmount) return BillType.expense.dbName;
     return 'unknown';
+  }
+
+  bool _hasAny(List<String> texts, List<String> words) {
+    for (final text in texts) {
+      for (final w in words) {
+        if (text.contains(w)) return true;
+      }
+    }
+    return false;
   }
 
   /// 规则型近似分类建议，只预填候选，不会自动确认入账。

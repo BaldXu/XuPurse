@@ -9,18 +9,21 @@ import '../../data/database/app_database.dart';
 import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
 import '../../state/activity_provider.dart';
+import '../../state/auto_capture_provider.dart';
 import '../../state/providers.dart';
 import '../../state/recurring_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/activity_message_tile.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/auto_capture_todo_card.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
 import 'about_page.dart';
+import 'auto_capture_result_page.dart';
 import 'backup_page.dart';
 import 'bookkeeping_page.dart';
 import 'import_page.dart';
@@ -65,6 +68,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
 
   /// 展开中的周期记账记录（一次只展开一条，点空白/再点收起）。
   String? _expandedId;
+
+  /// 展开中的自动记账待办（消息指纹，和周期记账互不影响）。
+  String? _expandedCaptureId;
 
   @override
   void initState() {
@@ -135,8 +141,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
 
   // ---------- 动作 ----------
 
-  /// 点击动态：标为已读；周期记账记录就地展开「编辑 / 撤销」；
-  /// 其余有关联对象就跳过去（**不会**直接办结）。
+  /// 点击动态：标为已读；周期记账记录就地展开两个动作；自动记账待办
+  /// 走定制的待办卡（本方法只兜底其他入口）。其余有关联对象就跳过去
+  /// （**不会**直接办结）。
   Future<void> _open(ActivityEntry entry) async {
     await ref.read(activityFlagsProvider.notifier).markRead(entry.id);
     if (!mounted) return;
@@ -145,6 +152,24 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
       setState(() {
         _expandedId = _expandedId == entry.id ? null : entry.id;
       });
+      return;
+    }
+    // 自动记账：兜底入口（例如时间线里的记录态）直接打开结果页。
+    if (entry.message.type == 'autoCapturePending') {
+      final draftId = entry.message.related?.id;
+      if (draftId == null) return;
+      // 回调里不能用 ref.watch，这里按 read 取一次当前候选。
+      final drafts =
+          ref.read(autoCapturePendingProvider).value ??
+          const <AutoCaptureDraft>[];
+      AutoCaptureDraft? draft;
+      for (final d in drafts) {
+        if (d.id == draftId) {
+          draft = d;
+          break;
+        }
+      }
+      if (draft != null) await _viewCapture(draft);
       return;
     }
     final related = entry.message.related;
@@ -307,6 +332,88 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
           ),
         ),
       ],
+    );
+  }
+
+  // ---------- 自动记账待办（查看 / 放弃） ----------
+
+  /// 当前候选流（动态中心所有自动记账卡片共用一份）。
+  List<AutoCaptureDraft> get _captureDrafts =>
+      ref.watch(autoCapturePendingProvider).value ?? const <AutoCaptureDraft>[];
+
+  AutoCaptureDraft? _draftById(String draftId) {
+    for (final d in _captureDrafts) {
+      if (d.id == draftId) return d;
+    }
+    return null;
+  }
+
+  /// 查看：进入自动记账结果页（编辑 / 确认 / 放弃）。
+  ///
+  /// 页面返回操作结果：确认/保存/放弃都让候选不再是 pending，待办自动消失；
+  /// 直接返回（null）则待办原样留着。
+  Future<void> _viewCapture(AutoCaptureDraft draft) async {
+    await ref
+        .read(activityFlagsProvider.notifier)
+        .markRead('autoCapture:${draft.id}');
+    if (!mounted) return;
+    final action = await AutoCaptureResultPage.open(context, draft.id);
+    if (!mounted) return;
+    // 用户做了动作（确认/保存/放弃）→ 这条待办算已处理；直接返回则原样保留。
+    if (action != null) {
+      await ref
+          .read(activityFlagsProvider.notifier)
+          .markDone('autoCapture:${draft.id}');
+      if (!mounted) return;
+    }
+    switch (action) {
+      case AutoCaptureResultAction.confirmed:
+      case AutoCaptureResultAction.saved:
+        showXpSnack(context, '已入账');
+      case AutoCaptureResultAction.discarded:
+        showXpSnack(context, '已放弃，未入账');
+      case null:
+        break;
+    }
+  }
+
+  /// 放弃：放弃本次记账，并把这条待办标记为已处理。
+  Future<void> _discardCapture(AutoCaptureDraft draft) async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '放弃这笔记账？',
+      content: '不会生成账单，这条待办会从待处理里移除；以后需要时请手动记一笔。',
+      confirmLabel: '放弃',
+      danger: true,
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(autoCaptureControllerProvider).discardDraft(draft.id);
+    if (!mounted) return;
+    await ref
+        .read(activityFlagsProvider.notifier)
+        .markDone('autoCapture:${draft.id}');
+    if (!mounted) return;
+    setState(() => _expandedCaptureId = null);
+    showXpSnack(context, '已放弃本次记账');
+  }
+
+  /// 定制的自动记账待办卡（展开态由 [_expandedCaptureId] 控制）。
+  Widget _captureCard(AutoCaptureDraft draft) {
+    final messageId = 'autoCapture:${draft.id}';
+    return AutoCaptureTodoCard(
+      draft: draft,
+      expanded: _expandedCaptureId == messageId,
+      onTap: () async {
+        await ref.read(activityFlagsProvider.notifier).markRead(messageId);
+        if (!mounted) return;
+        setState(() {
+          _expandedCaptureId = _expandedCaptureId == messageId
+              ? null
+              : messageId;
+        });
+      },
+      onView: () => _viewCapture(draft),
+      onDiscard: () => _discardCapture(draft),
     );
   }
 
@@ -527,7 +634,7 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
           message: '换个关键词，或关掉「仅未读」再试',
         );
       }
-      return _list(results);
+      return _scrollable(_list(results));
     }
 
     if (_tab != _ActivityTab.all) {
@@ -539,11 +646,22 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
           message: _tab == _ActivityTab.pending ? '当前没有需要你处理的事项' : '暂时没有这一类的动态',
         );
       }
-      return _list(entries);
+      return _scrollable(_list(entries));
     }
 
     final todo = _todoZone(all);
     final timeline = _timelineZone(all);
+    // 自动记账待办用定制卡（单击展开「查看 / 放弃」），其他待处理仍走卡堆。
+    final captureTodo = <AutoCaptureDraft>[];
+    final otherTodo = <ActivityEntry>[];
+    for (final entry in todo) {
+      if (entry.message.type == 'autoCapturePending') {
+        final draft = _draftOfEntry(entry);
+        if (draft != null) captureTodo.add(draft);
+      } else {
+        otherTodo.add(entry);
+      }
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         XpSpacing.l,
@@ -554,18 +672,23 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
       children: [
         if (todo.isNotEmpty) ...[
           _SectionLabel('待处理事项', trailing: '${todo.length}'),
-          _TodoStackCard(
-            entries: todo,
-            onTap: () => _expandTodo(todo),
-            onAction: () {
-              final first = todo.first;
-              if (first.message.related != null) {
-                _open(first);
-              } else {
-                _expandTodo(todo);
-              }
-            },
-          ),
+          for (final draft in captureTodo) ...[
+            _captureCard(draft),
+            const SizedBox(height: XpSpacing.m),
+          ],
+          if (otherTodo.isNotEmpty)
+            _TodoStackCard(
+              entries: otherTodo,
+              onTap: () => _expandTodo(otherTodo),
+              onAction: () {
+                final first = otherTodo.first;
+                if (first.message.related != null) {
+                  _open(first);
+                } else {
+                  _expandTodo(otherTodo);
+                }
+              },
+            ),
           const SizedBox(height: XpSpacing.xl),
         ],
         if (timeline.isNotEmpty) ...[
@@ -585,6 +708,19 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     );
   }
 
+  /// 分类 tab / 搜索结果单独占满 body，需要自己可滚动（卡片可能很多）。
+  Widget _scrollable(Widget child) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        0,
+        XpSpacing.l,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [child],
+    );
+  }
+
   String _tabLabel(_ActivityTab tab) => switch (tab) {
     _ActivityTab.all => '动态',
     _ActivityTab.pending => '待处理',
@@ -592,36 +728,67 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     _ActivityTab.record => '记录',
   };
 
+  /// 展开态下附加在消息行下方的操作区（周期记账）。
+  Widget? _footerFor(ActivityEntry entry) {
+    if (_expandedId == entry.id && entry.message.type == 'recurringGenerated') {
+      return _recurringActions(entry);
+    }
+    return null;
+  }
+
+  AutoCaptureDraft? _draftOfEntry(ActivityEntry entry) {
+    final id = entry.message.related?.id;
+    return id == null ? null : _draftById(id);
+  }
+
   Widget _list(List<ActivityEntry> entries) {
-    return XpCard(
-      padding: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                indent: 60,
-                color: Theme.of(
-                  context,
-                ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ActivityMessageTile(
-              entry: entries[i],
-              onTap: () => _open(entries[i]),
-              onLongPress: entries[i].isPending
-                  ? () => _confirmDone(entries[i])
-                  : null,
-              footer:
-                  entries[i].message.type == 'recurringGenerated' &&
-                      _expandedId == entries[i].id
-                  ? _recurringActions(entries[i])
-                  : null,
-            ),
-          ],
+    // 自动记账待办在列表里也用自己的定制卡，不混进通用消息行的分组卡。
+    final captureCards = <Widget>[];
+    final others = <ActivityEntry>[];
+    for (final entry in entries) {
+      if (entry.message.type == 'autoCapturePending') {
+        final draft = _draftOfEntry(entry);
+        if (draft != null) captureCards.add(_captureCard(draft));
+        continue;
+      }
+      others.add(entry);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final card in captureCards) ...[
+          card,
+          const SizedBox(height: XpSpacing.m),
         ],
-      ),
+        if (others.isNotEmpty)
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < others.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 60,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    ),
+                  ActivityMessageTile(
+                    entry: others[i],
+                    onTap: () => _open(others[i]),
+                    onLongPress: others[i].isPending
+                        ? () => _confirmDone(others[i])
+                        : null,
+                    footer: _footerFor(others[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

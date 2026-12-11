@@ -16,8 +16,10 @@ import '../data/notifications/notification_permission.dart';
 import '../data/database/app_database.dart';
 import '../domain/activity/activity_aggregator.dart';
 import '../domain/activity/activity_message.dart';
+import '../domain/auto_capture/auto_capture_activity.dart';
 import '../domain/recurring/recurring_activity.dart';
 import 'auto_backup_provider.dart';
+import 'auto_capture_provider.dart';
 import 'recurring_streams.dart';
 import 'update_provider.dart';
 
@@ -272,6 +274,9 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   final recurring =
       ref.watch(recurringExecutionsProvider).value ??
       const <RecurringExecution>[];
+  // 自动记账：候选表就是事实来源，pending 行投影成待办，确认/取消后自动消失。
+  final captureDrafts =
+      ref.watch(autoCapturePendingProvider).value ?? const <AutoCaptureDraft>[];
 
   final messages = aggregateActivity(
     ActivitySources(
@@ -286,6 +291,7 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
       updatePublishedAt: update.release?.publishedAt?.millisecondsSinceEpoch,
       sessionEvents: session,
       recurringEvents: buildRecurringMessages(recurring),
+      captureEvents: buildAutoCaptureMessages(captureDrafts),
     ),
   );
 
