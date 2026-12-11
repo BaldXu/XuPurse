@@ -149,7 +149,7 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
       buildDefaultDragHandles: false,
       header: rows.length > 1 ? _buildDragHint(context) : null,
       itemCount: rows.length,
-      onReorder: (oldIndex, newIndex) => _reorder(rows, oldIndex, newIndex),
+      onReorderItem: (oldIndex, newIndex) => _reorder(rows, oldIndex, newIndex),
       itemBuilder: (context, i) {
         final row = rows[i];
         final category = row.category;
@@ -253,8 +253,8 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
     int oldIndex,
     int newIndex,
   ) async {
-    // ReorderableListView 给的 newIndex 是「移除被拖项之前」的插入位，先归一化。
-    if (newIndex > oldIndex) newIndex -= 1;
+    // onReorderItem 给的 newIndex 已经是「移除被拖项之后」的落位（3.41 起框架
+    // 帮忙归一化），这里不要再做 newIndex > oldIndex 的减一修正。
     if (newIndex == oldIndex) return;
     final moved = rows[oldIndex];
     final scope = moved.parentId; // null = 一级分类层
