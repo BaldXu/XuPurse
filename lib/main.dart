@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/backup/auto_backup_service.dart';
+import 'data/database/book_selection_store.dart';
 import 'data/database/database_manager.dart';
 import 'domain/ai/ai_config.dart';
 import 'domain/ai/ai_scope.dart';
@@ -55,13 +56,29 @@ Future<void> main() async {
   await ActivityPrefs.init();
   await UserProfileNotifier.init();
 
-  // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开第一个账本
-  final manager = DatabaseManager();
+  // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开**上次使用
+  // 的账本**（记录为空或指向已删除账本时才退回最早创建的账本）。
+  final manager = DatabaseManager(
+    onCurrentBookChanged: BookSelectionStore.write,
+  );
   final books = await manager.listBooks();
   if (books.isEmpty) {
     await manager.createBook(name: '默认账本');
   } else {
-    await manager.openBook(books.first.id);
+    final savedBookId = await BookSelectionStore.read();
+    final target = DatabaseManager.pickStartupBook(books, savedBookId);
+    if (target != null) {
+      try {
+        await manager.openBook(target.id);
+      } catch (_) {
+        // 上次的账本库打不开（文件缺失 / 库损坏）→ 退回默认账本，别让启动挂死。
+        if (target.id != books.first.id) {
+          await manager.openBook(books.first.id);
+        } else {
+          rethrow;
+        }
+      }
+    }
   }
 
   runApp(

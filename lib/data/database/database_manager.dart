@@ -15,18 +15,25 @@ class DatabaseManager {
   DatabaseManager({
     GlobalDatabase Function()? globalFactory,
     AppDatabase Function(String bookId)? bookFactory,
+    Future<void> Function(String bookId)? onCurrentBookChanged,
   }) : _globalFactory = globalFactory ?? GlobalDatabase.open,
-       _bookFactory = bookFactory ?? AppDatabase.forBook;
+       _bookFactory = bookFactory ?? AppDatabase.forBook,
+       _onCurrentBookChanged = onCurrentBookChanged;
 
   /// 测试专用：全部使用内存数据库。
-  DatabaseManager.inMemory()
-    : this(
-        globalFactory: GlobalDatabase.memory,
-        bookFactory: (_) => AppDatabase.memory(),
-      );
+  DatabaseManager.inMemory({
+    Future<void> Function(String bookId)? onCurrentBookChanged,
+  }) : this(
+         globalFactory: GlobalDatabase.memory,
+         bookFactory: (_) => AppDatabase.memory(),
+         onCurrentBookChanged: onCurrentBookChanged,
+       );
 
   final GlobalDatabase Function() _globalFactory;
   final AppDatabase Function(String bookId) _bookFactory;
+
+  /// 当前账本变化回调（生产环境 = 写入 SharedPreferences，供下次启动恢复）。
+  final Future<void> Function(String bookId)? _onCurrentBookChanged;
 
   GlobalDatabase? _global;
   final Map<String, AppDatabase> _openedBooks = {};
@@ -53,18 +60,49 @@ class DatabaseManager {
   /// 当前账本 ID
   String? get currentBookId => _currentBookId;
 
+  /// 启动时该打开哪个账本。
+  ///
+  /// 优先上次使用的账本（[savedBookId]），记录为空或指向已删除账本时退回
+  /// 列表第一个（列表按创建时间升序 = 最早的默认账本）。无账本返回 null。
+  static Book? pickStartupBook(List<Book> books, String? savedBookId) {
+    if (books.isEmpty) return null;
+    for (final book in books) {
+      if (book.id == savedBookId) return book;
+    }
+    return books.first;
+  }
+
   /// 打开（或复用）账本库
+  ///
+  /// 打开即视为「切到该账本」，同时把 ID 交给 [_onCurrentBookChanged] 持久化，
+  /// 保证杀进程重启后仍停在这个账本上。
   Future<AppDatabase> openBook(String bookId) async {
     final existing = _openedBooks[bookId];
     if (existing != null) {
       _currentBookId = bookId;
+      await _persistCurrentBookId(bookId);
       return existing;
     }
     final db = _bookFactory(bookId);
     await db.customSelect('SELECT 1').get();
     _openedBooks[bookId] = db;
     _currentBookId = bookId;
+    await _persistCurrentBookId(bookId);
     return db;
+  }
+
+  /// 持久化当前账本 ID。
+  ///
+  /// 写偏好失败只影响「下次启动停在哪个账本」，绝不能因此让本次打开失败
+  /// （磁盘满 / 平台通道异常时仍然要能正常用账本）。
+  Future<void> _persistCurrentBookId(String bookId) async {
+    final callback = _onCurrentBookChanged;
+    if (callback == null) return;
+    try {
+      await callback(bookId);
+    } catch (_) {
+      // 静默：下次启动退回列表第一个账本，不阻断当前会话。
+    }
   }
 
   /// 当前账本库（未打开则抛错，调用方应先完成账本初始化流程）

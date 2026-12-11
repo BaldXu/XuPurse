@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../database/book_selection_store.dart';
 import '../database/database_manager.dart';
 import 'encryption_service.dart';
 
@@ -58,8 +59,13 @@ class BackupService {
   ///
   /// 另外排除「新版本已提醒」标记（`update_notified_version`）：它属于本机
   /// 提醒状态，跟着备份跑到别的设备会让人错过那一次更新提醒。
+  ///
+  /// 还有「当前账本 ID」（`current_book_id`）：本机 UI 状态，恢复到另一台设备
+  /// 时账本 ID 未必对得上，启动时的存在性校验会兜底，但没必要随备份外泄。
   static bool _isExcludedSettingKey(String key) =>
-      key.startsWith('auto_backup_') || key == 'update_notified_version';
+      key.startsWith('auto_backup_') ||
+      key == 'update_notified_version' ||
+      key == BookSelectionStore.key;
 
   static Future<Map<String, Object?>> _exportSettings() async {
     final prefs = await SharedPreferences.getInstance();
