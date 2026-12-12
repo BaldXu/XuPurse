@@ -207,13 +207,20 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
 
   @override
   Widget build(BuildContext context) {
-    final theme = ref.watch(currentThemeProvider);
+    final themeState = ref.watch(themeProvider);
+    // 主题亮度：默认主题由「颜色切换」决定（默认/深色/跟随系统）；
+    // 用户自建主题沿用「浅色设计 + 系统深色时切暗色」的旧行为(ThemeMode.system)。
+    final current = themeState.current;
+    final themeMode = current.isPreset
+        ? switch (themeState.brightnessMode) {
+            ThemeBrightnessMode.light => ThemeMode.light,
+            ThemeBrightnessMode.dark => ThemeMode.dark,
+            ThemeBrightnessMode.system => ThemeMode.system,
+          }
+        : ThemeMode.system;
     // 常驻订阅「无障碍权限被关」：不打开动态中心也要能发状态栏提醒 / 生成待办。
     // 用 listen 而不是 watch：状态变化只需通知，不必重建整个 MaterialApp。
     ref.listen(autoCapturePermissionLossProvider, (previous, next) {});
-    // 暗色主题是独立预设(preset_dark):系统暗色时生效它的配置;
-    // 用户自定义主题只在浅色模式生效,不参与暗色(已决策)。
-    final dark = theme.isDark;
     // 转场动画固定开启；仅尊重系统「减少动画」无障碍设置:开启时禁用主题级转场动画
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final cardFrosted = ref.watch(frostedGlassProvider).cardsOn;
@@ -253,7 +260,7 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       themeAnimationCurve: XpMotion.easeOut,
       theme: buildAppTheme(
         Brightness.light,
-        theme,
+        current,
         animationsEnabled: !reduceMotion,
         cardFrosted: cardFrosted,
       ),
@@ -263,7 +270,7 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
         animationsEnabled: !reduceMotion,
         cardFrosted: cardFrosted,
       ),
-      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: themeMode,
       // debugKey 仅给 lib/main_profile.dart 的性能采集用（生产不读取）。
       home: MainShell(key: MainShell.debugKey),
     );

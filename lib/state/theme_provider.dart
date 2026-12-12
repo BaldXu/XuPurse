@@ -203,31 +203,60 @@ const darkThemePreset = AppTheme(
   isDark: true,
 );
 
-/// 内置预设主题（不可删除）：唯一预设「克莱因蓝」，色值对齐 design_tokens §4.1
+/// 内置预设主题（不可删除）：唯一预设「默认主题」，色值对齐 design_tokens §4.1
 /// （页面背景 #F7F8F6 + 白色卡片 + 克莱因蓝主题色）。
+///
+/// 命名说明：它同时是「默认主题」和「暗色主题」的浅色形态——暗色不再是独立可选
+/// 预设，而是同一套默认主题的一种颜色状态（见 [ThemeBrightnessMode]）。
 const presetThemes = <AppTheme>[
   AppTheme(
     id: 'preset_klein',
-    name: '克莱因蓝',
+    name: '默认主题',
     seedColor: Color(0xFF002FA7),
     background: Color(0xFFF7F8F6), // 页面背景（designDirection §4.1）
     cardColor: Color(0xFFFFFFFF), // 白色卡片背景
   ),
 ];
 
-/// 主题状态：当前主题 id + 用户自建主题列表（预设固定内置）。
+/// 默认主题的「颜色切换」三种状态。
+///
+/// - [light]：始终浅色（默认，= 原来的克莱因蓝预设）
+/// - [dark]：始终深色（= 原来的暗色预设）
+/// - [system]：跟随手机深色模式自动切换
+///
+/// 只对默认主题有意义；用户自建主题沿用「浅色设计 + 系统深色时切暗色」的旧行为。
+enum ThemeBrightnessMode {
+  light('默认'),
+  dark('深色'),
+  system('跟随系统');
+
+  const ThemeBrightnessMode(this.label);
+
+  final String label;
+
+  static ThemeBrightnessMode fromName(String? name) =>
+      ThemeBrightnessMode.values.firstWhere(
+        (e) => e.name == name,
+        orElse: () => ThemeBrightnessMode.light,
+      );
+}
+
+/// 主题状态：当前主题 id + 用户自建主题列表 + 默认主题的颜色状态（预设固定内置）。
 class ThemeState {
-  const ThemeState({required this.currentId, required this.userThemes});
+  const ThemeState({
+    required this.currentId,
+    required this.userThemes,
+    this.brightnessMode = ThemeBrightnessMode.light,
+  });
 
   final String currentId;
   final List<AppTheme> userThemes;
 
-  /// 全部可选主题(浅色主题 + 暗色预设;主题设置页展示用)。
-  List<AppTheme> get allThemes => [
-    ...presetThemes,
-    darkThemePreset,
-    ...userThemes,
-  ];
+  /// 默认主题的颜色状态（默认/深色/跟随系统）。
+  final ThemeBrightnessMode brightnessMode;
+
+  /// 全部可选主题（默认主题 + 用户自建；暗色已并入默认主题，不再单列）。
+  List<AppTheme> get allThemes => [...presetThemes, ...userThemes];
 
   AppTheme get current => allThemes.firstWhere(
     (t) => t.id == currentId,
@@ -240,14 +269,60 @@ final themeProvider = NotifierProvider<ThemeNotifier, ThemeState>(
   ThemeNotifier.new,
 );
 
-/// 当前生效主题(带系统暗色感知:系统暗色时强制返回暗色预设主题)。
-final currentThemeProvider = Provider<AppTheme>((ref) {
+/// 系统深色模式状态：只在变化时更新，供「跟随系统」实时联动。
+///
+/// 不能像旧实现那样在 Provider 里直接读一次 `platformBrightness`——那样系统
+/// 切换深色时不会重建，App 要等下次别的原因重建才跟上（甚至一直不跟）。
+class PlatformBrightnessNotifier extends Notifier<Brightness> {
+  @override
+  Brightness build() {
+    final observer = _BrightnessObserver((next) {
+      if (next != state) state = next;
+    });
+    WidgetsBinding.instance.addObserver(observer);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(observer));
+    return WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  }
+}
+
+final platformBrightnessProvider =
+    NotifierProvider<PlatformBrightnessNotifier, Brightness>(
+      PlatformBrightnessNotifier.new,
+    );
+
+class _BrightnessObserver with WidgetsBindingObserver {
+  _BrightnessObserver(this.onChanged);
+
+  final ValueChanged<Brightness> onChanged;
+
+  @override
+  void didChangePlatformBrightness() {
+    onChanged(WidgetsBinding.instance.platformDispatcher.platformBrightness);
+  }
+}
+
+/// 当前生效的亮度。
+///
+/// - 默认主题：由「颜色切换」决定（默认/深色/跟随系统）；
+/// - 用户自建主题：沿用旧行为——浅色设计，系统深色时切到暗色主题。
+final resolvedBrightnessProvider = Provider<Brightness>((ref) {
   final state = ref.watch(themeProvider);
-  final platformDark =
-      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-      Brightness.dark;
-  if (platformDark) return darkThemePreset;
-  return state.current;
+  final platformBrightness = ref.watch(platformBrightnessProvider);
+  if (state.current.isPreset) {
+    return switch (state.brightnessMode) {
+      ThemeBrightnessMode.light => Brightness.light,
+      ThemeBrightnessMode.dark => Brightness.dark,
+      ThemeBrightnessMode.system => platformBrightness,
+    };
+  }
+  return platformBrightness;
+});
+
+/// 当前生效主题（带亮度解析：深色时返回暗色主题的配置）。
+final currentThemeProvider = Provider<AppTheme>((ref) {
+  final dark = ref.watch(resolvedBrightnessProvider) == Brightness.dark;
+  if (dark) return darkThemePreset;
+  return ref.watch(themeProvider).current;
 });
 
 /// 当前生效图标包：主题级覆盖 > 全局兜底。
@@ -264,6 +339,7 @@ final iconPackProvider = Provider<IconPack>((ref) {
 class ThemeNotifier extends Notifier<ThemeState> {
   static const _currentKey = 'theme_current_id';
   static const _userThemesKey = 'theme_user_themes';
+  static const _brightnessModeKey = 'theme_brightness_mode';
 
   static SharedPreferences? _prefsCache;
 
@@ -283,6 +359,9 @@ class ThemeNotifier extends Notifier<ThemeState> {
     return ThemeState(
       currentId: valid ? currentId! : presetThemes.first.id,
       userThemes: userThemes,
+      brightnessMode: ThemeBrightnessMode.fromName(
+        _prefsCache?.getString(_brightnessModeKey),
+      ),
     );
   }
 
@@ -340,6 +419,7 @@ class ThemeNotifier extends Notifier<ThemeState> {
       final prefs = await SharedPreferences.getInstance();
       _prefsCache = prefs;
       await prefs.setString(_currentKey, next.currentId);
+      await prefs.setString(_brightnessModeKey, next.brightnessMode.name);
       await prefs.setString(
         _userThemesKey,
         jsonEncode([for (final t in next.userThemes) t.toJson()]),
@@ -357,11 +437,38 @@ class ThemeNotifier extends Notifier<ThemeState> {
 
   Future<void> _pendingPersist = Future<void>.value();
 
-  /// 选择并应用主题。暗色预设不在浅色列表中可直接选中(设置页入口),但
-  /// 实际生效主题由系统暗色决定(currentThemeProvider)。
+  /// 生成新状态：未显式指定的字段沿用当前值。
+  /// 统一走这里，避免各处 ThemeState(...) 漏传 brightnessMode 时被静默重置
+  /// 回「默认」（切个主题就把颜色切换设置清掉的坑）。
+  ThemeState _next({
+    String? currentId,
+    List<AppTheme>? userThemes,
+    ThemeBrightnessMode? brightnessMode,
+  }) => ThemeState(
+    currentId: currentId ?? state.currentId,
+    userThemes: userThemes ?? state.userThemes,
+    brightnessMode: brightnessMode ?? state.brightnessMode,
+  );
+
+  /// 切换默认主题的颜色状态（默认/深色/跟随系统）并持久化。
+  Future<void> setBrightnessMode(ThemeBrightnessMode mode) async {
+    if (state.brightnessMode == mode) return;
+    final next = _next(brightnessMode: mode);
+    state = next;
+    await _persist(next);
+  }
+
+  /// 仅更新内存态、不落盘（主题页「预览」模式用，保存时统一 flushPersist）。
+  void setBrightnessModeSilent(ThemeBrightnessMode mode) {
+    if (state.brightnessMode == mode) return;
+    state = _next(brightnessMode: mode);
+  }
+
+  /// 选择并应用主题。实际生效的亮度由「颜色切换」/系统深色决定
+  /// (见 [resolvedBrightnessProvider])。
   Future<void> select(String id) async {
     if (state.currentId == id) return;
-    final next = ThemeState(currentId: id, userThemes: state.userThemes);
+    final next = _next(currentId: id);
     // 先同步赋内存态再持久化：连续快速操作不会基于旧 state 计算丢失更新。
     state = next;
     await _persist(next);
@@ -370,12 +477,12 @@ class ThemeNotifier extends Notifier<ThemeState> {
   /// 仅更新内存态、不落盘（主题页「预览」模式用，保存时统一 flushPersist）。
   void selectSilent(String id) {
     if (state.currentId == id) return;
-    state = ThemeState(currentId: id, userThemes: state.userThemes);
+    state = _next(currentId: id);
   }
 
   /// 新增用户自建主题并应用（成为当前主题）。
   Future<void> addUserTheme(AppTheme theme) async {
-    final next = ThemeState(
+    final next = _next(
       currentId: theme.id,
       userThemes: [...state.userThemes, theme],
     );
@@ -385,7 +492,7 @@ class ThemeNotifier extends Notifier<ThemeState> {
 
   /// 仅更新内存态、不落盘（主题页「预览」模式用）。
   void addUserThemeSilent(AppTheme theme) {
-    state = ThemeState(
+    state = _next(
       currentId: theme.id,
       userThemes: [...state.userThemes, theme],
     );
@@ -395,8 +502,7 @@ class ThemeNotifier extends Notifier<ThemeState> {
   Future<bool> deleteUserTheme(String id) async {
     if (!state.userThemes.any((t) => t.id == id)) return false; // 内置预设
     if (state.currentId == id) return false; // 当前使用中
-    final next = ThemeState(
-      currentId: state.currentId,
+    final next = _next(
       userThemes: state.userThemes.where((t) => t.id != id).toList(),
     );
     state = next;
@@ -408,19 +514,17 @@ class ThemeNotifier extends Notifier<ThemeState> {
   bool deleteUserThemeSilent(String id) {
     if (!state.userThemes.any((t) => t.id == id)) return false; // 内置预设
     if (state.currentId == id) return false; // 当前使用中
-    state = ThemeState(
-      currentId: state.currentId,
+    state = _next(
       userThemes: state.userThemes.where((t) => t.id != id).toList(),
     );
     return true;
   }
 
   /// 更新当前主题的定制维度(字体/卡片样式/动画)并持久化。
-  /// 仅用户自建主题可改;预设主题(含暗色)不可变,返回是否成功。
+  /// 仅用户自建主题可改;预设主题不可变,返回是否成功。
   Future<bool> updateCurrentTheme(AppTheme updated) async {
     if (updated.isPreset) return false;
-    final next = ThemeState(
-      currentId: state.currentId,
+    final next = _next(
       userThemes: [
         for (final t in state.userThemes)
           if (t.id == updated.id) updated else t,
@@ -439,14 +543,12 @@ class ThemeNotifier extends Notifier<ThemeState> {
   /// 因此唯一需要在「无其他落盘操作」时手动 flush 的路径是离开页面。
   void updateCurrentThemeSilent(AppTheme updated) {
     if (updated.isPreset) return;
-    final next = ThemeState(
-      currentId: state.currentId,
+    state = _next(
       userThemes: [
         for (final t in state.userThemes)
           if (t.id == updated.id) updated else t,
       ],
     );
-    state = next;
   }
 
   /// 把当前内存态落盘（配合 [updateCurrentThemeSilent] 使用）。

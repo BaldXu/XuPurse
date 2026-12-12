@@ -404,8 +404,10 @@ ThemeData _buildAppTheme(
       margin: EdgeInsets.zero,
     ),
     XpCardStyle.elevated => CardThemeData(
-      elevation: XpElevation.e1,
-      shadowColor: XpElevation.shadow.withValues(alpha: 0.24),
+      elevation: XpElevation.cardElevated,
+      shadowColor: XpElevation.shadow.withValues(
+        alpha: XpElevation.cardElevatedShadowAlpha,
+      ),
       color: effectiveCardFrosted
           ? frostCardColor
           : (cardColor ?? scheme.surface),

@@ -39,6 +39,15 @@ class _IconSettingsPageState extends ConsumerState<IconSettingsPage>
       Navigator.pop(context);
       return;
     }
+    // 默认主题（内置预设）的整体颜色/外观不可改，但图标风格允许更换：
+    // 预设没有主题级图标配置，写进全局兜底图标包（立即落盘，无需主题页保存）。
+    if (ref.read(themeProvider).current.isPreset) {
+      await ref.read(legacyIconPackProvider.notifier).set(_selected);
+      if (!mounted) return;
+      showXpSnack(context, '图标风格已切换为「${_selected.label}」');
+      Navigator.pop(context);
+      return;
+    }
     final ok = ref.read(themeProvider.notifier).setIconPackSilent(_selected);
     if (!mounted) return;
     if (!ok) {

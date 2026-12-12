@@ -138,6 +138,14 @@ abstract final class XpElevation {
   /// 轻浮（卡片）
   static const double e1 = 2;
 
+  /// 「浮起」卡片样式专用：比轻浮再明确一档，但只加一档——
+  /// 再高阴影扩散范围会超出部分页面（窄内边距 / 被 ClipRect 裁切的列表）
+  /// 的可用余量，卡片边缘阴影会被切出硬边。
+  static const double cardElevated = 3;
+
+  /// 「浮起」卡片样式阴影不透明度（配合 [cardElevated]，暗色下同色仍可见）。
+  static const double cardElevatedShadowAlpha = 0.30;
+
   /// 悬浮（下拉、弹出菜单）
   static const double e2 = 6;
 

@@ -45,12 +45,16 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
   /// 会话内对任意主题的修改/新建/删除都以它为基准回滚。
   late Map<String, AppTheme> _enteredThemes;
 
+  /// 进入本页时默认主题的颜色状态（回滚与脏检查用）。
+  late ThemeBrightnessMode _enteredBrightness;
+
   @override
   void initState() {
     super.initState();
     final state = ref.read(themeProvider);
     _enteredId = state.currentId;
     _enteredThemes = {for (final t in state.userThemes) t.id: t};
+    _enteredBrightness = state.brightnessMode;
   }
 
   /// 是否有未保留的修改：当前状态与进入时快照不一致。
@@ -60,6 +64,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
   /// mapEquals 只做一层比较、嵌套值走 == 会恒不等，须用 [_deepEq] 递归比较。
   bool _isDirty(ThemeState state) {
     if (state.currentId != _enteredId) return true;
+    if (state.brightnessMode != _enteredBrightness) return true;
     final currentById = {for (final t in state.userThemes) t.id: t};
     // 会话内新建的主题
     if (currentById.keys.any((id) => !_enteredThemes.containsKey(id))) {
@@ -111,6 +116,8 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
     }
     // 1. 切回进入时的主题（先切走，新建主题不再「当前」才能删除）
     notifier.selectSilent(_enteredId);
+    // 1.5 还原默认主题的颜色状态（默认/深色/跟随系统）
+    notifier.setBrightnessModeSilent(_enteredBrightness);
     // 2. 删除本会话新建的主题（不在进入时快照里的）
     for (final t in ref.read(themeProvider).userThemes.toList()) {
       if (!_enteredThemes.containsKey(t.id)) {
@@ -194,6 +201,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
     final state = ref.read(themeProvider);
     _enteredId = state.currentId;
     _enteredThemes = {for (final t in state.userThemes) t.id: t};
+    _enteredBrightness = state.brightnessMode;
   }
 
   @override
@@ -255,13 +263,19 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             // ---- 当前主题编辑器（始终跟随选中主题） ----
             _buildEditorHeader(current),
             const SizedBox(height: XpSpacing.m),
+            // 默认主题：颜色/外观固定不可改，直接隐藏这两块，只保留
+            // 「颜色切换」；自定义主题才显示颜色与外观编辑。
+            if (current.isPreset)
+              _buildBrightnessSection()
+            else ...[
+              _buildColorSection(current),
+              const SizedBox(height: XpSpacing.m),
+              _buildAppearanceSection(current),
+            ],
+            const SizedBox(height: XpSpacing.m),
             _buildLiquidGlassSection(),
             const SizedBox(height: XpSpacing.m),
-            _buildColorSection(current),
-            const SizedBox(height: XpSpacing.m),
-            _buildAppearanceSection(current),
-            const SizedBox(height: XpSpacing.m),
-            _buildIconSection(current),
+            _buildIconSection(),
           ],
         ),
       ),
@@ -346,10 +360,10 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
                                 ? [
                                     BoxShadow(
                                       color: Colors.black.withValues(
-                                        alpha: 0.1,
+                                        alpha: 0.16,
                                       ),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 3),
                                     ),
                                   ]
                                 : null,
@@ -498,10 +512,6 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
   }
 
   Future<void> _select(AppTheme theme) async {
-    if (theme.isDark) {
-      showXpSnack(context, '暗色跟随系统深色设置：系统开启深色模式即自动使用');
-      return;
-    }
     setState(() => _armedDelete = null);
     // 预览模式：只切内存态，保存才落盘
     ref.read(themeProvider.notifier).selectSilent(theme.id);
@@ -658,7 +668,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
         const SizedBox(height: XpSpacing.xs),
         Text(
           preset
-              ? '内置预设不可直接修改；点下方按钮复制为自定义主题后可自由编辑。'
+              ? '默认主题的颜色与卡片外观固定；颜色用下方「颜色切换」，图标风格可自由更换。'
               : '所有修改即时生效并保存到「${theme.name}」。',
           style: Theme.of(
             context,
@@ -696,6 +706,60 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             ],
           ),
       ],
+    );
+  }
+
+  // ── 颜色切换（仅默认主题） ────────────────────────────────────
+
+  /// 默认主题的颜色状态：默认（浅色）/ 深色 / 跟随系统。
+  ///
+  /// 暗色已并入默认主题——不再有单独的「暗色」主题卡；这里选「深色」就是
+  /// 原来那套暗色外观。选「跟随系统」时 App 会监听手机深色模式实时切换。
+  Widget _buildBrightnessSection() {
+    final scheme = Theme.of(context).colorScheme;
+    final mode = ref.watch(themeProvider).brightnessMode;
+    final notifier = ref.read(themeProvider.notifier);
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          _sectionTitle('颜色切换'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              XpSpacing.l,
+              0,
+              XpSpacing.l,
+              XpSpacing.m,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                XpSlidingSegmented<ThemeBrightnessMode>(
+                  items: [
+                    for (final m in ThemeBrightnessMode.values)
+                      XpSegmentedItem(value: m, label: m.label),
+                  ],
+                  selected: mode,
+                  onChanged: (v) => notifier.setBrightnessModeSilent(v),
+                ),
+                const SizedBox(height: XpSpacing.s),
+                Text(
+                  switch (mode) {
+                    ThemeBrightnessMode.light => '始终使用浅色外观。',
+                    ThemeBrightnessMode.dark => '始终使用深色外观。',
+                    ThemeBrightnessMode.system =>
+                      '跟随手机深色模式：手机开深色，App 自动切深色；手机关深色，App 回到浅色。',
+                  },
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -934,9 +998,8 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
 
   // ── 图标（进入独立图标页，写回当前主题） ───────────────────────
 
-  Widget _buildIconSection(AppTheme theme) {
+  Widget _buildIconSection() {
     final scheme = Theme.of(context).colorScheme;
-    final preset = theme.isPreset;
     final pack = ref.watch(iconPackProvider);
     return XpCard(
       padding: EdgeInsets.zero,
@@ -945,20 +1008,19 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
         children: [
           _sectionTitle('图标'),
           ListTile(
-            enabled: !preset,
             contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
             leading: AppIcon(
               icon: Icons.emoji_emotions_outlined,
               color: scheme.primary,
             ),
             title: const Text('图标风格'),
-            subtitle: Text(preset ? '内置预设只读，复制为自定义后可选' : '当前：${pack.label}'),
+            // 默认主题与自定义主题都允许更换图标风格（默认主题改的是全局
+            // 兜底图标包；自定义主题写进主题自己的配置）。
+            subtitle: Text('当前：${pack.label}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: preset
-                ? null
-                : () => Navigator.of(context).push(
-                    XpRoute<void>(builder: (_) => const IconSettingsPage()),
-                  ),
+            onTap: () => Navigator.of(context).push(
+              XpRoute<void>(builder: (_) => const IconSettingsPage()),
+            ),
           ),
         ],
       ),
