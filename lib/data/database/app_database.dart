@@ -54,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -180,6 +180,15 @@ WHERE NOT EXISTS (
         // 这里不再手写 SQL（否则全新安装会漏建）。
         await m.createTable(recurringRules);
         await m.createTable(recurringExecutions);
+      }
+      if (from < 10) {
+        // v10：账户金额隐藏开关（旧账本默认关闭，不影响既有数据）。
+        // 从 v9 及更早升级时逐列补齐；先查列防重复（与 v5/v8 同一个坑）。
+        final columns = await customSelect('PRAGMA table_info(accounts)').get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (!existing.contains('hide_amount')) {
+          await m.addColumn(accounts, accounts.hideAmount);
+        }
       }
     },
   );

@@ -7,6 +7,7 @@ import '../../domain/services/currency_service.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'xp_hidden_amount.dart';
 import 'xp_param_row.dart';
 import 'xp_sheet.dart';
 
@@ -309,6 +310,12 @@ class _AccountBalance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final amountStyle = textTheme.titleSmall
+        ?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: XpCurrencyMetaConfig.colorOf(account.currency),
+        )
+        .tabular;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -317,14 +324,11 @@ class _AccountBalance extends StatelessWidget {
           style: textTheme.titleSmall,
         ),
         const SizedBox(width: XpSpacing.xs),
-        Text(
-          formatYuan(account.currentBalance),
-          style: textTheme.titleSmall
-              ?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: XpCurrencyMetaConfig.colorOf(account.currency),
-              )
-              .tabular,
+        XpHiddenAmount(
+          amountKey: account.id,
+          masked: account.hideAmount,
+          style: amountStyle,
+          child: Text(formatYuan(account.currentBalance), style: amountStyle),
         ),
       ],
     );

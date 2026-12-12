@@ -181,7 +181,12 @@ class RestoreService {
       _batchInsert(
         batch,
         db.accounts,
-        (m) => Account.fromJson(m).toCompanion(true),
+        // 旧备份（v10 之前导出）没有 hideAmount 键：补默认 false，
+        // 否则 Account.fromJson 对缺失的非空列会抛错，整个恢复失败。
+        (m) => Account.fromJson(<String, dynamic>{
+          ...m,
+          'hideAmount': m['hideAmount'] ?? false,
+        }).toCompanion(true),
         data['accounts'],
       );
       _batchInsert(

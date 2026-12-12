@@ -15,6 +15,7 @@ import 'domain/services/currency_service.dart';
 import 'state/auto_backup_provider.dart';
 import 'state/auto_capture_provider.dart';
 import 'state/activity_provider.dart';
+import 'state/amount_privacy_provider.dart';
 import 'state/backup_reminder_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
@@ -203,6 +204,19 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 前台不弹（用户正看着 App，红点胶囊已足够），所以这是唯一的提醒时机。
     if (state == AppLifecycleState.paused) {
       unawaited(ref.read(activityPushControllerProvider).flushOnBackground());
+    }
+    // 金额隐藏：离开 App（切后台 / 进多任务）时，只要账本里有账户开启了金额
+    // 隐藏，就进入打码状态；回前台不自动恢复，用户单击金额后才显示。
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      final hidesAmount =
+          ref.read(accountsProvider).valueOrNull?.any((a) => a.hideAmount) ??
+          false;
+      if (hidesAmount) {
+        ref.read(amountsHiddenProvider.notifier).state = true;
+        // 新一次隐藏会话：之前单独点开过的金额重新打码。
+        ref.read(revealedAmountsProvider.notifier).state = const {};
+      }
     }
   }
 

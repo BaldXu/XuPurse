@@ -6,17 +6,19 @@ import '../../core/utils/amount.dart';
 import '../../core/utils/app_colors.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/services/currency_service.dart';
+import '../../state/amount_privacy_provider.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 
-/// 账户管理页：多选账户 → 合并（可重命名主账户）/ 批量改币种。
+/// 账户管理页：多选账户 → 合并（可重命名主账户）/ 批量改币种 / 切换金额隐藏。
 class AccountManagePage extends ConsumerStatefulWidget {
   const AccountManagePage({super.key});
 
@@ -32,6 +34,15 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
   @override
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(accountsProvider);
+    final amountsHidden = ref.watch(amountsHiddenProvider);
+    final revealed = ref.watch(revealedAmountsProvider);
+    final allAccounts = accountsAsync.valueOrNull ?? const <Account>[];
+    final selectedAccounts = allAccounts
+        .where((a) => _selected.contains(a.id))
+        .toList();
+    final allSelectedHidden =
+        selectedAccounts.isNotEmpty &&
+        selectedAccounts.every((a) => a.hideAmount);
     return buildXpScaffold(
       appBar: AppBar(title: const Text('账户管理')),
       // 整页骨架：仅「无旧数据的首载」呈现；刷新期保留旧值不算 loading
@@ -48,8 +59,8 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
               XpSpacing.xs,
             ),
             child: Text(
-              '勾选账户后可「合并」或「批量改币种」。合并时保留其中一个账户，'
-              '其余账户的账单/快照等全部转入保留账户。',
+              '勾选账户后可「合并」「批量改币种」或切换「金额隐藏」。合并时保留其中'
+              '一个账户，其余账户的账单/快照等全部转入保留账户。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -75,9 +86,11 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                 }
                 // 名称匹配度高的账户排前面（疑似重复优先），方便观察与合并。
                 final sorted = _sortedBySimilarity(accounts);
-                final suspicious = <String, bool>{
-                  for (final a in sorted) a.id: _maxSimilarity(sorted, a) > 0.4,
-                };
+                // 余额合计：任一账户开启金额隐藏时，整行合计一起打码。
+                final totalHidden =
+                    amountsHidden &&
+                    accounts.any((a) => a.hideAmount) &&
+                    !revealed.contains(kTotalAmountKey);
                 // 总余额小计（展示用,不做币种折算）
                 final totalBalance = accounts.fold<int>(
                   0,
@@ -110,11 +123,25 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                                 ),
                           ),
                           const Spacer(),
-                          Text(
-                            '余额合计 ¥${formatYuan(totalBalance)}',
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(fontWeight: FontWeight.w600)
-                                .tabular,
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: totalHidden
+                                ? () {
+                                    final notifier = ref.read(
+                                      revealedAmountsProvider.notifier,
+                                    );
+                                    notifier.state = {
+                                      ...notifier.state,
+                                      kTotalAmountKey,
+                                    };
+                                  }
+                                : null,
+                            child: Text(
+                              '余额合计 ¥${totalHidden ? XpHiddenAmount.placeholder : formatYuan(totalBalance)}',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600)
+                                  .tabular,
+                            ),
                           ),
                         ],
                       ),
@@ -125,7 +152,6 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                           _AccountCheckRow(
                             account: account,
                             checked: _selected.contains(account.id),
-                            suspicious: suspicious[account.id] == true,
                             busy: _busy,
                             onToggle: (v) => setState(() {
                               if (v == true) {
@@ -147,23 +173,43 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
               top: false,
               child: Padding(
                 padding: const EdgeInsets.all(XpSpacing.m),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _busy || _selected.length < 2
-                            ? null
-                            : _merge,
-                        icon: const AppIcon(icon: Icons.merge_type),
-                        label: Text('合并（${_selected.length}）'),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _busy || _selected.length < 2
+                                ? null
+                                : _merge,
+                            icon: const AppIcon(icon: Icons.merge_type),
+                            label: Text('合并（${_selected.length}）'),
+                          ),
+                        ),
+                        const SizedBox(width: XpSpacing.s),
+                        Expanded(
+                          child: XpButton(
+                            onPressed: _busy ? null : _changeCurrency,
+                            leading: const AppIcon(
+                              icon: Icons.currency_exchange,
+                            ),
+                            child: const Text('改币种'),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: XpSpacing.s),
-                    Expanded(
+                    const SizedBox(height: XpSpacing.s),
+                    SizedBox(
+                      width: double.infinity,
                       child: XpButton(
-                        onPressed: _busy ? null : _changeCurrency,
-                        leading: const AppIcon(icon: Icons.currency_exchange),
-                        child: const Text('改币种'),
+                        onPressed: _busy ? null : _toggleHideAmount,
+                        leading: AppIcon(
+                          icon: allSelectedHidden
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        child: Text(allSelectedHidden ? '取消金额隐藏' : '金额隐藏'),
                       ),
                     ),
                   ],
@@ -401,36 +447,86 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
       showXpSnack(context, '修改失败：$e', error: true);
     }
   }
+
+  // ---------- 金额隐藏 ----------
+
+  /// 逐个切换选中账户的「金额隐藏」：已开启的关闭，未开启的开启。
+  ///
+  /// 不整体设成同一个值——用户看到徽标变化就知道各自状态，批量设成同值反而
+  /// 会把本来就是目标状态的账户也改一遍。
+  Future<void> _toggleHideAmount() async {
+    final accounts = ref.read(accountsProvider).valueOrNull ?? const [];
+    final selected = accounts.where((a) => _selected.contains(a.id)).toList();
+    if (selected.isEmpty) return;
+    final values = <String, bool>{
+      for (final a in selected) a.id: !a.hideAmount,
+    };
+    final turnedOn = values.values.where((v) => v).length;
+    final turnedOff = values.length - turnedOn;
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountServiceProvider).setHideAmounts(values);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _selected.clear();
+      });
+      final parts = <String>[
+        if (turnedOn > 0) '开启 $turnedOn 个',
+        if (turnedOff > 0) '关闭 $turnedOff 个',
+      ];
+      showXpSnack(context, '金额隐藏：${parts.join('，')}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showXpSnack(context, '设置失败：$e', error: true);
+    }
+  }
 }
 
-/// 账户勾选行：复选框 + 头像 + 名称/副标题。
-class _AccountCheckRow extends StatelessWidget {
+/// 账户勾选行：复选框 + 头像 + 名称/副标题（开启金额隐藏时带「金额隐藏」标记）。
+class _AccountCheckRow extends ConsumerWidget {
   const _AccountCheckRow({
     required this.account,
     required this.checked,
-    required this.suspicious,
     required this.busy,
     required this.onToggle,
   });
 
   final Account account;
   final bool checked;
-  final bool suspicious;
   final bool busy;
   final ValueChanged<bool?> onToggle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden =
+        ref.watch(amountsHiddenProvider) &&
+        account.hideAmount &&
+        !ref.watch(revealedAmountsProvider).contains(account.id);
+    final amountText = hidden
+        ? XpHiddenAmount.placeholder
+        : formatYuan(account.currentBalance);
+    final subtitle = Text(
+      '$amountText · ${account.currency}'
+      '${account.hideAmount ? ' · 金额隐藏' : ''}'
+      '${account.remark != null && account.remark!.isNotEmpty ? ' · ${account.remark}' : ''}',
+    );
     return CheckboxListTile(
       value: checked,
       onChanged: busy ? null : onToggle,
       controlAffinity: ListTileControlAffinity.leading,
       title: Text(account.name),
-      subtitle: Text(
-        '${formatYuan(account.currentBalance)} · ${account.currency}'
-        '${suspicious ? ' · 疑似重复' : ''}'
-        '${account.remark != null && account.remark!.isNotEmpty ? ' · ${account.remark}' : ''}',
-      ),
+      subtitle: hidden
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                final notifier = ref.read(revealedAmountsProvider.notifier);
+                notifier.state = {...notifier.state, account.id};
+              },
+              child: subtitle,
+            )
+          : subtitle,
       secondary: CircleAvatar(
         backgroundColor: hexToColor(account.color).withValues(alpha: 0.15),
         foregroundColor: hexToColor(account.color),

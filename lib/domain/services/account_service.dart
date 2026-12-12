@@ -201,6 +201,22 @@ class AccountService {
     });
   }
 
+  /// 批量设置账户「金额隐藏」开关（按账户单独给值，支持一次切换多个）。
+  ///
+  /// 只改开关本身，不动 updatedAt：合并账户的「最后活跃时间」按 updatedAt
+  /// 判断保留方，隐私开关不该影响这个判断。
+  Future<void> setHideAmounts(Map<String, bool> values) async {
+    if (values.isEmpty) return;
+    await _db.transaction(() async {
+      for (final entry in values.entries) {
+        await _accounts.update(
+          entry.key,
+          AccountsCompanion(hideAmount: Value(entry.value)),
+        );
+      }
+    });
+  }
+
   /// 每个账户的「最后活跃时间」＝ max(账户 updatedAt, 最近账单 time, 最近快照
   /// timestamp)。合并账户时用它按「数据时间戳」判断谁是最新状态的保留方。
   Future<Map<String, int>> lastActiveTimes(Iterable<String> ids) async {

@@ -50,6 +50,10 @@ class Accounts extends Table {
   TextColumn get remark => text().nullable()();
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
 
+  /// 金额隐藏：开启后该账户余额在「离开 App 再回来」时打码为 ****，
+  /// 单击恢复显示；任一账户开启时总资产同样打码。
+  BoolColumn get hideAmount => boolean().withDefault(const Constant(false))();
+
   // 第三方原始 ID（导入映射与追溯）
   IntColumn get yimuAssetId => integer().nullable()();
   IntColumn get zhouhuAccountId => integer().nullable()();

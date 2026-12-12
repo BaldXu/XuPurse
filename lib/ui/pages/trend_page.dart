@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/services/trend_service.dart';
+import '../../state/amount_privacy_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -13,6 +14,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart' show kExpenseColor, kIncomeColor;
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
@@ -153,11 +155,18 @@ class _TrendPageState extends ConsumerState<TrendPage>
                         ),
                       ),
                       const SizedBox(height: XpSpacing.xs),
-                      Text(
-                        '¥ ${formatYuan(total)}',
+                      XpHiddenAmount(
+                        amountKey: kTotalAmountKey,
+                        masked: accounts.any((a) => a.hideAmount),
                         style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(fontWeight: FontWeight.w700)
                             .tabular,
+                        child: Text(
+                          '¥ ${formatYuan(total)}',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)
+                              .tabular,
+                        ),
                       ),
                       if (points.length >= 2)
                         Padding(

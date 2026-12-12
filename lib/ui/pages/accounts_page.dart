@@ -7,6 +7,7 @@ import '../../core/utils/amount.dart';
 import '../../core/utils/app_colors.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/services/trend_service.dart';
+import '../../state/amount_privacy_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -18,6 +19,7 @@ import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_skeleton.dart';
 import 'account_detail_page.dart';
 import 'account_form_page.dart';
@@ -230,6 +232,11 @@ class _TotalAssetsHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    // 总资产：任一账户开启金额隐藏时跟随打码（只在离开 App 后生效）。
+    final totalHidden = accounts.any((a) => a.hideAmount);
+    final totalStyle = textTheme.displayLarge
+        ?.copyWith(fontWeight: FontWeight.w700)
+        .tabular;
     final now = DateTime.now();
     final start = DateTime(
       now.year,
@@ -274,11 +281,11 @@ class _TotalAssetsHero extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: XpSpacing.xs),
-              Text(
-                formatYuan(total),
-                style: textTheme.displayLarge
-                    ?.copyWith(fontWeight: FontWeight.w700)
-                    .tabular,
+              XpHiddenAmount(
+                amountKey: kTotalAmountKey,
+                masked: totalHidden,
+                style: totalStyle,
+                child: Text(formatYuan(total), style: totalStyle),
               ),
             ],
           ),
@@ -347,6 +354,12 @@ class _AccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final color = hexToColor(account.color);
+    final amountStyle = textTheme.titleSmall
+        ?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: XpCurrencyMetaConfig.colorOf(account.currency),
+        )
+        .tabular;
 
     return InkWell(
       onTap: () => Navigator.push(
@@ -397,14 +410,14 @@ class _AccountRow extends StatelessWidget {
                   style: textTheme.titleSmall,
                 ),
                 const SizedBox(width: XpSpacing.xs),
-                Text(
-                  formatYuan(account.currentBalance),
-                  style: textTheme.titleSmall
-                      ?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: XpCurrencyMetaConfig.colorOf(account.currency),
-                      )
-                      .tabular,
+                XpHiddenAmount(
+                  amountKey: account.id,
+                  masked: account.hideAmount,
+                  style: amountStyle,
+                  child: Text(
+                    formatYuan(account.currentBalance),
+                    style: amountStyle,
+                  ),
                 ),
               ],
             ),

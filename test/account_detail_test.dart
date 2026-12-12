@@ -45,6 +45,7 @@ void main() {
       currency: 'CNY',
       includeInAssets: true,
       enabled: true,
+      hideAmount: false,
       createdAt: 1,
       updatedAt: 1,
     );

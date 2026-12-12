@@ -183,6 +183,21 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _hideAmountMeta = const VerificationMeta(
+    'hideAmount',
+  );
+  @override
+  late final GeneratedColumn<bool> hideAmount = GeneratedColumn<bool>(
+    'hide_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hide_amount" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _yimuAssetIdMeta = const VerificationMeta(
     'yimuAssetId',
   );
@@ -256,6 +271,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     repaymentDate,
     remark,
     enabled,
+    hideAmount,
     yimuAssetId,
     zhouhuAccountId,
     qianjiAssetId,
@@ -393,6 +409,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
       );
     }
+    if (data.containsKey('hide_amount')) {
+      context.handle(
+        _hideAmountMeta,
+        hideAmount.isAcceptableOrUnknown(data['hide_amount']!, _hideAmountMeta),
+      );
+    }
     if (data.containsKey('yimu_asset_id')) {
       context.handle(
         _yimuAssetIdMeta,
@@ -509,6 +531,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.bool,
         data['${effectivePrefix}enabled'],
       )!,
+      hideAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hide_amount'],
+      )!,
       yimuAssetId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}yimu_asset_id'],
@@ -555,6 +581,10 @@ class Account extends DataClass implements Insertable<Account> {
   final int? repaymentDate;
   final String? remark;
   final bool enabled;
+
+  /// 金额隐藏：开启后该账户余额在「离开 App 再回来」时打码为 ****，
+  /// 单击恢复显示；任一账户开启时总资产同样打码。
+  final bool hideAmount;
   final int? yimuAssetId;
   final int? zhouhuAccountId;
   final int? qianjiAssetId;
@@ -577,6 +607,7 @@ class Account extends DataClass implements Insertable<Account> {
     this.repaymentDate,
     this.remark,
     required this.enabled,
+    required this.hideAmount,
     this.yimuAssetId,
     this.zhouhuAccountId,
     this.qianjiAssetId,
@@ -616,6 +647,7 @@ class Account extends DataClass implements Insertable<Account> {
       map['remark'] = Variable<String>(remark);
     }
     map['enabled'] = Variable<bool>(enabled);
+    map['hide_amount'] = Variable<bool>(hideAmount);
     if (!nullToAbsent || yimuAssetId != null) {
       map['yimu_asset_id'] = Variable<int>(yimuAssetId);
     }
@@ -660,6 +692,7 @@ class Account extends DataClass implements Insertable<Account> {
           ? const Value.absent()
           : Value(remark),
       enabled: Value(enabled),
+      hideAmount: Value(hideAmount),
       yimuAssetId: yimuAssetId == null && nullToAbsent
           ? const Value.absent()
           : Value(yimuAssetId),
@@ -696,6 +729,7 @@ class Account extends DataClass implements Insertable<Account> {
       repaymentDate: serializer.fromJson<int?>(json['repaymentDate']),
       remark: serializer.fromJson<String?>(json['remark']),
       enabled: serializer.fromJson<bool>(json['enabled']),
+      hideAmount: serializer.fromJson<bool>(json['hideAmount']),
       yimuAssetId: serializer.fromJson<int?>(json['yimuAssetId']),
       zhouhuAccountId: serializer.fromJson<int?>(json['zhouhuAccountId']),
       qianjiAssetId: serializer.fromJson<int?>(json['qianjiAssetId']),
@@ -723,6 +757,7 @@ class Account extends DataClass implements Insertable<Account> {
       'repaymentDate': serializer.toJson<int?>(repaymentDate),
       'remark': serializer.toJson<String?>(remark),
       'enabled': serializer.toJson<bool>(enabled),
+      'hideAmount': serializer.toJson<bool>(hideAmount),
       'yimuAssetId': serializer.toJson<int?>(yimuAssetId),
       'zhouhuAccountId': serializer.toJson<int?>(zhouhuAccountId),
       'qianjiAssetId': serializer.toJson<int?>(qianjiAssetId),
@@ -748,6 +783,7 @@ class Account extends DataClass implements Insertable<Account> {
     Value<int?> repaymentDate = const Value.absent(),
     Value<String?> remark = const Value.absent(),
     bool? enabled,
+    bool? hideAmount,
     Value<int?> yimuAssetId = const Value.absent(),
     Value<int?> zhouhuAccountId = const Value.absent(),
     Value<int?> qianjiAssetId = const Value.absent(),
@@ -774,6 +810,7 @@ class Account extends DataClass implements Insertable<Account> {
         : this.repaymentDate,
     remark: remark.present ? remark.value : this.remark,
     enabled: enabled ?? this.enabled,
+    hideAmount: hideAmount ?? this.hideAmount,
     yimuAssetId: yimuAssetId.present ? yimuAssetId.value : this.yimuAssetId,
     zhouhuAccountId: zhouhuAccountId.present
         ? zhouhuAccountId.value
@@ -814,6 +851,9 @@ class Account extends DataClass implements Insertable<Account> {
           : this.repaymentDate,
       remark: data.remark.present ? data.remark.value : this.remark,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      hideAmount: data.hideAmount.present
+          ? data.hideAmount.value
+          : this.hideAmount,
       yimuAssetId: data.yimuAssetId.present
           ? data.yimuAssetId.value
           : this.yimuAssetId,
@@ -847,6 +887,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('repaymentDate: $repaymentDate, ')
           ..write('remark: $remark, ')
           ..write('enabled: $enabled, ')
+          ..write('hideAmount: $hideAmount, ')
           ..write('yimuAssetId: $yimuAssetId, ')
           ..write('zhouhuAccountId: $zhouhuAccountId, ')
           ..write('qianjiAssetId: $qianjiAssetId, ')
@@ -874,6 +915,7 @@ class Account extends DataClass implements Insertable<Account> {
     repaymentDate,
     remark,
     enabled,
+    hideAmount,
     yimuAssetId,
     zhouhuAccountId,
     qianjiAssetId,
@@ -900,6 +942,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.repaymentDate == this.repaymentDate &&
           other.remark == this.remark &&
           other.enabled == this.enabled &&
+          other.hideAmount == this.hideAmount &&
           other.yimuAssetId == this.yimuAssetId &&
           other.zhouhuAccountId == this.zhouhuAccountId &&
           other.qianjiAssetId == this.qianjiAssetId &&
@@ -924,6 +967,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<int?> repaymentDate;
   final Value<String?> remark;
   final Value<bool> enabled;
+  final Value<bool> hideAmount;
   final Value<int?> yimuAssetId;
   final Value<int?> zhouhuAccountId;
   final Value<int?> qianjiAssetId;
@@ -947,6 +991,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.repaymentDate = const Value.absent(),
     this.remark = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.hideAmount = const Value.absent(),
     this.yimuAssetId = const Value.absent(),
     this.zhouhuAccountId = const Value.absent(),
     this.qianjiAssetId = const Value.absent(),
@@ -971,6 +1016,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.repaymentDate = const Value.absent(),
     this.remark = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.hideAmount = const Value.absent(),
     this.yimuAssetId = const Value.absent(),
     this.zhouhuAccountId = const Value.absent(),
     this.qianjiAssetId = const Value.absent(),
@@ -1000,6 +1046,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<int>? repaymentDate,
     Expression<String>? remark,
     Expression<bool>? enabled,
+    Expression<bool>? hideAmount,
     Expression<int>? yimuAssetId,
     Expression<int>? zhouhuAccountId,
     Expression<int>? qianjiAssetId,
@@ -1024,6 +1071,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (repaymentDate != null) 'repayment_date': repaymentDate,
       if (remark != null) 'remark': remark,
       if (enabled != null) 'enabled': enabled,
+      if (hideAmount != null) 'hide_amount': hideAmount,
       if (yimuAssetId != null) 'yimu_asset_id': yimuAssetId,
       if (zhouhuAccountId != null) 'zhouhu_account_id': zhouhuAccountId,
       if (qianjiAssetId != null) 'qianji_asset_id': qianjiAssetId,
@@ -1050,6 +1098,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<int?>? repaymentDate,
     Value<String?>? remark,
     Value<bool>? enabled,
+    Value<bool>? hideAmount,
     Value<int?>? yimuAssetId,
     Value<int?>? zhouhuAccountId,
     Value<int?>? qianjiAssetId,
@@ -1074,6 +1123,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       repaymentDate: repaymentDate ?? this.repaymentDate,
       remark: remark ?? this.remark,
       enabled: enabled ?? this.enabled,
+      hideAmount: hideAmount ?? this.hideAmount,
       yimuAssetId: yimuAssetId ?? this.yimuAssetId,
       zhouhuAccountId: zhouhuAccountId ?? this.zhouhuAccountId,
       qianjiAssetId: qianjiAssetId ?? this.qianjiAssetId,
@@ -1134,6 +1184,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
+    if (hideAmount.present) {
+      map['hide_amount'] = Variable<bool>(hideAmount.value);
+    }
     if (yimuAssetId.present) {
       map['yimu_asset_id'] = Variable<int>(yimuAssetId.value);
     }
@@ -1174,6 +1227,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('repaymentDate: $repaymentDate, ')
           ..write('remark: $remark, ')
           ..write('enabled: $enabled, ')
+          ..write('hideAmount: $hideAmount, ')
           ..write('yimuAssetId: $yimuAssetId, ')
           ..write('zhouhuAccountId: $zhouhuAccountId, ')
           ..write('qianjiAssetId: $qianjiAssetId, ')
@@ -15269,6 +15323,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       Value<int?> repaymentDate,
       Value<String?> remark,
       Value<bool> enabled,
+      Value<bool> hideAmount,
       Value<int?> yimuAssetId,
       Value<int?> zhouhuAccountId,
       Value<int?> qianjiAssetId,
@@ -15294,6 +15349,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<int?> repaymentDate,
       Value<String?> remark,
       Value<bool> enabled,
+      Value<bool> hideAmount,
       Value<int?> yimuAssetId,
       Value<int?> zhouhuAccountId,
       Value<int?> qianjiAssetId,
@@ -15388,6 +15444,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<bool> get enabled => $composableBuilder(
     column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hideAmount => $composableBuilder(
+    column: $table.hideAmount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15506,6 +15567,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get hideAmount => $composableBuilder(
+    column: $table.hideAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get yimuAssetId => $composableBuilder(
     column: $table.yimuAssetId,
     builder: (column) => ColumnOrderings(column),
@@ -15601,6 +15667,11 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
 
+  GeneratedColumn<bool> get hideAmount => $composableBuilder(
+    column: $table.hideAmount,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get yimuAssetId => $composableBuilder(
     column: $table.yimuAssetId,
     builder: (column) => column,
@@ -15667,6 +15738,7 @@ class $$AccountsTableTableManager
                 Value<int?> repaymentDate = const Value.absent(),
                 Value<String?> remark = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<bool> hideAmount = const Value.absent(),
                 Value<int?> yimuAssetId = const Value.absent(),
                 Value<int?> zhouhuAccountId = const Value.absent(),
                 Value<int?> qianjiAssetId = const Value.absent(),
@@ -15690,6 +15762,7 @@ class $$AccountsTableTableManager
                 repaymentDate: repaymentDate,
                 remark: remark,
                 enabled: enabled,
+                hideAmount: hideAmount,
                 yimuAssetId: yimuAssetId,
                 zhouhuAccountId: zhouhuAccountId,
                 qianjiAssetId: qianjiAssetId,
@@ -15715,6 +15788,7 @@ class $$AccountsTableTableManager
                 Value<int?> repaymentDate = const Value.absent(),
                 Value<String?> remark = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<bool> hideAmount = const Value.absent(),
                 Value<int?> yimuAssetId = const Value.absent(),
                 Value<int?> zhouhuAccountId = const Value.absent(),
                 Value<int?> qianjiAssetId = const Value.absent(),
@@ -15738,6 +15812,7 @@ class $$AccountsTableTableManager
                 repaymentDate: repaymentDate,
                 remark: remark,
                 enabled: enabled,
+                hideAmount: hideAmount,
                 yimuAssetId: yimuAssetId,
                 zhouhuAccountId: zhouhuAccountId,
                 qianjiAssetId: qianjiAssetId,

@@ -15,6 +15,7 @@ import '../widgets/historical_snapshot_sheet.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
@@ -96,6 +97,9 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     required AsyncValue<List<Bill>> billsAsync,
     required List<BalanceSnapshot> accountSnaps,
   }) {
+    final balanceStyle = textTheme.headlineSmall
+        ?.copyWith(fontWeight: FontWeight.w700)
+        .tabular;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         XpSpacing.l,
@@ -132,11 +136,14 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                   ],
                 ),
               ),
-              Text(
-                '¥${formatYuan(current.currentBalance)}',
-                style: textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700)
-                    .tabular,
+              XpHiddenAmount(
+                amountKey: current.id,
+                masked: current.hideAmount,
+                style: balanceStyle,
+                child: Text(
+                  '¥${formatYuan(current.currentBalance)}',
+                  style: balanceStyle,
+                ),
               ),
             ],
           ),

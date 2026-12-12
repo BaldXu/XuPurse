@@ -22,6 +22,7 @@ Account _account({
   currency: 'CNY',
   includeInAssets: includeInAssets,
   enabled: true,
+  hideAmount: false,
   createdAt: 1,
   updatedAt: 1,
 );
