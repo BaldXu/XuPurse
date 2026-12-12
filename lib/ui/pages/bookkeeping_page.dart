@@ -916,6 +916,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           // （currencyCode 传 null 本身被 updateBill 的 ?? old 保留，需单独通知）。
           clearCurrency:
               currencyCode == null && widget.initialBill!.currencyCode != null,
+          // 备注删空 = 显式置空（comment 传 null 只表示「不改」，会被旧值写回）。
+          clearComment: _commentController.text.trim().isEmpty,
         );
       } else {
         savedBillId = await billService.addBill(

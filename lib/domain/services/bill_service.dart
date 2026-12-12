@@ -148,6 +148,9 @@ class BillService {
   /// [clearCurrency]：编辑外币账单时用户改回「跟随账户币种」后显式清空
   /// currencyCode/currencyAmount/baseCurrency（否则 `?? old` 会静默保留
   /// 旧外币标记，导致无法撤销外币记账）。
+  ///
+  /// [clearComment]：编辑时把备注删空后显式置空（`comment == null` 本身表示
+  /// 「不改这个字段」，否则 `?? old.comment` 会把旧备注写回来，用户删不掉）。
   Future<void> updateBill(
     String id, {
     BillType? type,
@@ -164,6 +167,7 @@ class BillService {
     int? currencyAmount,
     String? baseCurrency,
     bool clearCurrency = false,
+    bool clearComment = false,
   }) async {
     final old = await _bills.getById(id);
     if (old == null) throw NotFoundException('账单不存在: $id');
@@ -179,6 +183,8 @@ class BillService {
       incomeAccountId: newIncomeAccountId,
     );
     final newTime = time ?? old.time;
+    // 备注：null 且未显式清空 = 保持原值；clearComment = 用户删空了输入框。
+    final newComment = clearComment ? null : (comment ?? old.comment);
     final newToAmount = newType == BillType.transfer
         ? (transferToAmount ?? newAmount)
         : newAmount;
@@ -225,7 +231,7 @@ class BillService {
           accountId: Value(newAccountId),
           incomeAccountId: Value(newIncomeAccountId),
           time: Value(newTime),
-          comment: Value(comment ?? old.comment),
+          comment: Value(newComment),
           currencyCode: Value(
             clearCurrency ? null : (currencyCode ?? old.currencyCode),
           ),
@@ -280,7 +286,7 @@ class BillService {
           toAmount: newToAmount,
           fee: newAmount - newToAmount,
           time: newTime,
-          comment: comment ?? old.comment,
+          comment: newComment,
         );
       } else {
         await (_db.delete(
