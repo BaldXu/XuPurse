@@ -11,7 +11,10 @@ class AutoBackupState {
     this.hasPassword = false,
     this.dir,
     this.includeSettings = true,
+    this.messagesEnabled = true,
     this.lastError,
+    this.lastErrorCode,
+    this.lastWarning,
     this.lastErrorAt,
   });
 
@@ -29,8 +32,17 @@ class AutoBackupState {
   /// 备份内容是否包含应用设置。
   final bool includeSettings;
 
+  /// 是否在动态中心提示定时备份结果（成功记录 / 失败待办）。默认开。
+  final bool messagesEnabled;
+
   /// 上次自动备份失败原因（成功时为空）。
   final String? lastError;
+
+  /// 上次失败分类（决定「怎么办」的建议与去重指纹）。
+  final String? lastErrorCode;
+
+  /// 上次「提示」（备份成功但有话说，例如自选目录失效已退回默认位置）。
+  final String? lastWarning;
 
   /// 上次失败发生时间（毫秒；无失败为 null）。动态中心「备份失败」待办用。
   final int? lastErrorAt;
@@ -41,7 +53,10 @@ class AutoBackupState {
     bool? hasPassword,
     String? dir,
     bool? includeSettings,
+    bool? messagesEnabled,
     String? lastError,
+    String? lastErrorCode,
+    String? lastWarning,
     int? lastErrorAt,
   }) {
     return AutoBackupState(
@@ -50,7 +65,10 @@ class AutoBackupState {
       hasPassword: hasPassword ?? this.hasPassword,
       dir: dir ?? this.dir,
       includeSettings: includeSettings ?? this.includeSettings,
+      messagesEnabled: messagesEnabled ?? this.messagesEnabled,
       lastError: lastError ?? this.lastError,
+      lastErrorCode: lastErrorCode ?? this.lastErrorCode,
+      lastWarning: lastWarning ?? this.lastWarning,
       lastErrorAt: lastErrorAt ?? this.lastErrorAt,
     );
   }
@@ -72,32 +90,29 @@ class AutoBackupNotifier extends Notifier<AutoBackupState> {
 
   @override
   AutoBackupState build() {
-    final p = _prefsCache;
+    return _fromPrefs(_prefsCache);
+  }
+
+  static AutoBackupState _fromPrefs(SharedPreferences? p) {
     return AutoBackupState(
       enabled: p?.getBool(AutoBackupService.kEnabled) ?? false,
       lastAt: p?.getInt(AutoBackupService.kLastAt),
       hasPassword: (p?.getString(AutoBackupService.kPassword) ?? '').isNotEmpty,
       dir: p?.getString(AutoBackupService.kDir),
       includeSettings: p?.getBool(AutoBackupService.kIncludeSettings) ?? true,
+      messagesEnabled: p?.getBool(AutoBackupService.kMessages) ?? true,
       lastError: p?.getString(AutoBackupService.kLastError),
+      lastErrorCode: p?.getString(AutoBackupService.kLastErrorCode),
+      lastWarning: p?.getString(AutoBackupService.kLastWarning),
       lastErrorAt: p?.getInt(AutoBackupService.kLastErrorAt),
     );
   }
 
-  /// 从 SharedPreferences 重新读一遍状态（立即备份后刷新「上次失败原因」用）。
+  /// 从 SharedPreferences 重新读一遍状态（备份跑完/失败后刷新用）。
   Future<void> refreshFromPrefs() async {
     final p = await SharedPreferences.getInstance();
     _prefsCache = p;
-    state = AutoBackupState(
-      enabled: p.getBool(AutoBackupService.kEnabled) ?? false,
-      lastAt: p.getInt(AutoBackupService.kLastAt),
-      hasPassword: (p.getString(AutoBackupService.kPassword) ?? '').isNotEmpty,
-      dir: p.getString(AutoBackupService.kDir),
-      includeSettings:
-          p.getBool(AutoBackupService.kIncludeSettings) ?? true,
-      lastError: p.getString(AutoBackupService.kLastError),
-      lastErrorAt: p.getInt(AutoBackupService.kLastErrorAt),
-    );
+    state = _fromPrefs(p);
   }
 
   /// 设置（或清除，传 null）定时备份保存目录。
@@ -126,6 +141,14 @@ class AutoBackupNotifier extends Notifier<AutoBackupState> {
     final prefs = await SharedPreferences.getInstance();
     _prefsCache = prefs;
     await prefs.setBool(AutoBackupService.kEnabled, value);
+  }
+
+  /// 「定时备份消息」开关：关掉后动态中心不再提示备份成功/失败。
+  Future<void> setMessagesEnabled(bool value) async {
+    state = state.copyWith(messagesEnabled: value);
+    final prefs = await SharedPreferences.getInstance();
+    _prefsCache = prefs;
+    await prefs.setBool(AutoBackupService.kMessages, value);
   }
 
   /// 设置定时备份加密密码（空串 = 清除）。

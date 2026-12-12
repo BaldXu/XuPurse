@@ -195,6 +195,8 @@ const Map<String, String> twemojiIconRegistry = {
   'schedule': tw.Twemoji.stopwatch,
   // 最近一次未生成（被跳过）：禁止标志
   'filter_alt_off': tw.Twemoji.prohibited,
+  // 通知 / 备份提醒：黄色铃铛
+  'bell': tw.Twemoji.bell,
 };
 
 /// Material Icons → 语义名映射（界面图标，值复用 [twemojiIconRegistry] 的键）。
@@ -335,4 +337,11 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.schedule: 'schedule',
   Icons.filter_alt_off_outlined: 'filter_alt_off',
   Icons.filter_alt_off: 'filter_alt_off',
+
+  // 通知 / 备份提醒（2026-12-12 补登记：数据管理的备份提醒开关、
+  // 动态中心的通知类消息都走铃铛）
+  Icons.notifications_active_outlined: 'bell',
+  Icons.notifications_active: 'bell',
+  Icons.notifications_none: 'bell',
+  Icons.notifications_outlined: 'bell',
 };

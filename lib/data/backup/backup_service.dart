@@ -62,8 +62,12 @@ class BackupService {
   ///
   /// 还有「当前账本 ID」（`current_book_id`）：本机 UI 状态，恢复到另一台设备
   /// 时账本 ID 未必对得上，启动时的存在性校验会兜底，但没必要随备份外泄。
+  ///
+  /// 备份提醒状态（`backup_reminder_` 前缀）同理：开关、上次备份时间、基线
+  /// 都是本机提醒状态，随备份恢复会让「7 天没备份」的计时错乱。
   static bool _isExcludedSettingKey(String key) =>
       key.startsWith('auto_backup_') ||
+      key.startsWith('backup_reminder_') ||
       key == 'update_notified_version' ||
       key == BookSelectionStore.key;
 

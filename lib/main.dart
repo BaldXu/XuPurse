@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/backup/auto_backup_service.dart';
 import 'data/database/book_selection_store.dart';
 import 'data/database/database_manager.dart';
+import 'domain/activity/activity_message.dart';
 import 'domain/ai/ai_config.dart';
 import 'domain/ai/ai_scope.dart';
 import 'domain/ai/ai_service.dart';
@@ -13,6 +14,7 @@ import 'domain/services/currency_service.dart';
 import 'state/auto_backup_provider.dart';
 import 'state/auto_capture_provider.dart';
 import 'state/activity_provider.dart';
+import 'state/backup_reminder_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
@@ -52,6 +54,7 @@ Future<void> main() async {
   await AiScopeNotifier.init();
   await AiChatNotifier.init();
   await AutoBackupNotifier.init();
+  await BackupReminderNotifier.init();
   await AutoCaptureNotifier.init();
   await ActivityPrefs.init();
   await UserProfileNotifier.init();
@@ -90,9 +93,6 @@ Future<void> main() async {
 
   // 先加载好玻璃着色器，首帧就能走折射，避免先渲染模糊再等重建。
   await GlassProgram.load();
-
-  // 定时备份检查：不阻塞首帧；失败静默（下次启动重试）。
-  unawaited(AutoBackupService(manager).maybeRun());
 }
 
 class XuPurseApp extends ConsumerStatefulWidget {
@@ -141,7 +141,34 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       unawaited(ref.read(activityPushControllerProvider).bootstrap());
       // 周期记账：补记所有已到期但没生成的账单（幂等，重复触发安全）。
       unawaited(ref.read(recurringControllerProvider).runDue());
+      // 定时备份检查：放在首帧之后，不阻塞启动；失败静默（下次启动重试）。
+      unawaited(_runAutoBackupOnce());
     });
+  }
+
+  /// 启动后的定时备份检查：跑完刷新状态与提醒，成功时在动态中心记一条。
+  ///
+  /// 刚备份过就不该再冒出「7 天没备份」；失败了也要立刻能在动态中心看到
+  /// 「定时备份失败」待办（原因/分类已由服务写进 prefs）。
+  Future<void> _runAutoBackupOnce() async {
+    final result = await AutoBackupService(
+      ref.read(databaseManagerProvider),
+    ).maybeRun();
+    if (!mounted) return;
+    await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+    if (!mounted) return;
+    if (result != null && ref.read(autoBackupProvider).messagesEnabled) {
+      ref
+          .read(activitySessionProvider.notifier)
+          .addRecord(
+            type: 'autoBackupSucceeded',
+            title: '定时备份成功',
+            body: result.summary,
+            related: const ActivityRelated('backup'),
+            searchParts: const ['备份', '定时备份', '成功'],
+          );
+    }
+    await ref.read(backupReminderProvider.notifier).reload();
   }
 
   @override
@@ -158,6 +185,8 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       ref.read(autoCaptureControllerProvider).sync();
       // 回前台补记周期记账（App 长时间在后台时唯一可靠时机）。
       unawaited(ref.read(recurringControllerProvider).runDue());
+      // 回前台重算备份提醒（跨过 7 天阈值时这次就能冒出消息）。
+      unawaited(ref.read(backupReminderProvider.notifier).reload());
     }
     // 退到后台：把「没推过的未读 / 待处理」合并成一条状态栏通知。
     // 前台不弹（用户正看着 App，红点胶囊已足够），所以这是唯一的提醒时机。

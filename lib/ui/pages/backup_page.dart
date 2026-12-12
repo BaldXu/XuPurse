@@ -17,6 +17,7 @@ import '../../domain/ai/ai_service.dart';
 import '../../domain/activity/activity_message.dart';
 import '../../state/activity_provider.dart';
 import '../../state/auto_backup_provider.dart';
+import '../../state/backup_reminder_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/icon_pack_provider.dart';
 import '../../state/providers.dart';
@@ -246,6 +247,8 @@ class _BackupPageState extends ConsumerState<BackupPage>
                 ),
                 if ((auto.lastError ?? '').isNotEmpty)
                   _InfoRow(label: '上次失败原因', value: auto.lastError!),
+                if ((auto.lastWarning ?? '').isNotEmpty)
+                  _InfoRow(label: '上次提示', value: auto.lastWarning!),
                 _InfoRow(
                   label: '加密',
                   value: auto.hasPassword ? '已加密（密码保存在本机）' : '明文（未加密）',
@@ -275,7 +278,9 @@ class _BackupPageState extends ConsumerState<BackupPage>
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.bolt_outlined, size: 18),
                         label: Text(_runningAutoNow ? '备份中…' : '立即备份'),
@@ -391,6 +396,25 @@ class _BackupPageState extends ConsumerState<BackupPage>
               ),
             ),
           ],
+        ),
+      ),
+      const SizedBox(height: XpSpacing.xl),
+      const _SectionLabel('动态中心消息'),
+      XpCard(
+        padding: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: XpParamRow(
+          leadingIcon: Icons.notifications_active_outlined,
+          label: '定时备份消息',
+          subtitle: auto.messagesEnabled
+              ? '备份成功后记一条、失败时提醒一次，都在动态中心看'
+              : '已关闭：之后不再提示定时备份成功/失败',
+          showChevron: false,
+          onTap: () => _onToggleMessages(!auto.messagesEnabled),
+          valueWidget: Switch(
+            value: auto.messagesEnabled,
+            onChanged: _onToggleMessages,
+          ),
         ),
       ),
       const SizedBox(height: XpSpacing.xl),
@@ -651,35 +675,45 @@ class _BackupPageState extends ConsumerState<BackupPage>
     setState(() => _runningAutoNow = true);
     final mgr = ref.read(databaseManagerProvider);
     try {
-      final info = await AutoBackupService(mgr).run(manual: true);
+      final result = await AutoBackupService(mgr).run(manual: true);
       await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+      // 立即备份也刷新备份提醒的时间线（服务里已写好 prefs，这里同步 UI 状态）。
+      await ref.read(backupReminderProvider.notifier).reload();
       if (!mounted) return;
-      ref
-          .read(activitySessionProvider.notifier)
-          .addRecord(
-            type: 'backupSucceeded',
-            title: '定时备份已完成',
-            body: '已保存到：$info',
-            related: const ActivityRelated('backup'),
-            searchParts: const ['备份', '定时备份'],
-          );
-      showXpSnack(context, '已备份到：$info');
+      _addAutoBackupRecord(result);
+      showXpSnack(context, '已备份到：${result.saved}');
     } catch (e) {
       await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
       if (!mounted) return;
-      ref
-          .read(activitySessionProvider.notifier)
-          .addPending(
-            type: 'backupFailedManual',
-            title: '备份失败',
-            body: AutoBackupService.describeError(e),
-            related: const ActivityRelated('backup'),
-            searchParts: const ['备份', '失败'],
-          );
+      // 失败原因已由 run() 写进 prefs，动态中心会投影成「定时备份失败」待办；
+      // 这里只提示，不再额外塞一条同样的待办（否则一次失败出两条）。
       showXpSnack(context, '备份失败：${AutoBackupService.describeError(e)}');
     } finally {
       if (mounted) setState(() => _runningAutoNow = false);
     }
+  }
+
+  /// 动态中心记一条「定时备份成功」（用户关掉「定时备份消息」时不记）。
+  ///
+  /// 只放用户关心的基础信息：什么时候备份的、共多少条明细、比上次新增几条。
+  void _addAutoBackupRecord(AutoBackupResult result) {
+    if (!ref.read(autoBackupProvider).messagesEnabled) return;
+    ref
+        .read(activitySessionProvider.notifier)
+        .addRecord(
+          type: 'autoBackupSucceeded',
+          title: '定时备份成功',
+          body: result.summary,
+          related: const ActivityRelated('backup'),
+          searchParts: const ['备份', '定时备份', '成功'],
+        );
+  }
+
+  /// 「定时备份消息」开关：关掉后动态中心不再提示备份成功/失败。
+  Future<void> _onToggleMessages(bool value) async {
+    await ref.read(autoBackupProvider.notifier).setMessagesEnabled(value);
+    if (!mounted) return;
+    showXpSnack(context, value ? '已开启定时备份消息' : '已关闭定时备份消息，动态中心不再提示备份结果');
   }
 
   /// 删除定时备份任务：确认弹窗内长按 3 秒才真正删除。
@@ -905,6 +939,9 @@ class _BackupPageState extends ConsumerState<BackupPage>
       final saved = await saveBackupTo(name, json);
       if (!mounted) return;
       if (saved == null) return; // IO 平台：用户在系统保存窗口点了取消
+      // 手动备份也算「备份过」：备份提醒的 7 天倒计时从这一刻重新算。
+      await ref.read(backupReminderProvider.notifier).markBackedUp();
+      if (!mounted) return;
       ref
           .read(activitySessionProvider.notifier)
           .addRecord(

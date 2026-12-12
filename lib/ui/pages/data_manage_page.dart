@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/backup_reminder_provider.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
@@ -92,6 +93,7 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
 
   @override
   Widget build(BuildContext context) {
+    final reminderEnabled = ref.watch(backupReminderProvider).enabled;
     return buildXpScaffold(
       appBar: AppBar(title: const Text('数据管理')),
       body: ListView(
@@ -138,6 +140,23 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
                     context,
                     XpRoute(builder: (_) => const RestorePage()),
                   ),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                // 备份提醒开关：默认开。动态中心长按「不再提醒」3 秒 = 关掉它。
+                SwitchListTile.adaptive(
+                  secondary: const _TintedIcon(
+                    Icons.notifications_active_outlined,
+                  ),
+                  title: const Text('备份提醒'),
+                  subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
+                  value: reminderEnabled,
+                  onChanged: (value) async {
+                    await ref
+                        .read(backupReminderProvider.notifier)
+                        .setEnabled(value);
+                    if (!context.mounted) return;
+                    showXpSnack(context, value ? '已开启备份提醒' : '已关闭备份提醒，不再提醒你备份');
+                  },
                 ),
               ],
             ),

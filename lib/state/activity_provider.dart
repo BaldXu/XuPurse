@@ -18,9 +18,11 @@ import '../domain/activity/activity_aggregator.dart';
 import '../domain/activity/activity_message.dart';
 import '../domain/auto_capture/auto_capture_activity.dart';
 import '../domain/auto_capture/auto_capture_models.dart';
+import '../domain/backup/backup_reminder.dart';
 import '../domain/recurring/recurring_activity.dart';
 import 'auto_backup_provider.dart';
 import 'auto_capture_provider.dart';
+import 'backup_reminder_provider.dart';
 import 'recurring_streams.dart';
 import 'update_provider.dart';
 
@@ -366,11 +368,22 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   // 无障碍权限被关：只在「用户开着自动记账、权限确实没了」时才投影成待办。
   final captureEnabled = ref.watch(autoCaptureSettingsProvider).enabled;
   final permissionLostAt = ref.watch(autoCapturePermissionLossProvider);
+  // 备份提醒：超过 7 天没有成功备份（手动/定时任意一种）就投影成一条通知。
+  // 开关关掉时整条消息不生成；从未备份过时用「首次启用提醒」的时间做基线。
+  final reminder = ref.watch(backupReminderProvider);
+  final overdue = reminder.enabled
+      ? backupOverdueStatus(lastBackupAt: reminder.baseline)
+      : null;
 
   final messages = aggregateActivity(
     ActivitySources(
       backupError: backup.lastError,
       backupErrorAt: backup.lastErrorAt,
+      backupErrorCode: backup.lastErrorCode,
+      autoBackupMessages: backup.messagesEnabled,
+      backupOverdue: overdue,
+      backupOverdueEpoch: reminder.epoch,
+      backupNever: reminder.lastBackupAt <= 0,
       // 同一个版本只提醒一次：只有「本次启动首次检测到」才生成这条消息。
       // 之后每次启动 update.firstNotice 为 false，动态中心里不会再冒出来，
       // 也就不会再有红点 / 状态栏通知反复打扰（详见 UpdateNotifier）。

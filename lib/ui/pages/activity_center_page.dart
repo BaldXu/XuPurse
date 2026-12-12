@@ -12,6 +12,7 @@ import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
 import '../../state/activity_provider.dart';
 import '../../state/auto_capture_provider.dart';
+import '../../state/backup_reminder_provider.dart';
 import '../../state/providers.dart';
 import '../../state/recurring_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -19,6 +20,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/activity_message_tile.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auto_capture_todo_card.dart';
+import '../widgets/backup_reminder_actions.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_sheet.dart';
@@ -149,8 +151,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
   Future<void> _open(ActivityEntry entry) async {
     await ref.read(activityFlagsProvider.notifier).markRead(entry.id);
     if (!mounted) return;
-    // 周期记账：点一下展开两个临时操作（不改规则）。
-    if (entry.message.type == 'recurringGenerated') {
+    // 周期记账 / 备份提醒：点一下就地展开操作区（不直接跳页，防误触）。
+    if (entry.message.type == 'recurringGenerated' ||
+        entry.message.type == 'backupOverdue') {
       setState(() {
         _expandedId = _expandedId == entry.id ? null : entry.id;
       });
@@ -791,12 +794,36 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     _ActivityTab.record => '记录',
   };
 
-  /// 展开态下附加在消息行下方的操作区（周期记账）。
+  /// 展开态下附加在消息行下方的操作区（周期记账 / 备份提醒）。
   Widget? _footerFor(ActivityEntry entry) {
-    if (_expandedId == entry.id && entry.message.type == 'recurringGenerated') {
-      return _recurringActions(entry);
-    }
-    return null;
+    if (_expandedId != entry.id) return null;
+    return switch (entry.message.type) {
+      'recurringGenerated' => _recurringActions(entry),
+      'backupOverdue' => BackupReminderActions(
+        onGoBackup: _goBackupFromReminder,
+        onDisable: () => _disableBackupReminder(entry),
+      ),
+      _ => null,
+    };
+  }
+
+  /// 备份提醒「去备份」：直接进备份页（手动/定时都在里面）。
+  Future<void> _goBackupFromReminder() async {
+    setState(() => _expandedId = null);
+    await _pushPage(const BackupPage());
+  }
+
+  /// 备份提醒「不再提醒」（长按 3 秒后触发）：关闭备份提醒开关。
+  ///
+  /// 等价于在数据管理页关掉开关；之后可在那里重新打开，重开是一条新提醒。
+  Future<void> _disableBackupReminder(ActivityEntry entry) async {
+    await ref.read(backupReminderProvider.notifier).setEnabled(false);
+    await ref
+        .read(activityPushControllerProvider)
+        .dismissSystemNotification(entry.id);
+    if (!mounted) return;
+    setState(() => _expandedId = null);
+    showXpSnack(context, '已关闭备份提醒，可在「数据管理」里重新打开');
   }
 
   AutoCaptureDraft? _draftOfEntry(ActivityEntry entry) {
@@ -1336,6 +1363,14 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
         final expanded = _expandedId == entry.id;
         final targetHeight = expanded ? _cardH + _expandedExtra : _cardH;
         final isPermission = entry.message.type == 'autoCapturePermissionLost';
+        // 备份失败待办只给「标记为已处理」：失败原因/怎么办都写在正文里，
+        // 展开后再跳备份页反而多余（用户本来就被要求去备份页重选目录）。
+        final isBackupFailure = entry.message.type == 'backupFailed';
+        final VoidCallback? openRelated = isPermission
+            ? () => widget.onGoSettings(entry)
+            : (isBackupFailure || entry.message.related == null)
+            ? null
+            : () => widget.onOpenRelated(entry);
 
         return AnimatedSize(
           duration: _reorderMs,
@@ -1358,11 +1393,7 @@ class _CardPackOverlayState extends State<_CardPackOverlay>
                         onLongPress: null,
                         actionLabel: isPermission ? '去处理' : '查看关联',
                         doneLabel: isPermission ? '不处理' : '标记已处理',
-                        onOpenRelated: isPermission
-                            ? () => widget.onGoSettings(entry)
-                            : entry.message.related == null
-                            ? null
-                            : () => widget.onOpenRelated(entry),
+                        onOpenRelated: openRelated,
                         onMarkDone: () => _markDone(entry),
                       ),
               ),
@@ -1502,7 +1533,9 @@ class _PackCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             entry.message.body ?? '',
-                            maxLines: 1,
+                            // 两行：失败待办要把「为什么 + 怎么办」都露出来
+                            // （系统字体放大时一行只剩十几个字）。
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,

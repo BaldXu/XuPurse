@@ -32,6 +32,8 @@ class ActivityMessageTile extends StatelessWidget {
   IconData get _icon => switch (entry.message.type) {
     'backupFailed' => Icons.backup_outlined,
     'backupSucceeded' => Icons.backup_outlined,
+    'autoBackupSucceeded' => Icons.backup_outlined,
+    'backupOverdue' => Icons.notifications_active_outlined,
     'updateAvailable' => Icons.system_update_alt,
     'importFailed' => Icons.file_download_off_outlined,
     'importSucceeded' => Icons.file_download_done_outlined,
