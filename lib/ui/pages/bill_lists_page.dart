@@ -6,7 +6,8 @@ import '../../data/repositories/bill_list_repository.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/app_icon.dart';
+import '../tokens/xp_accents.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_fab.dart';
@@ -25,8 +26,9 @@ class BillListsPage extends ConsumerStatefulWidget {
 class _BillListsPageState extends ConsumerState<BillListsPage>
     with XpPageScaffold<BillListsPage> {
   /// 汇总流只建一次，避免每次 build 重新订阅。
-  late final Stream<List<BillListSummary>> _summaries =
-      ref.read(billListRepoProvider).watchSummaries();
+  late final Stream<List<BillListSummary>> _summaries = ref
+      .read(billListRepoProvider)
+      .watchSummaries();
 
   Future<void> _create() async {
     final ctrl = TextEditingController();
@@ -64,12 +66,12 @@ class _BillListsPageState extends ConsumerState<BillListsPage>
       showXpSnack(context, '清单名称不能为空', error: true);
       return;
     }
-    final id = await ref
-        .read(billListRepoProvider)
-        .create(name: trimmed);
+    final id = await ref.read(billListRepoProvider).create(name: trimmed);
     if (!mounted) return;
     await Navigator.of(context).push(
-      XpRoute(builder: (_) => BillListDetailPage(listId: id, title: trimmed)),
+      XpRoute(
+        builder: (_) => BillListDetailPage(listId: id, title: trimmed),
+      ),
     );
   }
 
@@ -131,26 +133,17 @@ class _ListCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       onTap: () => Navigator.of(context).push(
         XpRoute(
-          builder: (_) => BillListDetailPage(
-            listId: item.list.id,
-            title: item.list.name,
-          ),
+          builder: (_) =>
+              BillListDetailPage(listId: item.list.id, title: item.list.name),
         ),
       ),
       child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(XpRadius.c),
-          ),
-          alignment: Alignment.center,
-          child: AppIcon(
-            icon: Icons.receipt_long_outlined,
-            size: 20,
-            color: scheme.primary,
-          ),
+        leading: const XpAccentIcon(
+          accent: XpAccent.billLists,
+          icon: Icons.receipt_long_outlined,
+          tileSize: 40,
+          iconSize: 20,
+          borderRadius: XpRadius.c,
         ),
         title: Text(
           item.list.name,

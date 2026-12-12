@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/app_icon.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_list.dart';
 
@@ -52,9 +52,6 @@ class _FeatureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final fg = item.enabled
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant.withValues(alpha: 0.38);
 
     return InkWell(
       onTap: item.onTap,
@@ -65,16 +62,12 @@ class _FeatureRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: ShapeDecoration(
-                color: fg.withValues(alpha: item.enabled ? 0.12 : 0.08),
-                shape: XpShape.smooth(
-                  borderRadius: BorderRadius.circular(XpRadius.s),
-                ),
-              ),
-              child: AppIcon(icon: item.icon, size: 20, color: fg),
+            XpAccentIcon(
+              accent: item.accent,
+              icon: item.icon,
+              tileSize: 36,
+              iconSize: 20,
+              enabled: item.enabled,
             ),
             const SizedBox(width: XpSpacing.m),
             Expanded(

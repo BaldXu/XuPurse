@@ -9,7 +9,9 @@ import '../../../state/providers.dart';
 import '../../../state/recurring_provider.dart';
 import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
+import '../../tokens/xp_accents.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/xp_accent_icon.dart';
 import '../../widgets/xp_card.dart';
 import '../../widgets/xp_empty_state.dart';
 import '../../widgets/xp_fab.dart';
@@ -188,20 +190,12 @@ class _HeroCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: ShapeDecoration(
-                  color: scheme.primary.withValues(alpha: 0.12),
-                  shape: XpShape.smooth(
-                    borderRadius: BorderRadius.circular(XpRadius.m),
-                  ),
-                ),
-                child: AppIcon(
-                  icon: Icons.event_repeat,
-                  size: 22,
-                  color: scheme.primary,
-                ),
+              const XpAccentIcon(
+                accent: XpAccent.recurring,
+                icon: Icons.event_repeat,
+                tileSize: 40,
+                iconSize: 22,
+                borderRadius: XpRadius.m,
               ),
               const SizedBox(width: XpSpacing.m),
               Expanded(

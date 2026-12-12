@@ -46,6 +46,7 @@ Future<void> main() async {
   await LiquidGlassNotifier.init();
   await TransitionBlurNotifier.init();
   await IconPackNotifier.init();
+  await IconAccentModeNotifier.init();
   await KeyboardHapticNotifier.init();
   await LocationPrecisionNotifier.init();
   // 屏幕方向：默认锁定竖屏，用户开启「跟随系统设置旋转」后放行旋转。

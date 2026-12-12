@@ -15,6 +15,7 @@ import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
@@ -61,6 +62,7 @@ class _RestorePageState extends ConsumerState<RestorePage>
             clipBehavior: Clip.antiAlias,
             child: XpParamRow(
               leadingIcon: Icons.restore,
+              accent: XpAccent.business,
               label: '选择备份文件',
               subtitle: _selectedFile ?? '选择本应用导出的 .json 备份文件',
               onTap: _restoring ? null : _start,

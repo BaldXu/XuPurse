@@ -40,6 +40,7 @@ class _HelpIndexPageState extends State<HelpIndexPage>
                   if (i > 0) const XpParamDivider(),
                   XpParamRow(
                     leadingIcon: helpTopics[i].icon,
+                    accent: helpTopics[i].accent,
                     label: helpTopics[i].title,
                     subtitle: helpTopics[i].subtitle,
                     onTap: () => _open(context, helpTopics[i]),

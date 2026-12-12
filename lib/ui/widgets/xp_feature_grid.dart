@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/design_tokens.dart';
-import 'app_icon.dart';
+import '../tokens/xp_accents.dart';
+import 'xp_accent_icon.dart';
 
 /// 一个功能入口（我的页功能宫格 / 全量功能页共用同一份数据）。
 class XpFeatureItem {
   const XpFeatureItem({
     required this.title,
     required this.icon,
+    required this.accent,
     required this.onTap,
     this.enabled = true,
   });
 
   final String title;
   final IconData icon;
+
+  /// 图标配色身份：跨页面同色由它保证（宫格与全部功能列表共用本对象）。
+  ///
+  /// 必填而非可选——新增入口时强制显式配色，避免漏配后回落到主题单色。
+  final XpAccent accent;
 
   /// 点击回调；[enabled] 为 false 时由调用方自己决定提示（通常是解锁条件）。
   final VoidCallback onTap;
@@ -26,11 +33,7 @@ class XpFeatureItem {
 ///
 /// 满 8 个直接铺满两行；超过 8 个时第 8 格换成「更多」，前 7 个照常展示。
 class XpFeatureGrid extends StatelessWidget {
-  const XpFeatureGrid({
-    super.key,
-    required this.items,
-    required this.onMore,
-  });
+  const XpFeatureGrid({super.key, required this.items, required this.onMore});
 
   final List<XpFeatureItem> items;
   final VoidCallback onMore;
@@ -49,6 +52,7 @@ class XpFeatureGrid extends StatelessWidget {
           item: XpFeatureItem(
             title: '更多',
             icon: Icons.grid_view_outlined,
+            accent: XpAccent.neutral,
             onTap: onMore,
           ),
         ),
@@ -76,9 +80,6 @@ class _FeatureTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final fg = item.enabled
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant.withValues(alpha: 0.38);
 
     return InkWell(
       onTap: item.onTap,
@@ -86,16 +87,13 @@ class _FeatureTile extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: ShapeDecoration(
-              color: fg.withValues(alpha: item.enabled ? 0.12 : 0.08),
-              shape: XpShape.smooth(
-                borderRadius: BorderRadius.circular(XpRadius.m),
-              ),
-            ),
-            child: AppIcon(icon: item.icon, size: 22, color: fg),
+          XpAccentIcon(
+            accent: item.accent,
+            icon: item.icon,
+            tileSize: 44,
+            iconSize: 22,
+            borderRadius: XpRadius.m,
+            enabled: item.enabled,
           ),
           const SizedBox(height: 6),
           Padding(

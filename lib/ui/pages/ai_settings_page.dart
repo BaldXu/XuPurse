@@ -6,7 +6,9 @@ import '../../domain/ai/ai_service.dart';
 import '../layout/breakpoints.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_switch.dart';
@@ -155,12 +157,16 @@ class _HelpEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        leading: AppIcon(icon: Icons.help_outline, color: scheme.primary),
+        leading: const XpAccentIcon(
+          accent: XpAccent.help,
+          icon: Icons.help_outline,
+          tileSize: 36,
+          iconSize: 20,
+        ),
         title: const Text('配置AI有什么用？'),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,

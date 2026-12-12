@@ -5,7 +5,8 @@ import '../../../core/utils/amount.dart';
 import '../../../data/database/app_database.dart';
 import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
-import '../../widgets/app_icon.dart';
+import '../../tokens/xp_accents.dart';
+import '../../widgets/xp_accent_icon.dart';
 import '../../widgets/xp_card.dart';
 import '../../widgets/xp_empty_state.dart';
 import '../../widgets/xp_skeleton.dart';
@@ -141,7 +142,13 @@ class _TotalReportCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              _TintedIcon(Icons.summarize_outlined, color: scheme.primary),
+              const XpAccentIcon(
+                accent: XpAccent.annualReport,
+                icon: Icons.summarize_outlined,
+                tileSize: 40,
+                iconSize: 20,
+                borderRadius: XpRadius.c,
+              ),
               const SizedBox(width: XpSpacing.m),
               Expanded(
                 child: Column(
@@ -282,29 +289,6 @@ class _YearReportCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 图标色块（primary 低透明度圆角底 + 前景图标）。
-///
-/// 图标经 [AppIcon] 渲染，跟随用户所选图标风格（简约 / Twitter 表情）。
-class _TintedIcon extends StatelessWidget {
-  const _TintedIcon(this.icon, {required this.color});
-
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(XpRadius.c),
-      ),
-      child: AppIcon(icon: icon, size: 20, color: color),
     );
   }
 }

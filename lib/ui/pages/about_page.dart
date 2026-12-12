@@ -8,6 +8,8 @@ import '../../domain/services/update_platform.dart';
 import '../../state/update_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_markdown.dart';
@@ -291,20 +293,12 @@ class _UpdateCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: ShapeDecoration(
-                  color: scheme.primary.withValues(alpha: 0.12),
-                  shape: XpShape.smooth(
-                    borderRadius: BorderRadius.circular(XpRadius.c),
-                  ),
-                ),
-                child: Icon(
-                  Icons.system_update_alt_rounded,
-                  size: 22,
-                  color: scheme.primary,
-                ),
+              const XpAccentIcon(
+                accent: XpAccent.about,
+                icon: Icons.system_update_alt_rounded,
+                tileSize: 40,
+                iconSize: 22,
+                borderRadius: XpRadius.c,
               ),
               const SizedBox(width: XpSpacing.m),
               Expanded(
@@ -343,17 +337,11 @@ class _UpdateCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: XpSpacing.xs),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.article_outlined,
-                    size: 16,
-                    color: scheme.primary,
-                  ),
+                  Icon(Icons.article_outlined, size: 16, color: scheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     '版本特性说明',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.primary,
-                    ),
+                    style: textTheme.bodySmall?.copyWith(color: scheme.primary),
                   ),
                   const Spacer(),
                   Icon(

@@ -8,11 +8,10 @@ import '../liquid_glass/glass_config.dart';
 import '../liquid_glass/liquid_glass_nav_bar.dart';
 import 'liquid_glass_preview_backdrop.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/xp_card.dart';
+import '../widgets/xp_expandable.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_slider.dart';
 import '../widgets/xp_switch.dart';
-import '../widgets/xp_sliding_segmented.dart';
 
 /// 液态玻璃设置页：导航栏形态、玻璃材质与实时预览。
 class NavBarStylePage extends ConsumerStatefulWidget {
@@ -33,6 +32,7 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
     final scheme = Theme.of(context).colorScheme;
 
     void update(GlassConfig next) => notifier.update(next);
+    final floating = config.navStyle == GlassNavStyle.floating;
 
     return buildXpScaffold(
       appBar: AppBar(title: const Text('导航栏样式')),
@@ -44,36 +44,278 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
           32,
         ),
         children: [
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.all(XpSpacing.l),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('导航栏样式', style: Theme.of(context).textTheme.bodyLarge),
-                  const SizedBox(height: XpSpacing.s),
-                  XpSlidingSegmented<GlassNavStyle>(
-                    selected: config.navStyle,
+          // 选中哪个形态，哪张卡就向下展开它的子设置；未选中的只剩标题行。
+          _NavStyleOption(
+            selected: floating,
+            icon: Icons.bubble_chart_outlined,
+            title: '悬浮导航栏',
+            subtitle: '浮在页面底部的玻璃胶囊，实时采样背景做折射',
+            onTap: () =>
+                update(config.copyWith(navStyle: GlassNavStyle.floating)),
+            child: Column(
+              children: [
+                XpParamRow(
+                  label: '液态玻璃',
+                  subtitle: config.enabled
+                      ? '胶囊内实时折射背景，可调下面的材质与曲面参数'
+                      : '已关闭：底栏退回同形态的磨砂胶囊，不建折射着色器',
+                  leadingIcon: Icons.blur_on,
+                  showChevron: false,
+                  valueWidget: XpSwitch(
+                    value: config.enabled,
                     onChanged: (value) =>
-                        update(config.copyWith(navStyle: value)),
-                    items: const [
-                      XpSegmentedItem(
-                        value: GlassNavStyle.floating,
-                        label: '悬浮导航栏',
+                        update(config.copyWith(enabled: value)),
+                  ),
+                ),
+                const XpParamDivider(),
+                Padding(
+                  padding: const EdgeInsets.all(XpSpacing.l),
+                  child: _PreviewCard(
+                    config: config,
+                    index: _previewIndex,
+                    onIndexChanged: (index) =>
+                        setState(() => _previewIndex = index),
+                  ),
+                ),
+                const XpParamDivider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    XpSpacing.m,
+                    XpSpacing.l,
+                    XpSpacing.s,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '玻璃材质',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+                _SliderRow(
+                  label: '背景模糊',
+                  value: config.blur,
+                  min: 0,
+                  max: 32,
+                  valueText: '${config.blur.round()} dp',
+                  onChanged: (value) => update(config.copyWith(blur: value)),
+                ),
+                _SliderRow(
+                  label: '折射强度',
+                  value: config.refraction,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.refraction * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(refraction: value)),
+                ),
+                _SliderRow(
+                  label: '色散',
+                  value: config.dispersion,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.dispersion * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(dispersion: value)),
+                ),
+                _SliderRow(
+                  label: '表面白雾',
+                  value: config.tint,
+                  min: 0,
+                  max: 0.55,
+                  valueText: '${(config.tint * 100).round()}%',
+                  onChanged: (value) => update(config.copyWith(tint: value)),
+                ),
+                _SliderRow(
+                  label: '曲面轮廓',
+                  value: config.surfaceProfile,
+                  min: 0,
+                  max: 100,
+                  valueText:
+                      '${config.surfaceProfile.round()} · '
+                      '${_profileStage(config.surfaceProfile)}',
+                  startLabel: '原始圆弧',
+                  endLabel: '压扁球体',
+                  onChanged: (value) =>
+                      update(config.copyWith(surfaceProfile: value)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    0,
+                    XpSpacing.l,
+                    XpSpacing.s,
+                  ),
+                  child: Text(
+                    '把玻璃当成弹性球体：平坦区扩大时，曲率会重新分布到'
+                    '最外缘，形成大平顶和贴边急转的圆角，而不是把圆弧'
+                    '直接切平。',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const XpParamDivider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    XpSpacing.s,
+                    XpSpacing.l,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '表面反射',
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
-                      XpSegmentedItem(
-                        value: GlassNavStyle.classic,
-                        label: '横条导航栏',
+                      const SizedBox(height: 2),
+                      Text(
+                        '跟随曲面轮廓联动；平坦中心不覆盖白色，反射聚在曲面带。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: XpSpacing.s),
+                ),
+                _SliderRow(
+                  label: '反射强度',
+                  value: config.surfaceReflection,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.surfaceReflection * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(surfaceReflection: value)),
+                ),
+                _SliderRow(
+                  label: '反射范围',
+                  value: config.reflectionRange,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.reflectionRange * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(reflectionRange: value)),
+                ),
+                const XpParamDivider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    XpSpacing.m,
+                    XpSpacing.l,
+                    XpSpacing.xs,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '液滴（跟随手指的镜片）',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '加强折射会让液滴更“凸”；只在悬浮导航栏下生效。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _SliderRow(
+                  label: '液滴折射',
+                  value: config.lensRefraction,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.lensRefraction * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(lensRefraction: value)),
+                ),
+                _SliderRow(
+                  label: '液滴色散',
+                  value: config.lensDispersion,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.lensDispersion * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(lensDispersion: value)),
+                ),
+                _SliderRow(
+                  label: '液滴高光',
+                  value: config.lensHighlight,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.lensHighlight * 100).round()}%',
+                  onChanged: (value) =>
+                      update(config.copyWith(lensHighlight: value)),
+                ),
+                _SliderRow(
+                  label: '液滴形变',
+                  value: config.deform,
+                  min: 0,
+                  max: 1,
+                  valueText: '${(config.deform * 100).round()}%',
+                  onChanged: (value) => update(config.copyWith(deform: value)),
+                ),
+                const XpParamDivider(),
+                XpParamRow(
+                  label: '液态镜片',
+                  subtitle: '选中区域的独立玻璃镜片',
+                  leadingIcon: Icons.lens_blur,
+                  showChevron: false,
+                  valueWidget: XpSwitch(
+                    value: config.lens,
+                    onChanged: (value) => update(config.copyWith(lens: value)),
+                  ),
+                ),
+                const XpParamDivider(),
+                XpParamRow(
+                  label: '触感反馈',
+                  subtitle: '拖动跨过 tab 时轻震一下',
+                  leadingIcon: Icons.vibration,
+                  showChevron: false,
+                  valueWidget: XpSwitch(
+                    value: config.haptics,
+                    onChanged: (value) =>
+                        update(config.copyWith(haptics: value)),
+                  ),
+                ),
+                _SliderRow(
+                  label: '弹簧速度',
+                  value: config.spring,
+                  min: 0.6,
+                  max: 1.6,
+                  valueText: config.spring.toStringAsFixed(2),
+                  onChanged: (value) => update(config.copyWith(spring: value)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          _NavStyleOption(
+            selected: !floating,
+            icon: Icons.dock_outlined,
+            title: '横条导航栏',
+            subtitle: '以前的全宽底栏，不叠加液态玻璃',
+            onTap: () =>
+                update(config.copyWith(navStyle: GlassNavStyle.classic)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                XpSpacing.l,
+                0,
+                XpSpacing.l,
+                XpSpacing.l,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(height: 1, color: xpDividerColor(scheme)),
+                  const SizedBox(height: XpSpacing.m),
                   Text(
-                    config.navStyle == GlassNavStyle.floating
-                        ? '悬浮胶囊实时采样背景，下面的材质与曲面参数只对它生效。'
-                        : '使用以前的横条底部导航栏；它不叠加液态玻璃，只跟随「磨砂玻璃」总开关。',
+                    '横条导航栏沿用以前的旧样式，液态玻璃只对悬浮导航栏生效。'
+                    '切回「悬浮导航栏」后，材质、曲面轮廓和液滴设置会重新展开。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -83,296 +325,110 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
             ),
           ),
           const SizedBox(height: XpSpacing.m),
-          // 总开关两种形态都保留（横条下置灰），避免切换样式时开关整块消失。
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: XpParamRow(
-              label: '液态玻璃',
-              subtitle: config.navStyle == GlassNavStyle.classic
-                  ? '横条导航栏不使用液态玻璃；切回「悬浮导航栏」后按此开关生效'
-                  : config.enabled
-                  ? '悬浮胶囊内实时折射背景，可调下面的材质与曲面参数'
-                  : '已关闭：底栏退回同形态的磨砂胶囊，不建折射着色器',
-              leadingIcon: Icons.blur_on,
-              showChevron: false,
-              valueWidget: XpSwitch(
-                value: config.enabled,
-                onChanged: config.navStyle == GlassNavStyle.classic
-                    ? null
-                    : (value) => update(config.copyWith(enabled: value)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: XpSpacing.xs),
+            child: Text(
+              'Web / 桌面端（Skia）没有 ImageFilter.shader，曲面轮廓、表面反射、'
+              '折射与色散都不生效，只能看到模糊、白雾与高光；Android / iOS'
+              '（Impeller）会显示完整效果。',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(height: XpSpacing.s),
+          TextButton.icon(
+            onPressed: notifier.reset,
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('恢复默认'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 导航栏形态选项卡：选中时向下展开该形态的子设置。
+class _NavStyleOption extends StatelessWidget {
+  const _NavStyleOption({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(16);
+    return Card(
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      color: selected ? scheme.surface : scheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(XpSpacing.l),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 22,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: XpSpacing.m),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: selected ? scheme.primary : null,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    selected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    size: 22,
+                    color: selected ? scheme.primary : scheme.outline,
+                  ),
+                ],
               ),
             ),
           ),
-          if (config.navStyle == GlassNavStyle.classic) ...[
-            const SizedBox(height: XpSpacing.m),
-            XpCard(
-              padding: const EdgeInsets.all(XpSpacing.l),
-              child: Text(
-                '横条导航栏沿用以前的旧样式，液态玻璃只对悬浮导航栏生效。'
-                '切回「悬浮导航栏」后，材质、曲面轮廓和液滴设置会重新出现。',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: XpSpacing.m),
-            _PreviewCard(
-              config: config,
-              index: _previewIndex,
-              onIndexChanged: (index) => setState(() => _previewIndex = index),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            XpCard(
-              padding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      XpSpacing.l,
-                      XpSpacing.l,
-                      XpSpacing.l,
-                      XpSpacing.s,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '玻璃材质',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                  ),
-                  const XpParamDivider(),
-                  _SliderRow(
-                    label: '背景模糊',
-                    value: config.blur,
-                    min: 0,
-                    max: 32,
-                    valueText: '${config.blur.round()} dp',
-                    onChanged: (value) => update(config.copyWith(blur: value)),
-                  ),
-                  _SliderRow(
-                    label: '折射强度',
-                    value: config.refraction,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.refraction * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(refraction: value)),
-                  ),
-                  _SliderRow(
-                    label: '色散',
-                    value: config.dispersion,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.dispersion * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(dispersion: value)),
-                  ),
-                  _SliderRow(
-                    label: '表面白雾',
-                    value: config.tint,
-                    min: 0,
-                    max: 0.55,
-                    valueText: '${(config.tint * 100).round()}%',
-                    onChanged: (value) => update(config.copyWith(tint: value)),
-                  ),
-                  _SliderRow(
-                    label: '曲面轮廓',
-                    value: config.surfaceProfile,
-                    min: 0,
-                    max: 100,
-                    valueText:
-                        '${config.surfaceProfile.round()} · '
-                        '${_profileStage(config.surfaceProfile)}',
-                    startLabel: '原始圆弧',
-                    endLabel: '压扁球体',
-                    onChanged: (value) =>
-                        update(config.copyWith(surfaceProfile: value)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      XpSpacing.l,
-                      0,
-                      XpSpacing.l,
-                      XpSpacing.s,
-                    ),
-                    child: Text(
-                      '把玻璃当成弹性球体：平坦区扩大时，曲率会重新分布到'
-                      '最外缘，形成大平顶和贴边急转的圆角，而不是把圆弧'
-                      '直接切平。',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const XpParamDivider(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      XpSpacing.l,
-                      XpSpacing.s,
-                      XpSpacing.l,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '表面反射',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '跟随曲面轮廓联动；平坦中心不覆盖白色，反射聚在曲面带。',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _SliderRow(
-                    label: '反射强度',
-                    value: config.surfaceReflection,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.surfaceReflection * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(surfaceReflection: value)),
-                  ),
-                  _SliderRow(
-                    label: '反射范围',
-                    value: config.reflectionRange,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.reflectionRange * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(reflectionRange: value)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            XpCard(
-              padding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      XpSpacing.l,
-                      XpSpacing.l,
-                      XpSpacing.l,
-                      XpSpacing.xs,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '液滴（跟随手指的镜片）',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '加强折射会让液滴更“凸”；只在悬浮导航栏下生效。',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _SliderRow(
-                    label: '液滴折射',
-                    value: config.lensRefraction,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.lensRefraction * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(lensRefraction: value)),
-                  ),
-                  _SliderRow(
-                    label: '液滴色散',
-                    value: config.lensDispersion,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.lensDispersion * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(lensDispersion: value)),
-                  ),
-                  _SliderRow(
-                    label: '液滴高光',
-                    value: config.lensHighlight,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.lensHighlight * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(lensHighlight: value)),
-                  ),
-                  _SliderRow(
-                    label: '液滴形变',
-                    value: config.deform,
-                    min: 0,
-                    max: 1,
-                    valueText: '${(config.deform * 100).round()}%',
-                    onChanged: (value) =>
-                        update(config.copyWith(deform: value)),
-                  ),
-                  const XpParamDivider(),
-                  XpParamRow(
-                    label: '液态镜片',
-                    subtitle: '选中区域的独立玻璃镜片',
-                    leadingIcon: Icons.lens_blur,
-                    showChevron: false,
-                    valueWidget: XpSwitch(
-                      value: config.lens,
-                      onChanged: (value) =>
-                          update(config.copyWith(lens: value)),
-                    ),
-                  ),
-                  const XpParamDivider(),
-                  XpParamRow(
-                    label: '触感反馈',
-                    subtitle: '拖动跨过 tab 时轻震一下',
-                    leadingIcon: Icons.vibration,
-                    showChevron: false,
-                    valueWidget: XpSwitch(
-                      value: config.haptics,
-                      onChanged: (value) =>
-                          update(config.copyWith(haptics: value)),
-                    ),
-                  ),
-                  _SliderRow(
-                    label: '弹簧速度',
-                    value: config.spring,
-                    min: 0.6,
-                    max: 1.6,
-                    valueText: config.spring.toStringAsFixed(2),
-                    onChanged: (value) =>
-                        update(config.copyWith(spring: value)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.xs),
-              child: Text(
-                'Web / 桌面端（Skia）没有 ImageFilter.shader，曲面轮廓、表面反射、'
-                '折射与色散都不生效，只能看到模糊、白雾与高光；Android / iOS'
-                '（Impeller）会显示完整效果。',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(height: XpSpacing.s),
-            TextButton.icon(
-              onPressed: notifier.reset,
-              icon: const Icon(Icons.restart_alt, size: 18),
-              label: const Text('恢复默认'),
-            ),
-          ],
+          XpExpandable(expanded: selected, child: child),
         ],
       ),
     );

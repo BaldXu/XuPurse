@@ -24,6 +24,7 @@ import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/long_press_delete_button.dart';
 import '../widgets/restore_dialogs.dart';
@@ -167,6 +168,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
         clipBehavior: Clip.antiAlias,
         child: XpParamRow(
           leadingIcon: Icons.lock_outline,
+          accent: XpAccent.tag,
           label: '加密备份',
           subtitle: _encrypted ? '已开启：备份将使用密码加密' : '为备份设置密码，防止文件泄露',
           showChevron: false,
@@ -195,6 +197,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
         clipBehavior: Clip.antiAlias,
         child: XpParamRow(
           leadingIcon: Icons.folder_outlined,
+          accent: XpAccent.backup,
           label: '保存方式',
           subtitle: kIsWeb
               ? '点击「备份」后由浏览器弹出保存窗口，选择位置保存'
@@ -316,6 +319,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
         clipBehavior: Clip.antiAlias,
         child: XpParamRow(
           leadingIcon: Icons.lock_outline,
+          accent: XpAccent.tag,
           label: '加密备份',
           subtitle: auto.hasPassword
               ? '已加密：每次自动备份都用本机保存的密码加密'
@@ -351,6 +355,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
           children: [
             XpParamRow(
               leadingIcon: Icons.folder_outlined,
+              accent: XpAccent.backup,
               label: '保存方式',
               subtitle: auto.dir != null && auto.dir!.isNotEmpty
                   ? '已配置：${treeDirLabel(auto.dir!)}'
@@ -406,6 +411,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
         clipBehavior: Clip.antiAlias,
         child: XpParamRow(
           leadingIcon: Icons.notifications_active_outlined,
+          accent: XpAccent.reminder,
           label: '定时备份消息',
           subtitle: auto.messagesEnabled
               ? '备份成功后记一条、失败时提醒一次，都在动态中心看'

@@ -6,6 +6,7 @@ import '../../state/location_precision_provider.dart';
 import '../../state/screen_orientation_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_switch.dart';
@@ -47,6 +48,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
             clipBehavior: Clip.antiAlias,
             child: XpParamRow(
               leadingIcon: Icons.account_balance_wallet_outlined,
+              accent: XpAccent.bookManage,
               label: '默认账户',
               subtitle: '记账时自动带出的收 / 支账户',
               onTap: () => _push(context, const DefaultAccountPage()),
@@ -62,6 +64,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                 // 偏好开关行：无跳转，右侧直接切换。
                 XpParamRow(
                   leadingIcon: Icons.vibration,
+                  accent: XpAccent.haptics,
                   label: '键盘震动',
                   subtitle: '记账键盘按键时触发震动反馈',
                   showChevron: false,
@@ -77,6 +80,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                 // 屏幕旋转：默认固定竖屏，开启后跟随设备旋转。
                 XpParamRow(
                   leadingIcon: Icons.screen_rotation_outlined,
+                  accent: XpAccent.activity,
                   label: '跟随系统设置旋转',
                   subtitle: '关闭时固定竖屏使用，打开后随设备旋转',
                   showChevron: false,
@@ -93,6 +97,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                 // 位置：档位单选（关闭 → 高精度），明细页的开关按这里的档位执行。
                 XpParamRow(
                   leadingIcon: Icons.place_outlined,
+                  accent: XpAccent.location,
                   label: '记录位置',
                   subtitle: locationPrecision.hint,
                   value: locationPrecision.label,

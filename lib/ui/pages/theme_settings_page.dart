@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_dialog.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_sheet.dart';
@@ -751,9 +753,9 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
                     ThemeBrightnessMode.system =>
                       '跟随手机深色模式：手机开深色，App 自动切深色；手机关深色，App 回到浅色。',
                   },
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -999,7 +1001,6 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
   // ── 图标（进入独立图标页，写回当前主题） ───────────────────────
 
   Widget _buildIconSection() {
-    final scheme = Theme.of(context).colorScheme;
     final pack = ref.watch(iconPackProvider);
     return XpCard(
       padding: EdgeInsets.zero,
@@ -1009,18 +1010,20 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
           _sectionTitle('图标'),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: AppIcon(
+            leading: const XpAccentIcon(
+              accent: XpAccent.iconStyle,
               icon: Icons.emoji_emotions_outlined,
-              color: scheme.primary,
+              tileSize: 36,
+              iconSize: 20,
             ),
             title: const Text('图标风格'),
             // 默认主题与自定义主题都允许更换图标风格（默认主题改的是全局
             // 兜底图标包；自定义主题写进主题自己的配置）。
             subtitle: Text('当前：${pack.label}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              XpRoute<void>(builder: (_) => const IconSettingsPage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(XpRoute<void>(builder: (_) => const IconSettingsPage())),
           ),
         ],
       ),
@@ -1036,6 +1039,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
       clipBehavior: Clip.antiAlias,
       child: XpParamRow(
         leadingIcon: Icons.blur_on,
+        accent: XpAccent.liquidGlass,
         label: '液态玻璃 / 磨砂',
         subtitle: subtitle,
         onTap: () => Navigator.of(

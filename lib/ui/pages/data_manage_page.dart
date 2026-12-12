@@ -7,8 +7,10 @@ import '../../state/backup_reminder_provider.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/long_press_delete_button.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
@@ -107,7 +109,10 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
           XpListCard(
             children: [
               ListTile(
-                leading: const _TintedIcon(Icons.file_download_outlined),
+                leading: const _TintedIcon(
+                  Icons.file_download_outlined,
+                  accent: XpAccent.importData,
+                ),
                 title: const Text('数据导入'),
                 subtitle: const Text('导入一木 / 昼虎 / 钱迹备份 .db 文件'),
                 trailing: const Icon(Icons.chevron_right, size: 20),
@@ -117,7 +122,10 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
                 ),
               ),
               ListTile(
-                leading: const _TintedIcon(Icons.backup_outlined),
+                leading: const _TintedIcon(
+                  Icons.backup_outlined,
+                  accent: XpAccent.backup,
+                ),
                 title: const Text('备份'),
                 subtitle: const Text('全量备份数据库与设置，可加密'),
                 trailing: const Icon(Icons.chevron_right, size: 20),
@@ -127,7 +135,10 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
                 ),
               ),
               ListTile(
-                leading: const _TintedIcon(Icons.restore),
+                leading: const _TintedIcon(
+                  Icons.restore,
+                  accent: XpAccent.business,
+                ),
                 title: const Text('恢复备份'),
                 subtitle: const Text('从备份文件恢复数据，可解密加密备份'),
                 trailing: const Icon(Icons.chevron_right, size: 20),
@@ -140,6 +151,7 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
               SwitchListTile.adaptive(
                 secondary: const _TintedIcon(
                   Icons.notifications_active_outlined,
+                  accent: XpAccent.reminder,
                 ),
                 title: const Text('备份提醒'),
                 subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
@@ -183,21 +195,13 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
 
 /// primary 色块图标（数据管理分组行用）。
 class _TintedIcon extends StatelessWidget {
-  const _TintedIcon(this.icon);
+  const _TintedIcon(this.icon, {required this.accent});
 
   final IconData icon;
+  final XpAccent accent;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: ShapeDecoration(
-        color: colorScheme.primary.withValues(alpha: 0.12),
-        shape: XpShape.smooth(borderRadius: BorderRadius.circular(XpRadius.s)),
-      ),
-      child: AppIcon(icon: icon, size: 20, color: colorScheme.primary),
-    );
+    return XpAccentIcon(accent: accent, icon: icon, tileSize: 36, iconSize: 20);
   }
 }

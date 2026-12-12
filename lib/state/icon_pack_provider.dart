@@ -20,6 +20,25 @@ enum IconPack {
   );
 }
 
+/// 简约图标包的配色形态（仅对 [IconPack.minimal] 有意义）。
+///
+/// - [mono]：跟随主题色单色渲染（**默认**，即改造前的观感）；
+/// - [colorful]：每个入口用固定的低饱和身份色（见 `ui/tokens/xp_accents.dart`）。
+///
+/// Twitter 表情包本身是彩色的，两种形态下都不参与染色，因此本设置对它无效。
+enum IconAccentMode {
+  mono('主题单色'),
+  colorful('多彩图标');
+
+  const IconAccentMode(this.label);
+
+  /// 图标风格页按钮/说明里的名称。
+  final String label;
+
+  static IconAccentMode fromName(String? name) => IconAccentMode.values
+      .firstWhere((e) => e.name == name, orElse: () => IconAccentMode.mono);
+}
+
 /// 图标包全局兜底配置，持久化到 SharedPreferences。
 ///
 /// 仅当当前主题未配置图标包(内置预设恒为 null)时生效，作为迁移/默认值兜底；
@@ -48,5 +67,38 @@ class IconPackNotifier extends Notifier<IconPack> {
     final prefs = await SharedPreferences.getInstance();
     _prefsCache = prefs;
     await prefs.setString(_key, pack.name);
+  }
+}
+
+/// 简约图标包配色形态：全局单份，持久化到 SharedPreferences。
+///
+/// 单独放全局而非塞进 [AppTheme]：它只影响图标渲染、不改变主题颜色，
+/// 放进主题会牵动主题 JSON 版本、脏检查与保存/回滚链路，收益不成比例。
+/// 默认 [IconAccentMode.mono]，因此老用户升级后仍是原来的单色观感。
+final iconAccentModeProvider =
+    NotifierProvider<IconAccentModeNotifier, IconAccentMode>(
+      IconAccentModeNotifier.new,
+    );
+
+class IconAccentModeNotifier extends Notifier<IconAccentMode> {
+  static const _key = 'ui_icon_accent_mode';
+
+  static SharedPreferences? _prefsCache;
+
+  /// main 启动时调用，预热 SharedPreferences 缓存（build 需要同步读取）。
+  static Future<void> init() async {
+    _prefsCache = await SharedPreferences.getInstance();
+  }
+
+  @override
+  IconAccentMode build() =>
+      IconAccentMode.fromName(_prefsCache?.getString(_key));
+
+  Future<void> set(IconAccentMode mode) async {
+    if (state == mode) return;
+    state = mode;
+    final prefs = await SharedPreferences.getInstance();
+    _prefsCache = prefs;
+    await prefs.setString(_key, mode.name);
   }
 }

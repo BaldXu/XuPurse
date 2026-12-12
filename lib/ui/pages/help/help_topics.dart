@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../tokens/xp_accents.dart';
 import 'ai_help_page.dart';
 import 'auto_capture_help_page.dart';
 import 'location_help_page.dart';
@@ -10,6 +11,7 @@ class HelpTopic {
   const HelpTopic({
     required this.id,
     required this.icon,
+    required this.accent,
     required this.title,
     required this.subtitle,
     required this.buildPage,
@@ -20,6 +22,9 @@ class HelpTopic {
 
   /// 列表条目图标（跟随图标包切换，走 AppIcon）。
   final IconData icon;
+
+  /// 列表条目配色身份（多彩图标模式下生效）。
+  final XpAccent accent;
 
   final String title;
   final String subtitle;
@@ -41,6 +46,7 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
   HelpTopic(
     id: 'location',
     icon: Icons.place_outlined,
+    accent: XpAccent.location,
     title: '账单位置（定位）',
     subtitle: '原理、精度与为什么不要权限',
     buildPage: () => const LocationHelpPage(),
@@ -48,6 +54,7 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
   HelpTopic(
     id: 'ai',
     icon: Icons.smart_toy_outlined,
+    accent: XpAccent.ai,
     title: '配置AI有什么用？',
     subtitle: 'AI 的接入方法、能力与边界',
     // 与「AI 设置 → 配置AI有什么用？」是同一页面，别另写一份。
@@ -57,6 +64,7 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
   HelpTopic(
     id: 'auto-capture',
     icon: Icons.auto_mode,
+    accent: XpAccent.autoCapture,
     title: '自动记账说明',
     subtitle: '支持范围、为什么不支持微信、隐私边界',
     // 与「自动记账 → 说明」卡片是同一页面，别另写一份。

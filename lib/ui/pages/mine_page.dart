@@ -9,7 +9,8 @@ import '../../state/update_provider.dart';
 import '../../state/user_profile_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/app_icon.dart';
+import '../tokens/xp_accents.dart';
+import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_list.dart';
@@ -120,24 +121,28 @@ class _MinePageState extends ConsumerState<MinePage>
             children: [
               _Entry(
                 icon: Icons.palette_outlined,
+                accent: XpAccent.theme,
                 title: '主题外观',
                 subtitle: '主题、图标风格、磨砂与转场',
                 onTap: () => _push(const ThemeSettingsPage()),
               ),
               _Entry(
                 icon: Icons.folder_open_outlined,
+                accent: XpAccent.dataManage,
                 title: '数据管理',
                 subtitle: '第三方导入、备份与恢复',
                 onTap: () => _push(const DataManagePage()),
               ),
               _Entry(
                 icon: Icons.smart_toy_outlined,
+                accent: XpAccent.ai,
                 title: 'AI 设置',
                 subtitle: '接入 AI 助手分析财务数据',
                 onTap: () => _push(const AiSettingsPage()),
               ),
               _Entry(
                 icon: Icons.tune,
+                accent: XpAccent.preference,
                 title: '偏好设置',
                 subtitle: '默认账户、键盘震动、旋转与位置',
                 onTap: () => _push(const PreferencePage()),
@@ -163,37 +168,44 @@ class _MinePageState extends ConsumerState<MinePage>
     XpFeatureItem(
       title: '账本管理',
       icon: Icons.menu_book_outlined,
+      accent: XpAccent.bookManage,
       onTap: () => _push(const BookManagePage()),
     ),
     XpFeatureItem(
       title: '周期记账',
       icon: Icons.event_repeat,
+      accent: XpAccent.recurring,
       onTap: () => _push(const RecurringPage()),
     ),
     XpFeatureItem(
       title: '分类管理',
       icon: Icons.category_outlined,
+      accent: XpAccent.category,
       onTap: () => _push(const CategoryManagePage()),
     ),
     XpFeatureItem(
       title: '标签管理',
       icon: Icons.label_outline,
+      accent: XpAccent.tag,
       onTap: () => _push(const TagManagePage()),
     ),
     // 自动记账：2026-12-11 起 release 包也开放（入口在动态中心待办里配合使用）。
     XpFeatureItem(
       title: '自动记账',
       icon: Icons.auto_mode,
+      accent: XpAccent.autoCapture,
       onTap: () => _push(const AutoCapturePage()),
     ),
     XpFeatureItem(
       title: '消费清单',
       icon: Icons.receipt_long_outlined,
+      accent: XpAccent.billLists,
       onTap: () => _push(const BillListsPage()),
     ),
     XpFeatureItem(
       title: '年度报告',
       icon: Icons.insights_outlined,
+      accent: XpAccent.annualReport,
       enabled: reportUnlocked,
       onTap: () {
         if (!reportUnlocked) {
@@ -207,16 +219,19 @@ class _MinePageState extends ConsumerState<MinePage>
     XpFeatureItem(
       title: '汇率设置',
       icon: Icons.currency_exchange,
+      accent: XpAccent.currency,
       onTap: () => _push(const CurrencySettingsPage()),
     ),
     XpFeatureItem(
       title: '预算管理',
       icon: Icons.savings_outlined,
+      accent: XpAccent.budget,
       onTap: () => _push(const BudgetManagePage()),
     ),
     XpFeatureItem(
       title: '业务记录',
       icon: Icons.handshake_outlined,
+      accent: XpAccent.business,
       onTap: () => _push(const LedgerManagePage()),
     ),
   ];
@@ -259,20 +274,11 @@ class _ActivityCard extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: ShapeDecoration(
-                  color: scheme.primary.withValues(alpha: 0.12),
-                  shape: XpShape.smooth(
-                    borderRadius: BorderRadius.circular(XpRadius.s),
-                  ),
-                ),
-                child: AppIcon(
-                  icon: Icons.inbox_outlined,
-                  size: 20,
-                  color: scheme.primary,
-                ),
+              const XpAccentIcon(
+                accent: XpAccent.activity,
+                icon: Icons.inbox_outlined,
+                tileSize: 36,
+                iconSize: 20,
               ),
               const SizedBox(width: XpSpacing.m),
               Expanded(
@@ -374,6 +380,7 @@ class _AppInfoCard extends StatelessWidget {
       children: [
         _Entry(
           icon: Icons.info_outline,
+          accent: XpAccent.about,
           title: '应用信息',
           subtitle: update.hasUpdate && newVersion != null
               ? '发现新版本 $newVersion'
@@ -385,6 +392,7 @@ class _AppInfoCard extends StatelessWidget {
         ),
         _Entry(
           icon: Icons.menu_book_outlined,
+          accent: XpAccent.help,
           title: '说明',
           subtitle: '定位、AI 等使用说明',
           onTap: () => Navigator.of(
@@ -428,6 +436,7 @@ class _SectionLabel extends StatelessWidget {
 class _Entry extends StatelessWidget {
   const _Entry({
     required this.icon,
+    required this.accent,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -435,6 +444,7 @@ class _Entry extends StatelessWidget {
   });
 
   final IconData icon;
+  final XpAccent accent;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -456,17 +466,12 @@ class _Entry extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // 图标色块:primary 低透明度圆角方块
-            Container(
-              width: 36,
-              height: 36,
-              decoration: ShapeDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.12),
-                shape: XpShape.smooth(
-                  borderRadius: BorderRadius.circular(XpRadius.s),
-                ),
-              ),
-              child: AppIcon(icon: icon, size: 20, color: colorScheme.primary),
+            // 图标色块:按入口身份取低饱和色（简约图标包），twemoji 跟随主题色
+            XpAccentIcon(
+              accent: accent,
+              icon: icon,
+              tileSize: 36,
+              iconSize: 20,
             ),
             const SizedBox(width: XpSpacing.m),
             Expanded(

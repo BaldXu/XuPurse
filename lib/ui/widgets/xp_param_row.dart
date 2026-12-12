@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import 'app_icon.dart';
+import 'xp_accent_icon.dart';
 import 'xp_list.dart';
 
 /// 前导图标色块尺寸（与设置页入口行保持一致）。
@@ -22,6 +24,7 @@ class XpParamRow extends StatelessWidget {
     this.value,
     this.valueWidget,
     this.leadingIcon,
+    this.accent,
     this.leading,
     this.valueStyle,
     this.showChevron = true,
@@ -42,6 +45,9 @@ class XpParamRow extends StatelessWidget {
 
   /// 前导图标（渲染为 36×36 的 primary 低透明度圆角色块）。
   final IconData? leadingIcon;
+
+  /// 前导图标配色身份；null = 恒用主题主色（表单参数这类不使用多彩配色的行）。
+  final XpAccent? accent;
 
   /// 完全自定义前导（如账户头像），优先于 [leadingIcon]。
   final Widget? leading;
@@ -75,7 +81,14 @@ class XpParamRow extends StatelessWidget {
               leading!,
               const SizedBox(width: XpSpacing.m),
             ] else if (leadingIcon != null) ...[
-              _IconBlock(icon: leadingIcon!),
+              accent == null
+                  ? _IconBlock(icon: leadingIcon!)
+                  : XpAccentIcon(
+                      accent: accent!,
+                      icon: leadingIcon,
+                      tileSize: _iconBlockSize,
+                      iconSize: 20,
+                    ),
               const SizedBox(width: XpSpacing.m),
             ],
             Expanded(
@@ -161,9 +174,7 @@ class _IconBlock extends StatelessWidget {
       height: _iconBlockSize,
       decoration: ShapeDecoration(
         color: colorScheme.primary.withValues(alpha: 0.12),
-        shape: XpShape.smooth(
-          borderRadius: BorderRadius.circular(XpRadius.s),
-        ),
+        shape: XpShape.smooth(borderRadius: BorderRadius.circular(XpRadius.s)),
       ),
       child: AppIcon(icon: icon, size: 20, color: colorScheme.primary),
     );

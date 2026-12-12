@@ -5,6 +5,7 @@ import '../../state/liquid_glass_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../liquid_glass/glass_config.dart';
 import '../tokens/design_tokens.dart';
+import '../tokens/xp_accents.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_param_row.dart';
@@ -67,6 +68,7 @@ class _LiquidGlassSettingsPageState
                 label: '切换开关',
                 subtitle: '设置页里的开关；开启后按下会抬升成折射镜片',
                 leadingIcon: Icons.toggle_on_outlined,
+                accent: XpAccent.glassSwitch,
                 showChevron: false,
                 valueWidget: XpSwitch(
                   value: config.switchGlass,
@@ -78,6 +80,7 @@ class _LiquidGlassSettingsPageState
                 label: '分段选择器',
                 subtitle: '「全部 / 支出 / 收入」这类滑块单选栏',
                 leadingIcon: Icons.view_week_outlined,
+                accent: XpAccent.glassSegmented,
                 showChevron: false,
                 valueWidget: XpSwitch(
                   value: config.segmentedGlass,
@@ -89,6 +92,7 @@ class _LiquidGlassSettingsPageState
                 label: '提示条',
                 subtitle: '底部弹出的 toast 胶囊',
                 leadingIcon: Icons.notifications_active_outlined,
+                accent: XpAccent.glassToast,
                 showChevron: false,
                 valueWidget: XpSwitch(
                   value: config.toastGlass,
@@ -103,6 +107,7 @@ class _LiquidGlassSettingsPageState
                 label: '滑动选择条',
                 subtitle: '圆角 / 材质这类拖动滑块',
                 leadingIcon: Icons.tune_outlined,
+                accent: XpAccent.glassSlider,
                 showChevron: false,
                 valueWidget: XpSwitch(
                   value: config.sliderGlass,
@@ -122,6 +127,7 @@ class _LiquidGlassSettingsPageState
                   ? '悬浮胶囊 · 材质、曲面与液滴参数'
                   : '横条导航栏 · 不叠加液态玻璃',
               leadingIcon: Icons.dock_outlined,
+              accent: XpAccent.navStyle,
               value: config.navStyle.label,
               onTap: () => Navigator.of(
                 context,
