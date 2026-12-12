@@ -1,13 +1,27 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../../state/liquid_glass_provider.dart';
+import '../liquid_glass/glass_quality_map.dart';
 import '../tokens/design_tokens.dart';
+
+/// 图标 + 文字竖排所需的最小高度（16 图标 + 2 间距 + 文字行高 + 内边距）。
+const double _kIconMinHeight = 44;
 
 /// 滑块式单选栏（Sliding Segmented Control / Pill Selector）。
 ///
-/// 选中项是一块在轨道上平滑滑动的胶囊高亮（AnimatedAlign 驱动），
-/// 点击选项或横向拖动滑块均可切换，松手后吸附到最近的选项。
-/// 轨道 surfaceContainerHighest、滑块 surface+轻投影，全部走主题与设计 token。
-class XpSlidingSegmented<T> extends StatefulWidget {
+/// 两种材质、**同一套几何**（等宽分段、2dp 内缩、pill 轨道）：
+/// - 玻璃模式：liquid_glass_widgets 的 [GlassSegmentedControl]，选中段是真折射
+///   镜片，带 jelly 挤压与按压缩放。
+/// - 纯色模式：自绘实色轨道 + 纯白滑块，零阴影、零模糊、零半透明。
+///
+/// 两种模式都是**按下镜片就到位、松手才刷新数据**：触摸按下时用本地
+/// `_visualIndex` 立刻把滑块移到手指所在段（视觉跟手），指针抬起后才把该段
+/// 的值回调给业务。
+class XpSlidingSegmented<T> extends ConsumerStatefulWidget {
   const XpSlidingSegmented({
     super.key,
     required this.items,
@@ -23,7 +37,7 @@ class XpSlidingSegmented<T> extends StatefulWidget {
   /// 当前选中值。
   final T selected;
 
-  /// 切换回调（仅值变化时触发）。
+  /// 切换回调（仅松手且值真的变化时触发）。
   final ValueChanged<T> onChanged;
 
   /// 控件总高度（含内边距），默认 36。
@@ -33,7 +47,294 @@ class XpSlidingSegmented<T> extends StatefulWidget {
   final bool enabled;
 
   @override
-  State<XpSlidingSegmented<T>> createState() => _XpSlidingSegmentedState<T>();
+  ConsumerState<XpSlidingSegmented<T>> createState() =>
+      _XpSlidingSegmentedState<T>();
+}
+
+class _XpSlidingSegmentedState<T> extends ConsumerState<XpSlidingSegmented<T>> {
+  /// 视觉上的选中段：按下/拖动时先动它，松手后才提交给业务。
+  /// null = 没在交互，跟 [XpSlidingSegmented.selected] 走。
+  int? _visualIndex;
+
+  int get _selectedIndex {
+    final index = widget.items.indexWhere(
+      (item) => item.value == widget.selected,
+    );
+    return index < 0 ? 0 : index;
+  }
+
+  int get _displayIndex => _visualIndex ?? _selectedIndex;
+
+  @override
+  void didUpdateWidget(XpSlidingSegmented<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 外部改了选中值（重置筛选等）→ 丢掉未提交的视觉态。
+    if (widget.selected != oldWidget.selected) {
+      _visualIndex = null;
+    }
+  }
+
+  /// 触点落在哪一段。
+  int? _indexAt(Offset localPosition) {
+    final width = context.size?.width ?? 0;
+    final count = widget.items.length;
+    if (width <= 0 || count == 0) return null;
+    final index = (localPosition.dx / (width / count)).floor();
+    return index.clamp(0, count - 1);
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (!widget.enabled) return;
+    _moveVisualTo(event.localPosition);
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!widget.enabled) return;
+    _moveVisualTo(event.localPosition);
+  }
+
+  void _moveVisualTo(Offset localPosition) {
+    final index = _indexAt(localPosition);
+    if (index == null || index == _visualIndex) return;
+    setState(() => _visualIndex = index);
+  }
+
+  void _commit() {
+    final visual = _visualIndex;
+    if (visual == null) return;
+    setState(() => _visualIndex = null);
+    if (visual == _selectedIndex) return;
+    widget.onChanged(widget.items[visual].value);
+  }
+
+  void _scheduleCommit() {
+    // 抬起后的下一帧再落地，给组件的 onSegmentSelected 留出写入时间。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _commit();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    if (items.isEmpty) {
+      return SizedBox(height: widget.height);
+    }
+
+    // 只有一个选项时没有可切换的东西，退化成静态胶囊。
+    if (items.length < 2) {
+      return _SingleSegment(
+        label: items.first.label,
+        height: widget.height,
+        enabled: widget.enabled,
+      );
+    }
+
+    final glassOn = ref.watch(
+      liquidGlassProvider.select((config) => config.segmentedGlass),
+    );
+    final hasIcon = items.any((item) => item.icon != null);
+    final controlHeight = hasIcon
+        ? math.max(widget.height, _kIconMinHeight)
+        : widget.height;
+
+    if (!glassOn) {
+      // 纯色模式：自绘，指针按下/拖动只挪滑块，抬起才提交。
+      return Listener(
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: (_) => _scheduleCommit(),
+        onPointerCancel: (_) => _scheduleCommit(),
+        child: _PlainSegmented(
+          height: controlHeight,
+          items: items,
+          selectedIndex: _displayIndex,
+          enabled: widget.enabled,
+        ),
+      );
+    }
+
+    // 玻璃模式：组件自己处理点击/拖动，我们只把手指所在的段同步成视觉态。
+    final fontFamily = Theme.of(context).textTheme.labelMedium?.fontFamily;
+    return Listener(
+      onPointerDown: _onPointerDown,
+      onPointerUp: (_) => _scheduleCommit(),
+      onPointerCancel: (_) => _scheduleCommit(),
+      child: GlassSegmentedControl(
+        height: controlHeight,
+        segments: [
+          for (final item in items)
+            GlassSegment(
+              id: item.value,
+              label: item.label,
+              icon: item.icon == null ? null : Icon(item.icon),
+            ),
+        ],
+        selectedIndex: _displayIndex,
+        enabled: widget.enabled,
+        quality: glassQualityFor(true),
+        // 拖动时组件自己上报段变化：只挪镜片，不提交。
+        onSegmentSelected: (next) {
+          if (!widget.enabled || next == _displayIndex) return;
+          setState(() => _visualIndex = next);
+        },
+        // 独立玻璃层：本控件不嵌在 GlassContainer 里，必须自己建层才折射。
+        useOwnLayer: true,
+        selectedTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+/// 纯色分段控件：实色轨道 + 纯白滑块，零阴影零模糊零半透明。
+///
+/// 只负责画；交互（按下跟手 / 松手提交）由外层 [Listener] 处理。
+class _PlainSegmented<T> extends StatelessWidget {
+  const _PlainSegmented({
+    required this.height,
+    required this.items,
+    required this.selectedIndex,
+    required this.enabled,
+  });
+
+  final double height;
+  final List<XpSegmentedItem<T>> items;
+  final int selectedIndex;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final count = items.length;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(XpRadius.pill),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segWidth = constraints.maxWidth / count;
+            final alignment = count <= 1
+                ? Alignment.center
+                : Alignment(-1 + 2 * selectedIndex / (count - 1), 0);
+            return Stack(
+              children: [
+                AnimatedAlign(
+                  alignment: alignment,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  child: Container(
+                    width: segWidth,
+                    height: constraints.maxHeight,
+                    decoration: BoxDecoration(
+                      // 纯白、不透明、无阴影。
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(XpRadius.pill),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (var i = 0; i < count; i++)
+                      Expanded(
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 160),
+                            curve: Curves.easeOut,
+                            style:
+                                (textTheme.labelMedium ??
+                                        const TextStyle(fontSize: 12))
+                                    .copyWith(
+                                      color: i == selectedIndex
+                                          ? scheme.onSurface
+                                          : scheme.onSurfaceVariant,
+                                      fontWeight: i == selectedIndex
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                            child: _PlainItemContent(item: items[i]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// 选项内容：可选前置图标 + 标签（颜色跟随 AnimatedDefaultTextStyle）。
+class _PlainItemContent<T> extends StatelessWidget {
+  const _PlainItemContent({required this.item});
+
+  final XpSegmentedItem<T> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = item.icon;
+    final label = Text(
+      item.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (icon == null) return label;
+    final color = DefaultTextStyle.of(context).style.color;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: XpSpacing.xs),
+        Flexible(child: label),
+      ],
+    );
+  }
+}
+
+/// 单项退化形态：静态胶囊（不可切换，视觉上与分段控件同轨）。
+class _SingleSegment extends StatelessWidget {
+  const _SingleSegment({
+    required this.label,
+    required this.height,
+    required this.enabled,
+  });
+
+  final String label;
+  final double height;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(XpRadius.pill),
+        ),
+        child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+      ),
+    );
+  }
 }
 
 /// 单个选项：泛型值 + 展示标签（可选前置图标）。
@@ -43,214 +344,6 @@ class XpSegmentedItem<T> {
   final T value;
   final String label;
 
-  /// 可选前置图标（如记账弹窗的类型 tab），选中态跟随文字着色。
+  /// 可选图标（如记账弹窗的类型 tab），选中态跟随文字着色。
   final IconData? icon;
-}
-
-class _XpSlidingSegmentedState<T> extends State<XpSlidingSegmented<T>> {
-  static const double _inset = 4;
-
-  /// 内容区宽度（LayoutBuilder 提供，拖拽换算用）。
-  double? _contentWidth;
-
-  /// 是否正在横向拖拽。
-  bool _dragging = false;
-
-  /// 本次拖拽是否真正移动过（区分「点击」与「滑动」）。
-  bool _dragged = false;
-
-  /// 拖拽中拇指中心在内容区宽度上的 0~1 位置。
-  double? _dragCenter;
-
-  int get _selectedIndex =>
-      widget.items.indexWhere((item) => item.value == widget.selected);
-
-  /// 非拖拽时的目标中心（选中项中心，0~1）。
-  double get _targetCenter => (_selectedIndex + 0.5) / widget.items.length;
-
-  /// 中心位置(0~1) → Alignment.x。
-  /// 拇指宽 = 内容宽/n，n 个等宽分段时精确对齐公式：x = n(2c-1)/(n-1)。
-  Alignment _alignmentFor(double center) {
-    final n = widget.items.length;
-    if (n <= 1) return Alignment.center;
-    final x = n * (2 * center - 1) / (n - 1);
-    return Alignment(x.clamp(-1.0, 1.0), 0);
-  }
-
-  @override
-  void didUpdateWidget(XpSlidingSegmented<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 外部（如重置筛选）改了选中值时，取消未完成的拖拽态
-    if (widget.selected != oldWidget.selected) {
-      _dragging = false;
-      _dragged = false;
-      _dragCenter = null;
-    }
-  }
-
-  void _onDragStart(DragStartDetails details) {
-    setState(() {
-      _dragging = true;
-      _dragged = false;
-    });
-  }
-
-  void _onDragUpdate(DragUpdateDetails details) {
-    final w = _contentWidth;
-    if (w == null || w <= 0) return;
-    setState(() {
-      _dragged = true;
-      _dragCenter = (details.localPosition.dx / w).clamp(0.0, 1.0);
-    });
-  }
-
-  void _onDragEnd(DragEndDetails details) {
-    final n = widget.items.length;
-    final w = _contentWidth;
-    int? target;
-    if (_dragged && w != null) {
-      target = ((_dragCenter ?? _targetCenter) * n).floor().clamp(0, n - 1);
-    }
-    setState(() {
-      _dragging = false;
-      _dragged = false;
-      _dragCenter = null;
-    });
-    if (!widget.enabled) return;
-    if (target != null && target != _selectedIndex) {
-      widget.onChanged(widget.items[target].value);
-    }
-  }
-
-  void _onDragCancel() {
-    setState(() {
-      _dragging = false;
-      _dragged = false;
-      _dragCenter = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final n = widget.items.length;
-    final selectedIndex = _selectedIndex;
-    final center = _dragCenter ?? _targetCenter;
-
-    return MouseRegion(
-      // web/桌面端：悬停显示手型光标，提示可点击/可拖动
-      cursor: widget.enabled
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      child: Opacity(
-        opacity: widget.enabled ? 1 : 0.4,
-        child: Container(
-          height: widget.height,
-          padding: const EdgeInsets.all(_inset),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(XpRadius.pill),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              _contentWidth = constraints.maxWidth;
-              final segWidth = constraints.maxWidth / n;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: widget.enabled ? _onDragStart : null,
-                onHorizontalDragUpdate: widget.enabled ? _onDragUpdate : null,
-                onHorizontalDragEnd: widget.enabled ? _onDragEnd : null,
-                onHorizontalDragCancel: widget.enabled ? _onDragCancel : null,
-                child: Stack(
-                  children: [
-                    // 滑动胶囊：拖拽中 0 时长跟随手指，松手后 XpMotion.component 吸附
-                    AnimatedAlign(
-                      alignment: _alignmentFor(center),
-                      duration: _dragging ? Duration.zero : XpMotion.component,
-                      curve: _dragging ? Curves.linear : XpMotion.easeOut,
-                      child: Container(
-                        width: segWidth,
-                        height: constraints.maxHeight,
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          borderRadius: BorderRadius.circular(XpRadius.pill),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // 选项层（文字在胶囊之上，点击/拖拽命中）
-                    Row(
-                      children: [
-                        for (var i = 0; i < n; i++)
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                if (!widget.enabled) return;
-                                if (i != selectedIndex) {
-                                  widget.onChanged(widget.items[i].value);
-                                }
-                              },
-                              child: Center(
-                                child: AnimatedDefaultTextStyle(
-                                  duration: XpMotion.micro,
-                                  curve: XpMotion.easeOut,
-                                  style:
-                                      (textTheme.labelMedium ??
-                                              const TextStyle(fontSize: 12))
-                                          .copyWith(
-                                            color: i == selectedIndex
-                                                ? scheme.onSurface
-                                                : scheme.onSurfaceVariant,
-                                            fontWeight: i == selectedIndex
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
-                                          ),
-                                  child: _ItemContent(item: widget.items[i]),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 选项内容：可选前置图标 + 标签；图标颜色跟随 [AnimatedDefaultTextStyle]。
-class _ItemContent<T> extends StatelessWidget {
-  const _ItemContent({required this.item});
-
-  final XpSegmentedItem<T> item;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = item.icon;
-    final label = Text(item.label);
-    if (icon == null) return label;
-    // 取 AnimatedDefaultTextStyle 当前插值色，让图标与文字同步渐变
-    final color = DefaultTextStyle.of(context).style.color;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: XpSpacing.xs),
-        label,
-      ],
-    );
-  }
 }

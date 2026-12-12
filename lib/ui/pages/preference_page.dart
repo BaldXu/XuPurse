@@ -8,6 +8,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_switch.dart';
 import '../widgets/xp_sheet.dart';
 import 'default_account_page.dart';
 
@@ -66,11 +67,10 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                   showChevron: false,
                   onTap: () =>
                       ref.read(keyboardHapticProvider.notifier).set(!hapticOn),
-                  valueWidget: Switch(
+                  valueWidget: XpSwitch(
                     value: hapticOn,
                     onChanged: (v) =>
                         ref.read(keyboardHapticProvider.notifier).set(v),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
                 const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
@@ -83,11 +83,10 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                   onTap: () => ref
                       .read(screenRotationProvider.notifier)
                       .set(!followRotation),
-                  valueWidget: Switch(
+                  valueWidget: XpSwitch(
                     value: followRotation,
                     onChanged: (v) =>
                         ref.read(screenRotationProvider.notifier).set(v),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
                 const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
@@ -120,7 +119,10 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
               title: Text(option.label),
               subtitle: Text(option.hint),
               trailing: option == current
-                  ? Icon(Icons.check, color: Theme.of(sheetCtx).colorScheme.primary)
+                  ? Icon(
+                      Icons.check,
+                      color: Theme.of(sheetCtx).colorScheme.primary,
+                    )
                   : null,
               onTap: () => Navigator.of(sheetCtx).pop(option),
             ),

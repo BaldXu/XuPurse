@@ -24,6 +24,7 @@ import 'help/auto_capture_help_page.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_switch.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 
@@ -143,10 +144,9 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
               subtitle: '支付后自动识别，或点状态栏通知手动识别',
               showChevron: false,
               onTap: () => _toggle(!settings.enabled),
-              valueWidget: Switch(
+              valueWidget: XpSwitch(
                 value: settings.enabled,
                 onChanged: _toggle,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
           ),
@@ -367,12 +367,11 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
       onTap: () => ref
           .read(autoCaptureSettingsProvider.notifier)
           .setTarget(target.packageName, !on),
-      valueWidget: Switch(
+      valueWidget: XpSwitch(
         value: on,
         onChanged: (v) => ref
             .read(autoCaptureSettingsProvider.notifier)
             .setTarget(target.packageName, v),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }

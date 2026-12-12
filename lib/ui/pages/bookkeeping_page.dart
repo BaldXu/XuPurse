@@ -25,6 +25,7 @@ import '../widgets/category_icon_picker.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_location_wait_dialog.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_switch.dart';
 import '../widgets/xp_picker_sheet.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
@@ -1534,11 +1535,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
         onTap: locationAvailable
             ? () => _setRecordLocation(!_recordLocation)
             : null,
-        valueWidget: Switch(
+        valueWidget: XpSwitch(
           // 设置里关闭后仍如实反映「这笔本来有位置」，只是不能再新增定位。
           value: _recordLocation,
           onChanged: locationAvailable ? _setRecordLocation : null,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
     );
@@ -1590,10 +1590,9 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           subtitle: '仅记录流水与余额，不计入统计',
           showChevron: false,
           onTap: () => setState(() => _excludeFromStats = !_excludeFromStats),
-          valueWidget: Switch(
+          valueWidget: XpSwitch(
             value: _excludeFromStats,
             onChanged: (v) => setState(() => _excludeFromStats = v),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
       );

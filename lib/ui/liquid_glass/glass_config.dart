@@ -35,6 +35,9 @@ class GlassConfig {
     this.haptics = true,
     this.appBarGlass = false,
     this.cardGlass = false,
+    this.switchGlass = true,
+    this.segmentedGlass = true,
+    this.toastGlass = true,
   });
 
   /// 默认值：悬浮胶囊 + 默认材质，浅色 UI 下白雾不重。
@@ -106,6 +109,15 @@ class GlassConfig {
   /// 卡片是否使用液态玻璃。
   final bool cardGlass;
 
+  /// 设置里的开关是否使用液态玻璃（关 = 降级成纯磨砂）。
+  final bool switchGlass;
+
+  /// 分段选择器（全部 / 支出 / 收入 这类滑块单选栏）是否使用液态玻璃。
+  final bool segmentedGlass;
+
+  /// 底部提示条（toast）是否使用液态玻璃。
+  final bool toastGlass;
+
   /// 底栏/标题栏的实际折射强度（0..1.5）。
   double get refractionStrength => refraction * refractionCap;
 
@@ -137,6 +149,9 @@ class GlassConfig {
     bool? haptics,
     bool? appBarGlass,
     bool? cardGlass,
+    bool? switchGlass,
+    bool? segmentedGlass,
+    bool? toastGlass,
   }) {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
@@ -157,6 +172,9 @@ class GlassConfig {
       haptics: haptics ?? this.haptics,
       appBarGlass: appBarGlass ?? this.appBarGlass,
       cardGlass: cardGlass ?? this.cardGlass,
+      switchGlass: switchGlass ?? this.switchGlass,
+      segmentedGlass: segmentedGlass ?? this.segmentedGlass,
+      toastGlass: toastGlass ?? this.toastGlass,
     );
   }
 
@@ -179,6 +197,9 @@ class GlassConfig {
     'haptics': haptics,
     'appBarGlass': appBarGlass,
     'cardGlass': cardGlass,
+    'switchGlass': switchGlass,
+    'segmentedGlass': segmentedGlass,
+    'toastGlass': toastGlass,
   };
 
   static GlassConfig fromJson(Map<String, Object?> json) {
@@ -229,6 +250,10 @@ class GlassConfig {
       haptics: json['haptics'] as bool? ?? defaults.haptics,
       appBarGlass: json['appBarGlass'] as bool? ?? defaults.appBarGlass,
       cardGlass: json['cardGlass'] as bool? ?? defaults.cardGlass,
+      switchGlass: json['switchGlass'] as bool? ?? defaults.switchGlass,
+      segmentedGlass:
+          json['segmentedGlass'] as bool? ?? defaults.segmentedGlass,
+      toastGlass: json['toastGlass'] as bool? ?? defaults.toastGlass,
     );
   }
 
@@ -252,10 +277,13 @@ class GlassConfig {
       other.spring == spring &&
       other.haptics == haptics &&
       other.appBarGlass == appBarGlass &&
-      other.cardGlass == cardGlass;
+      other.cardGlass == cardGlass &&
+      other.switchGlass == switchGlass &&
+      other.segmentedGlass == segmentedGlass &&
+      other.toastGlass == toastGlass;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     enabled,
     navStyle,
     blur,
@@ -274,5 +302,8 @@ class GlassConfig {
     haptics,
     appBarGlass,
     cardGlass,
-  );
+    switchGlass,
+    segmentedGlass,
+    toastGlass,
+  ]);
 }

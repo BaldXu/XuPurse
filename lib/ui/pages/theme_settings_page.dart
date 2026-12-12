@@ -5,7 +5,6 @@ import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../liquid_glass/glass_config.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_dialog.dart';
 import '../widgets/xp_button.dart';
@@ -256,13 +255,13 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             // ---- 当前主题编辑器（始终跟随选中主题） ----
             _buildEditorHeader(current),
             const SizedBox(height: XpSpacing.m),
+            _buildLiquidGlassSection(),
+            const SizedBox(height: XpSpacing.m),
             _buildColorSection(current),
             const SizedBox(height: XpSpacing.m),
             _buildAppearanceSection(current),
             const SizedBox(height: XpSpacing.m),
             _buildIconSection(current),
-            const SizedBox(height: XpSpacing.m),
-            _buildLiquidGlassSection(),
           ],
         ),
       ),
@@ -970,15 +969,12 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
 
   Widget _buildLiquidGlassSection() {
     final glass = ref.watch(liquidGlassProvider);
-    final floating = glass.navStyle == GlassNavStyle.floating;
-    final String subtitle;
-    if (!floating) {
-      subtitle = '横条导航栏 · 不叠加液态玻璃，只跟随磨砂玻璃开关';
-    } else if (glass.enabled) {
-      subtitle = '悬浮导航栏 · 折射、色散与液滴可调';
-    } else {
-      subtitle = '悬浮导航栏 · 磨砂胶囊（液态玻璃已关闭）';
-    }
+    final onCount = [
+      glass.switchGlass,
+      glass.segmentedGlass,
+      glass.toastGlass,
+    ].where((on) => on).length;
+    const subtitle = '开关 / 选择器 / 提示条分别可关，关 = 纯磨砂';
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -986,7 +982,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
         leadingIcon: Icons.blur_on,
         label: '液态玻璃 / 磨砂',
         subtitle: subtitle,
-        value: glass.enabled ? '已开启' : '已关闭',
+        value: '$onCount/3 组件',
         onTap: () => Navigator.of(
           context,
         ).push(XpRoute(builder: (_) => const LiquidGlassSettingsPage())),

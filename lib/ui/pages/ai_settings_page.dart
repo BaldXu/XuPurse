@@ -9,6 +9,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_switch.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_fab.dart';
@@ -263,7 +264,7 @@ class _ConfigCard extends StatelessWidget {
                 ],
               ),
             ),
-            Switch(value: config.enabled, onChanged: onToggleEnabled),
+            XpSwitch(value: config.enabled, onChanged: onToggleEnabled),
             IconButton(
               tooltip: '编辑',
               icon: const Icon(Icons.edit_outlined, size: 20),

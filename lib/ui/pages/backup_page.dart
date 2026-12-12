@@ -29,6 +29,7 @@ import '../widgets/long_press_delete_button.dart';
 import '../widgets/restore_dialogs.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_switch.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
@@ -182,7 +183,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
                 tooltip: '加密介绍',
                 onPressed: _openEncryptionHelp,
               ),
-              Switch(value: _encrypted, onChanged: _onEncryptToggle),
+              XpSwitch(value: _encrypted, onChanged: _onEncryptToggle),
             ],
           ),
         ),
@@ -333,7 +334,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
                 tooltip: '加密介绍',
                 onPressed: _openEncryptionHelp,
               ),
-              Switch(
+              XpSwitch(
                 value: auto.hasPassword,
                 onChanged: (v) => _onAutoEncryptToggle(v),
               ),
@@ -411,7 +412,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
               : '已关闭：之后不再提示定时备份成功/失败',
           showChevron: false,
           onTap: () => _onToggleMessages(!auto.messagesEnabled),
-          valueWidget: Switch(
+          valueWidget: XpSwitch(
             value: auto.messagesEnabled,
             onChanged: _onToggleMessages,
           ),

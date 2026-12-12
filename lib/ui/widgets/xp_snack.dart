@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../../state/liquid_glass_provider.dart';
+import '../liquid_glass/glass_quality_map.dart';
 
 /// 统一 toast 入口：视觉换成 liquid_glass_widgets 的液态玻璃胶囊（GlassToast）。
 ///
@@ -12,6 +16,10 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 /// SnackBar 自身的外观全部抹平（透明底 / 零内边距 / 零圆角 / 零阴影），
 /// 屏幕上只看得到那枚玻璃胶囊。
 void showXpSnack(BuildContext context, String message, {bool error = false}) {
+  final glassOn = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(liquidGlassProvider).toastGlass;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -21,6 +29,7 @@ void showXpSnack(BuildContext context, String message, {bool error = false}) {
           child: GlassToast(
             message: message,
             type: error ? GlassToastType.error : GlassToastType.success,
+            quality: glassQualityFor(glassOn),
           ),
         ),
         behavior: SnackBarBehavior.floating,
