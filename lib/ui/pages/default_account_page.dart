@@ -57,9 +57,7 @@ class _DefaultAccountPageState extends ConsumerState<DefaultAccountPage>
                     value: expense?.name ?? '自动',
                     onTap: () => _pick(expense: true),
                   ),
-                  const XpParamDivider(
-                    indent: kXpParamDividerIndentWithLeading,
-                  ),
+                  const XpParamDivider(),
                   XpParamRow(
                     leadingIcon: Icons.north_east,
                     label: '默认收入账户',

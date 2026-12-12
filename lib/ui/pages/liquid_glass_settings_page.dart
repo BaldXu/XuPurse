@@ -6,6 +6,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../liquid_glass/glass_config.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_switch.dart';
 import '../widgets/xp_snack.dart';
@@ -45,79 +46,71 @@ class _LiquidGlassSettingsPageState
           32,
         ),
         children: [
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    XpSpacing.l,
-                    XpSpacing.l,
-                    XpSpacing.l,
-                    XpSpacing.xs,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '组件玻璃',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
+          XpListCard(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  XpSpacing.l,
+                  XpSpacing.l,
+                  XpSpacing.l,
+                  XpSpacing.xs,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '组件玻璃',
+                    style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ),
-                const XpParamDivider(),
-                XpParamRow(
-                  label: '切换开关',
-                  subtitle: '设置页里的开关；开启后按下会抬升成折射镜片',
-                  leadingIcon: Icons.toggle_on_outlined,
-                  showChevron: false,
-                  valueWidget: XpSwitch(
-                    value: config.switchGlass,
-                    onChanged: (value) =>
-                        update(config.copyWith(switchGlass: value)),
-                  ),
+              ),
+              XpParamRow(
+                label: '切换开关',
+                subtitle: '设置页里的开关；开启后按下会抬升成折射镜片',
+                leadingIcon: Icons.toggle_on_outlined,
+                showChevron: false,
+                valueWidget: XpSwitch(
+                  value: config.switchGlass,
+                  onChanged: (value) =>
+                      update(config.copyWith(switchGlass: value)),
                 ),
-                const XpParamDivider(),
-                XpParamRow(
-                  label: '分段选择器',
-                  subtitle: '「全部 / 支出 / 收入」这类滑块单选栏',
-                  leadingIcon: Icons.view_week_outlined,
-                  showChevron: false,
-                  valueWidget: XpSwitch(
-                    value: config.segmentedGlass,
-                    onChanged: (value) =>
-                        update(config.copyWith(segmentedGlass: value)),
-                  ),
+              ),
+              XpParamRow(
+                label: '分段选择器',
+                subtitle: '「全部 / 支出 / 收入」这类滑块单选栏',
+                leadingIcon: Icons.view_week_outlined,
+                showChevron: false,
+                valueWidget: XpSwitch(
+                  value: config.segmentedGlass,
+                  onChanged: (value) =>
+                      update(config.copyWith(segmentedGlass: value)),
                 ),
-                const XpParamDivider(),
-                XpParamRow(
-                  label: '提示条',
-                  subtitle: '底部弹出的 toast 胶囊',
-                  leadingIcon: Icons.notifications_active_outlined,
-                  showChevron: false,
-                  valueWidget: XpSwitch(
-                    value: config.toastGlass,
-                    onChanged: (value) {
-                      update(config.copyWith(toastGlass: value));
-                      // 立即用新档位弹一条，让用户直接看到开/关的差别。
-                      showXpSnack(context, value ? '提示条：液态玻璃已开启' : '提示条：纯色模式');
-                    },
-                  ),
+              ),
+              XpParamRow(
+                label: '提示条',
+                subtitle: '底部弹出的 toast 胶囊',
+                leadingIcon: Icons.notifications_active_outlined,
+                showChevron: false,
+                valueWidget: XpSwitch(
+                  value: config.toastGlass,
+                  onChanged: (value) {
+                    update(config.copyWith(toastGlass: value));
+                    // 立即用新档位弹一条，让用户直接看到开/关的差别。
+                    showXpSnack(context, value ? '提示条：液态玻璃已开启' : '提示条：纯色模式');
+                  },
                 ),
-                const XpParamDivider(),
-                XpParamRow(
-                  label: '滑动选择条',
-                  subtitle: '圆角 / 材质这类拖动滑块',
-                  leadingIcon: Icons.tune_outlined,
-                  showChevron: false,
-                  valueWidget: XpSwitch(
-                    value: config.sliderGlass,
-                    onChanged: (value) =>
-                        update(config.copyWith(sliderGlass: value)),
-                  ),
+              ),
+              XpParamRow(
+                label: '滑动选择条',
+                subtitle: '圆角 / 材质这类拖动滑块',
+                leadingIcon: Icons.tune_outlined,
+                showChevron: false,
+                valueWidget: XpSwitch(
+                  value: config.sliderGlass,
+                  onChanged: (value) =>
+                      update(config.copyWith(sliderGlass: value)),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           const SizedBox(height: XpSpacing.m),
           XpCard(

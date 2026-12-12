@@ -6,6 +6,7 @@ import '../../state/activity_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_snack.dart';
 import '../widgets/xp_status_pill.dart';
 
@@ -102,51 +103,43 @@ class _NotificationSettingsPageState
         ),
         children: [
           const _SectionLabel('状态栏通知'),
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: XpSpacing.s,
-                    runSpacing: XpSpacing.xs,
-                    children: [const Text('允许状态栏提醒'), _permissionPill()],
-                  ),
-                  subtitle: const Text('App 退到后台时，把未读与待办合并成一条提醒'),
-                  value: settings.enabled,
-                  onChanged: _toggleEnabled,
+          XpListCard(
+            children: [
+              SwitchListTile(
+                title: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: XpSpacing.s,
+                  runSpacing: XpSpacing.xs,
+                  children: [const Text('允许状态栏提醒'), _permissionPill()],
                 ),
-                _divider(context),
-                _categorySwitch(
-                  title: '待处理事项',
-                  subtitle: '备份失败、导入异常等需要你处理的',
-                  category: ActivityCategory.pending,
-                ),
-                _divider(context),
-                _categorySwitch(
-                  title: '通知',
-                  subtitle: '新版本等只需知晓的消息',
-                  category: ActivityCategory.notice,
-                ),
-                _divider(context),
-                _categorySwitch(
-                  title: '记录',
-                  subtitle: '备份完成、导入完成等执行记录',
-                  category: ActivityCategory.record,
-                ),
-                _divider(context),
-                SwitchListTile(
-                  title: const Text('周期记账扣款提醒'),
-                  subtitle: const Text('扣款发生时立即提醒，可在动态中心编辑或撤销本次'),
-                  value: settings.recurring,
-                  onChanged: (value) => ref
-                      .read(activityPushSettingsProvider.notifier)
-                      .setRecurring(value),
-                ),
-              ],
-            ),
+                subtitle: const Text('App 退到后台时，把未读与待办合并成一条提醒'),
+                value: settings.enabled,
+                onChanged: _toggleEnabled,
+              ),
+              _categorySwitch(
+                title: '待处理事项',
+                subtitle: '备份失败、导入异常等需要你处理的',
+                category: ActivityCategory.pending,
+              ),
+              _categorySwitch(
+                title: '通知',
+                subtitle: '新版本等只需知晓的消息',
+                category: ActivityCategory.notice,
+              ),
+              _categorySwitch(
+                title: '记录',
+                subtitle: '备份完成、导入完成等执行记录',
+                category: ActivityCategory.record,
+              ),
+              SwitchListTile(
+                title: const Text('周期记账扣款提醒'),
+                subtitle: const Text('扣款发生时立即提醒，可在动态中心编辑或撤销本次'),
+                value: settings.recurring,
+                onChanged: (value) => ref
+                    .read(activityPushSettingsProvider.notifier)
+                    .setRecurring(value),
+              ),
+            ],
           ),
           const SizedBox(height: XpSpacing.l),
           const _SectionLabel('说明'),
@@ -194,12 +187,6 @@ class _NotificationSettingsPageState
           .setCategory(category, value),
     );
   }
-
-  Widget _divider(BuildContext context) => Divider(
-    height: 1,
-    indent: XpSpacing.l,
-    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-  );
 
   Widget _bullet(String text) {
     final textTheme = Theme.of(context).textTheme;

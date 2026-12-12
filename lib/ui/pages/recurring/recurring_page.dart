@@ -13,6 +13,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/xp_card.dart';
 import '../../widgets/xp_empty_state.dart';
 import '../../widgets/xp_fab.dart';
+import '../../widgets/xp_list.dart';
 import '../../widgets/xp_skeleton.dart';
 import '../../widgets/xp_snack.dart';
 import '../../widgets/xp_status_pill.dart';
@@ -130,28 +131,16 @@ class _RecurringPageState extends ConsumerState<RecurringPage>
     Map<String, Account> accounts,
     Map<String, Category> categories,
   ) {
-    final scheme = Theme.of(context).colorScheme;
-    return XpCard(
-      padding: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < rules.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                indent: 68,
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            _RuleRow(
-              rule: rules[i],
-              category: categories[rules[i].categoryId],
-              accountLabel: recurringAccountLabel(rules[i], accounts),
-              onTap: () => _openDetail(rules[i]),
-            ),
-          ],
-        ],
-      ),
+    return XpListCard(
+      children: [
+        for (final rule in rules)
+          _RuleRow(
+            rule: rule,
+            category: categories[rule.categoryId],
+            accountLabel: recurringAccountLabel(rule, accounts),
+            onTap: () => _openDetail(rule),
+          ),
+      ],
     );
   }
 
@@ -240,11 +229,7 @@ class _HeroCard extends StatelessWidget {
               Expanded(
                 child: _Metric(label: '本月已生成', value: '$monthCount 笔'),
               ),
-              Container(
-                width: 1,
-                height: 32,
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              ),
+              Container(width: 1, height: 32, color: xpDividerColor(scheme)),
               Expanded(
                 child: _Metric(
                   label: '下次执行',

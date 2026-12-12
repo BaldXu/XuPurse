@@ -73,7 +73,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                         ref.read(keyboardHapticProvider.notifier).set(v),
                   ),
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 // 屏幕旋转：默认固定竖屏，开启后跟随设备旋转。
                 XpParamRow(
                   leadingIcon: Icons.screen_rotation_outlined,
@@ -89,7 +89,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                         ref.read(screenRotationProvider.notifier).set(v),
                   ),
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 // 位置：档位单选（关闭 → 高精度），明细页的开关按这里的档位执行。
                 XpParamRow(
                   leadingIcon: Icons.place_outlined,

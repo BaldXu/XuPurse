@@ -66,7 +66,7 @@ class XpMarkdown extends StatelessWidget {
         return Divider(
           height: 1,
           thickness: 1,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
+          color: xpDividerColor(scheme),
         );
 
       case _Quote(:final text):

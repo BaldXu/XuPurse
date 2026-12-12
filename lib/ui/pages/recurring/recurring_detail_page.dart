@@ -15,6 +15,7 @@ import '../../tokens/design_tokens.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/xp_card.dart';
 import '../../widgets/xp_empty_state.dart';
+import '../../widgets/xp_list.dart';
 import '../../widgets/xp_sheet.dart';
 import '../../widgets/xp_skeleton.dart';
 import '../../widgets/xp_snack.dart';
@@ -138,34 +139,24 @@ class _BodyState extends ConsumerState<_Body> {
           accountLabel: recurringAccountLabel(rule, widget.accountById),
         ),
         const RecurringSectionLabel('规则设置'),
-        XpCard(
-          padding: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              _InfoRow(label: '周期', value: rule.specOf.describe()),
-              _divider(context),
-              _InfoRow(label: '执行时间', value: rule.timeLabel),
-              _divider(context),
-              _InfoRow(
-                label: '账户',
-                value: recurringAccountLabel(rule, widget.accountById),
-              ),
-              _divider(context),
-              _InfoRow(label: '开始日期', value: _fullDate(rule.startAtDate)),
-              _divider(context),
-              _InfoRow(
-                label: '结束日期',
-                value: rule.endAtDate == null
-                    ? '不结束'
-                    : _fullDate(rule.endAtDate!),
-              ),
-              if (rule.comment?.isNotEmpty == true) ...[
-                _divider(context),
-                _InfoRow(label: '备注', value: rule.comment!),
-              ],
-            ],
-          ),
+        XpListCard(
+          children: [
+            _InfoRow(label: '周期', value: rule.specOf.describe()),
+            _InfoRow(label: '执行时间', value: rule.timeLabel),
+            _InfoRow(
+              label: '账户',
+              value: recurringAccountLabel(rule, widget.accountById),
+            ),
+            _InfoRow(label: '开始日期', value: _fullDate(rule.startAtDate)),
+            _InfoRow(
+              label: '结束日期',
+              value: rule.endAtDate == null
+                  ? '不结束'
+                  : _fullDate(rule.endAtDate!),
+            ),
+            if (rule.comment?.isNotEmpty == true)
+              _InfoRow(label: '备注', value: rule.comment!),
+          ],
         ),
         if (status != RecurringStatus.ended) ...[
           const RecurringSectionLabel('接下来'),
@@ -229,17 +220,11 @@ class _BodyState extends ConsumerState<_Body> {
             ),
           )
         else
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < widget.executions.length; i++) ...[
-                  if (i > 0) _divider(context),
-                  _ExecutionRow(execution: widget.executions[i]),
-                ],
-              ],
-            ),
+          XpListCard(
+            children: [
+              for (final execution in widget.executions)
+                _ExecutionRow(execution: execution),
+            ],
           ),
         const SizedBox(height: XpSpacing.xl),
         if (status != RecurringStatus.ended)
@@ -294,12 +279,6 @@ class _BodyState extends ConsumerState<_Body> {
     showXpSnack(context, '规则已删除');
     Navigator.of(context).pop();
   }
-
-  Widget _divider(BuildContext context) => Divider(
-    height: 1,
-    indent: XpSpacing.l,
-    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-  );
 
   static String _fullDate(DateTime d) => '${d.year}年${d.month}月${d.day}日';
 }

@@ -811,7 +811,7 @@ class _ReportCardState extends State<_ReportCard> {
           ],
         ),
         const SizedBox(height: XpSpacing.m),
-        Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        Divider(height: 1, color: xpDividerColor(scheme)),
         const SizedBox(height: XpSpacing.m),
         Row(
           children: [
@@ -824,11 +824,7 @@ class _ReportCardState extends State<_ReportCard> {
                     : '${data.prevWord}同期无支出',
               ),
             ),
-            Container(
-              width: 1,
-              height: 34,
-              color: scheme.outlineVariant.withValues(alpha: 0.5),
-            ),
+            Container(width: 1, height: 34, color: xpDividerColor(scheme)),
             Expanded(
               child: _Metric(
                 label: '已统计',
@@ -1169,10 +1165,7 @@ class _ChangesCardState extends State<_ChangesCard> {
             for (final row in rows) _ChangeRow(change: row),
           if (data.others.isNotEmpty) ...[
             const SizedBox(height: XpSpacing.xs),
-            Divider(
-              height: 1,
-              color: scheme.outlineVariant.withValues(alpha: 0.5),
-            ),
+            Divider(height: 1, color: xpDividerColor(scheme)),
             InkWell(
               onTap: () => setState(() => _showAll = !_showAll),
               child: Padding(

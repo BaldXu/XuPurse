@@ -190,10 +190,7 @@ class AutoCaptureTodoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Divider(
-            height: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.5),
-          ),
+          Divider(height: 1, color: xpDividerColor(scheme)),
           const SizedBox(height: XpSpacing.m),
           Row(
             children: [

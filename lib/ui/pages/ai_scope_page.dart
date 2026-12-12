@@ -9,6 +9,7 @@ import '../widgets/ai_mode_banner.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
@@ -566,7 +567,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
               title: const Text('资产情况'),
               subtitle: const Text('账户余额与资产趋势'),
             ),
-            const Divider(height: 1),
+            const XpRowDivider(),
             SwitchListTile(
               value: _draft.includeIncomeExpense,
               onChanged: (v) => setState(
@@ -576,7 +577,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
               title: const Text('收支情况'),
               subtitle: const Text('收支汇总、按月趋势与预算执行'),
             ),
-            const Divider(height: 1),
+            const XpRowDivider(),
             SwitchListTile(
               value: _draft.includeCategories,
               onChanged: (v) => setState(
@@ -646,7 +647,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
                   '以下数据更贴近消费明细、涉及隐私，'
                   '请确认你信任当前配置的 AI 服务商后再开启。',
             ),
-            const Divider(height: 1),
+            const XpRowDivider(),
             SwitchListTile(
               value: _draft.includeTags,
               onChanged: (v) => setState(
@@ -656,7 +657,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
               title: const Text('标签'),
               subtitle: const Text('账单标签的金额排行'),
             ),
-            const Divider(height: 1),
+            const XpRowDivider(),
             SwitchListTile(
               value: _draft.includeRemarks,
               onChanged: (v) => setState(

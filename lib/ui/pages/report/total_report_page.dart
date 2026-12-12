@@ -146,7 +146,7 @@ class _SummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: XpSpacing.m),
-          Divider(height: 1, color: scheme.outlineVariant),
+          Divider(height: 1, color: xpDividerColor(scheme)),
           const SizedBox(height: XpSpacing.m),
           Row(
             children: [
@@ -338,7 +338,7 @@ class _YearBreakdownCard extends StatelessWidget {
           const ReportSectionTitle(title: '年度明细', subtitle: '点击查看该年报告'),
           const SizedBox(height: XpSpacing.xs),
           for (var i = 0; i < reports.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
+            if (i > 0) Divider(height: 1, color: xpDividerColor(scheme)),
             _YearRow(report: reports[i], ongoing: reports[i].year == thisYear),
           ],
         ],

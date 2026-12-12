@@ -362,7 +362,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
               showChevron: !kIsWeb,
               onTap: kIsWeb ? null : _onChooseAutoBackupDir,
             ),
-            const XpParamDivider(indent: XpSpacing.l),
+            const XpParamDivider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 XpSpacing.l,
@@ -498,7 +498,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
             title: const Text('数据库文件'),
             subtitle: const Text('全部账本的账单、账户、分类、预算等数据'),
           ),
-          const XpParamDivider(indent: XpSpacing.l),
+          const XpParamDivider(),
           CheckboxListTile(
             value: _includeSettings,
             onChanged: (v) => setState(() => _includeSettings = v ?? false),

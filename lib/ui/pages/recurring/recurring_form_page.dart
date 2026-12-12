@@ -18,6 +18,7 @@ import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/xp_card.dart';
+import '../../widgets/xp_list.dart';
 import '../../widgets/xp_picker_sheet.dart';
 import '../../widgets/xp_sliding_segmented.dart';
 import '../../widgets/xp_snack.dart';
@@ -663,11 +664,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage>
     }
   }
 
-  Widget _divider() => Divider(
-    height: 1,
-    indent: XpSpacing.l,
-    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-  );
+  Widget _divider() => const XpRowDivider();
 }
 
 // ---------- 局部组件 ----------

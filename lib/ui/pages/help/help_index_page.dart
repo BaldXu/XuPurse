@@ -37,10 +37,7 @@ class _HelpIndexPageState extends State<HelpIndexPage>
             child: Column(
               children: [
                 for (var i = 0; i < helpTopics.length; i++) ...[
-                  if (i > 0)
-                    const XpParamDivider(
-                      indent: kXpParamDividerIndentWithLeading,
-                    ),
+                  if (i > 0) const XpParamDivider(),
                   XpParamRow(
                     leadingIcon: helpTopics[i].icon,
                     label: helpTopics[i].title,

@@ -92,6 +92,19 @@ abstract final class XpSpacing {
   static const double xl = 24;
 }
 
+/// 列表行间分隔线的左右对称内缩（基准 = 明细页账单列表的 16，再放宽一档 → 24）。
+///
+/// 全 App 列表分隔线统一走 [XpRowDivider] / [XpListCard]，改这一处即全局生效。
+const double kXpListDividerInset = XpSpacing.xl;
+
+/// 全 App 分隔线的唯一颜色出口：比 outlineVariant 更淡、更偏白。
+///
+/// 浅色压到 30%（线在卡片上似有若无）；暗色略高，避免完全看不见。
+/// 想整体再淡一点 / 深一点，只改这里的两个 alpha。
+Color xpDividerColor(ColorScheme scheme) => scheme.outlineVariant.withValues(
+  alpha: scheme.brightness == Brightness.dark ? 0.40 : 0.30,
+);
+
 /// 语义色：收入 / 支出 / 转账 / 警示 / 危险。
 ///
 /// 历史来源 bill_tile.dart 常量（2026-09 上提统一）；未来主题可覆盖时，

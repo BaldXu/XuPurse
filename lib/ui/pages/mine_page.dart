@@ -12,6 +12,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_feature_grid.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
 import '../widgets/xp_status_pill.dart';
@@ -115,40 +116,33 @@ class _MinePageState extends ConsumerState<MinePage>
 
           // ── 区 3：设置 ──
           const _SectionLabel('设置'),
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _Entry(
-                  icon: Icons.palette_outlined,
-                  title: '主题外观',
-                  subtitle: '主题、图标风格、磨砂与转场',
-                  onTap: () => _push(const ThemeSettingsPage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.folder_open_outlined,
-                  title: '数据管理',
-                  subtitle: '第三方导入、备份与恢复',
-                  onTap: () => _push(const DataManagePage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.smart_toy_outlined,
-                  title: 'AI 设置',
-                  subtitle: '接入 AI 助手分析财务数据',
-                  onTap: () => _push(const AiSettingsPage()),
-                ),
-                _EntryDivider(),
-                _Entry(
-                  icon: Icons.tune,
-                  title: '偏好设置',
-                  subtitle: '默认账户、键盘震动、旋转与位置',
-                  onTap: () => _push(const PreferencePage()),
-                ),
-              ],
-            ),
+          XpListCard(
+            children: [
+              _Entry(
+                icon: Icons.palette_outlined,
+                title: '主题外观',
+                subtitle: '主题、图标风格、磨砂与转场',
+                onTap: () => _push(const ThemeSettingsPage()),
+              ),
+              _Entry(
+                icon: Icons.folder_open_outlined,
+                title: '数据管理',
+                subtitle: '第三方导入、备份与恢复',
+                onTap: () => _push(const DataManagePage()),
+              ),
+              _Entry(
+                icon: Icons.smart_toy_outlined,
+                title: 'AI 设置',
+                subtitle: '接入 AI 助手分析财务数据',
+                onTap: () => _push(const AiSettingsPage()),
+              ),
+              _Entry(
+                icon: Icons.tune,
+                title: '偏好设置',
+                subtitle: '默认账户、键盘震动、旋转与位置',
+                onTap: () => _push(const PreferencePage()),
+              ),
+            ],
           ),
           const SizedBox(height: XpSpacing.l),
 
@@ -376,33 +370,28 @@ class _AppInfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final newVersion = update.release?.displayVersion;
 
-    return XpCard(
-      padding: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          _Entry(
-            icon: Icons.info_outline,
-            title: '应用信息',
-            subtitle: update.hasUpdate && newVersion != null
-                ? '发现新版本 $newVersion'
-                : '版本与更新说明',
-            trailing: update.hasUpdate ? const _NewBadge() : null,
-            onTap: () => Navigator.of(
-              context,
-            ).push(XpRoute(builder: (_) => const AboutPage())),
-          ),
-          _EntryDivider(),
-          _Entry(
-            icon: Icons.menu_book_outlined,
-            title: '说明',
-            subtitle: '定位、AI 等使用说明',
-            onTap: () => Navigator.of(
-              context,
-            ).push(XpRoute(builder: (_) => const HelpIndexPage())),
-          ),
-        ],
-      ),
+    return XpListCard(
+      children: [
+        _Entry(
+          icon: Icons.info_outline,
+          title: '应用信息',
+          subtitle: update.hasUpdate && newVersion != null
+              ? '发现新版本 $newVersion'
+              : '版本与更新说明',
+          trailing: update.hasUpdate ? const _NewBadge() : null,
+          onTap: () => Navigator.of(
+            context,
+          ).push(XpRoute(builder: (_) => const AboutPage())),
+        ),
+        _Entry(
+          icon: Icons.menu_book_outlined,
+          title: '说明',
+          subtitle: '定位、AI 等使用说明',
+          onTap: () => Navigator.of(
+            context,
+          ).push(XpRoute(builder: (_) => const HelpIndexPage())),
+        ),
+      ],
     );
   }
 }
@@ -431,22 +420,6 @@ class _SectionLabel extends StatelessWidget {
           ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
-    );
-  }
-}
-
-/// 行间分隔线（从图标文字处缩进）。
-class _EntryDivider extends StatelessWidget {
-  const _EntryDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      indent: 60,
-      color: Theme.of(
-        context,
-      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
     );
   }
 }

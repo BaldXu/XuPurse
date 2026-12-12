@@ -11,8 +11,8 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_button.dart';
-import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 
@@ -119,37 +119,23 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                         ],
                       ),
                     ),
-                    XpCard(
-                      padding: EdgeInsets.zero,
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < sorted.length; i++) ...[
-                            if (i > 0)
-                              Divider(
-                                height: 1,
-                                indent: 56,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .outlineVariant
-                                    .withValues(alpha: 0.5),
-                              ),
-                            _AccountCheckRow(
-                              account: sorted[i],
-                              checked: _selected.contains(sorted[i].id),
-                              suspicious: suspicious[sorted[i].id] == true,
-                              busy: _busy,
-                              onToggle: (v) => setState(() {
-                                if (v == true) {
-                                  _selected.add(sorted[i].id);
-                                } else {
-                                  _selected.remove(sorted[i].id);
-                                }
-                              }),
-                            ),
-                          ],
-                        ],
-                      ),
+                    XpListCard(
+                      children: [
+                        for (final account in sorted)
+                          _AccountCheckRow(
+                            account: account,
+                            checked: _selected.contains(account.id),
+                            suspicious: suspicious[account.id] == true,
+                            busy: _busy,
+                            onToggle: (v) => setState(() {
+                              if (v == true) {
+                                _selected.add(account.id);
+                              } else {
+                                _selected.remove(account.id);
+                              }
+                            }),
+                          ),
+                      ],
                     ),
                   ],
                 );

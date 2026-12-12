@@ -21,8 +21,8 @@ import '../widgets/activity_message_tile.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auto_capture_todo_card.dart';
 import '../widgets/backup_reminder_actions.dart';
-import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
@@ -852,31 +852,18 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
           const SizedBox(height: XpSpacing.m),
         ],
         if (others.isNotEmpty)
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < others.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 60,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ActivityMessageTile(
-                    entry: others[i],
-                    onTap: () => _open(others[i]),
-                    onLongPress: others[i].isPending
-                        ? () => _confirmDone(others[i])
-                        : null,
-                    footer: _footerFor(others[i]),
-                  ),
-                ],
-              ],
-            ),
+          XpListCard(
+            children: [
+              for (final entry in others)
+                ActivityMessageTile(
+                  entry: entry,
+                  onTap: () => _open(entry),
+                  onLongPress: entry.isPending
+                      ? () => _confirmDone(entry)
+                      : null,
+                  footer: _footerFor(entry),
+                ),
+            ],
           ),
       ],
     );

@@ -9,7 +9,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/long_press_delete_button.dart';
-import '../widgets/xp_card.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 import 'backup_page.dart';
@@ -104,62 +104,55 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
           32,
         ),
         children: [
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const _TintedIcon(Icons.file_download_outlined),
-                  title: const Text('数据导入'),
-                  subtitle: const Text('导入一木 / 昼虎 / 钱迹备份 .db 文件'),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () => Navigator.push(
-                    context,
-                    XpRoute(builder: (_) => const ImportPage()),
-                  ),
+          XpListCard(
+            children: [
+              ListTile(
+                leading: const _TintedIcon(Icons.file_download_outlined),
+                title: const Text('数据导入'),
+                subtitle: const Text('导入一木 / 昼虎 / 钱迹备份 .db 文件'),
+                trailing: const Icon(Icons.chevron_right, size: 20),
+                onTap: () => Navigator.push(
+                  context,
+                  XpRoute(builder: (_) => const ImportPage()),
                 ),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const _TintedIcon(Icons.backup_outlined),
-                  title: const Text('备份'),
-                  subtitle: const Text('全量备份数据库与设置，可加密'),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () => Navigator.push(
-                    context,
-                    XpRoute(builder: (_) => const BackupPage()),
-                  ),
+              ),
+              ListTile(
+                leading: const _TintedIcon(Icons.backup_outlined),
+                title: const Text('备份'),
+                subtitle: const Text('全量备份数据库与设置，可加密'),
+                trailing: const Icon(Icons.chevron_right, size: 20),
+                onTap: () => Navigator.push(
+                  context,
+                  XpRoute(builder: (_) => const BackupPage()),
                 ),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                ListTile(
-                  leading: const _TintedIcon(Icons.restore),
-                  title: const Text('恢复备份'),
-                  subtitle: const Text('从备份文件恢复数据，可解密加密备份'),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () => Navigator.push(
-                    context,
-                    XpRoute(builder: (_) => const RestorePage()),
-                  ),
+              ),
+              ListTile(
+                leading: const _TintedIcon(Icons.restore),
+                title: const Text('恢复备份'),
+                subtitle: const Text('从备份文件恢复数据，可解密加密备份'),
+                trailing: const Icon(Icons.chevron_right, size: 20),
+                onTap: () => Navigator.push(
+                  context,
+                  XpRoute(builder: (_) => const RestorePage()),
                 ),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                // 备份提醒开关：默认开。动态中心长按「不再提醒」3 秒 = 关掉它。
-                SwitchListTile.adaptive(
-                  secondary: const _TintedIcon(
-                    Icons.notifications_active_outlined,
-                  ),
-                  title: const Text('备份提醒'),
-                  subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
-                  value: reminderEnabled,
-                  onChanged: (value) async {
-                    await ref
-                        .read(backupReminderProvider.notifier)
-                        .setEnabled(value);
-                    if (!context.mounted) return;
-                    showXpSnack(context, value ? '已开启备份提醒' : '已关闭备份提醒，不再提醒你备份');
-                  },
+              ),
+              // 备份提醒开关：默认开。动态中心长按「不再提醒」3 秒 = 关掉它。
+              SwitchListTile.adaptive(
+                secondary: const _TintedIcon(
+                  Icons.notifications_active_outlined,
                 ),
-              ],
-            ),
+                title: const Text('备份提醒'),
+                subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
+                value: reminderEnabled,
+                onChanged: (value) async {
+                  await ref
+                      .read(backupReminderProvider.notifier)
+                      .setEnabled(value);
+                  if (!context.mounted) return;
+                  showXpSnack(context, value ? '已开启备份提醒' : '已关闭备份提醒，不再提醒你备份');
+                },
+              ),
+            ],
           ),
           const SizedBox(height: XpSpacing.xl),
           // 危险操作提示条（errorContainer 语义色），非常规卡片表面，保留裸 Card。

@@ -16,6 +16,7 @@ import '../widgets/bill_tile.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_picker_sheet.dart';
 import '../widgets/xp_sheet.dart';
@@ -777,7 +778,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         ),
         Divider(
           height: 1,
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: xpDividerColor(colorScheme),
         ),
         Expanded(
           child: ListView(
@@ -841,7 +842,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 leadingIcon: Icons.account_balance_wallet_outlined,
                 onTap: _pickAccount,
               ),
-              XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+              XpParamDivider(),
               XpParamRow(
                 label: '分类',
                 value: _categoryId == null
@@ -1001,7 +1002,7 @@ Future<PickerChoice?> _showCategoryPickerSheet({
           ),
           Divider(
             height: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            color: xpDividerColor(colorScheme),
           ),
           Flexible(
             child: ListView(
@@ -1276,11 +1277,7 @@ class _DayGroupCard extends StatelessWidget {
           ),
           for (var i = 0; i < group.bills.length; i++) ...[
             if (i > 0)
-              const Divider(
-                height: 1,
-                indent: XpSpacing.l,
-                endIndent: XpSpacing.l,
-              ),
+              const XpRowDivider(),
             BillTile(
               bill: group.bills[i],
               onTap: () => onTapBill(group.bills[i]),

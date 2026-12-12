@@ -328,21 +328,21 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             value: merchant.isEmpty ? '未识别' : merchant,
             showChevron: false,
           ),
-          const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+          const XpParamDivider(),
           XpParamRow(
             leadingIcon: Icons.category_outlined,
             label: '分类',
             value: categoryName ?? '其他',
             showChevron: false,
           ),
-          const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+          const XpParamDivider(),
           XpParamRow(
             leadingIcon: Icons.account_balance_wallet_outlined,
             label: '账户',
             value: accountName ?? '默认账户',
             showChevron: false,
           ),
-          const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+          const XpParamDivider(),
           XpParamRow(
             leadingIcon: Icons.schedule,
             label: '时间',
@@ -350,7 +350,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             showChevron: false,
           ),
           if (note.isNotEmpty) ...[
-            const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+            const XpParamDivider(),
             XpParamRow(
               leadingIcon: Icons.sticky_note_2_outlined,
               label: '备注',
@@ -359,7 +359,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             ),
           ],
           if (txId.isNotEmpty) ...[
-            const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+            const XpParamDivider(),
             XpParamRow(
               leadingIcon: Icons.tag,
               label: '交易单号',

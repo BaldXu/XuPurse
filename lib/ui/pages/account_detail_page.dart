@@ -15,6 +15,7 @@ import '../widgets/historical_snapshot_sheet.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
@@ -202,14 +203,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                 itemCount: bills.length,
                 itemBuilder: (context, i) => Column(
                   children: [
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        indent: 60,
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
+                    if (i > 0) const XpRowDivider(),
                     BillTile(
                       bill: bills[i],
                       onTap: () => _editBill(bills[i]),
@@ -247,12 +241,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
               itemCount: accountSnaps.length,
               itemBuilder: (context, i) => Column(
                 children: [
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 52,
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
+                  if (i > 0) const XpRowDivider(),
                   _SnapTile(snap: accountSnaps[i]),
                 ],
               ),

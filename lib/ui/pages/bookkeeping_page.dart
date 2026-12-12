@@ -1444,9 +1444,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     final rows = <Widget>[];
     void add(Widget row) {
       if (rows.isNotEmpty) {
-        rows.add(
-          const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
-        );
+        rows.add(const XpParamDivider());
       }
       rows.add(row);
     }

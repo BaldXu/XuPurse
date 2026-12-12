@@ -71,9 +71,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                   children: [
                     for (var i = 0; i < sorted.length; i++) ...[
                       if (i > 0)
-                        const XpParamDivider(
-                          indent: kXpParamDividerIndentWithLeading,
-                        ),
+                        const XpParamDivider(),
                       _TagRow(
                         tag: sorted[i],
                         onEdit: () => _showForm(context, ref, sorted[i]),

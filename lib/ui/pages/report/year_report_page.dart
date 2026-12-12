@@ -178,7 +178,7 @@ class _OverviewCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: XpSpacing.m),
-          Divider(height: 1, color: scheme.outlineVariant),
+          Divider(height: 1, color: xpDividerColor(scheme)),
           const SizedBox(height: XpSpacing.m),
           Row(
             children: [

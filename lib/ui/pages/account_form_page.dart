@@ -243,7 +243,7 @@ class _AccountFormPageState extends ConsumerState<AccountFormPage>
                 const SizedBox(height: XpSpacing.m),
                 Divider(
                   height: 1,
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  color: xpDividerColor(scheme),
                 ),
                 const SizedBox(height: XpSpacing.m),
                 Row(
@@ -406,7 +406,7 @@ class _AccountFormPageState extends ConsumerState<AccountFormPage>
                 if (!_isEdit) ...[
                   Divider(
                     height: 1,
-                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    color: xpDividerColor(scheme),
                   ),
                 ],
                 // fund 账户恒计入总资产（口径对齐 cent-xyx），开关仅对 debt/record 有意义

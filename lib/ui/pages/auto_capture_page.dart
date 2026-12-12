@@ -168,7 +168,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                       : const TextStyle(color: XpSemanticColors.danger),
                   onTap: () => _openAccessibilitySettings(),
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 XpParamRow(
                   leadingIcon: Icons.sensors,
                   label: '服务状态',
@@ -181,7 +181,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                       : const TextStyle(color: XpSemanticColors.danger),
                   onTap: () => _showServiceHelp(status),
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 XpParamRow(
                   leadingIcon: Icons.schedule,
                   label: '最近一次捕获',
@@ -190,7 +190,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                       ? '还没有'
                       : _formatTime(status.lastCaptureAt),
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 XpParamRow(
                   leadingIcon: Icons.filter_alt_off_outlined,
                   label: '最近一次未生成',
@@ -200,7 +200,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                       ? '还没有被跳过的页面'
                       : '发生在 ${_formatTime(status.lastRejectAt)}',
                 ),
-                const XpParamDivider(indent: kXpParamDividerIndentWithLeading),
+                const XpParamDivider(),
                 XpParamRow(
                   leadingIcon: Icons.inbox_outlined,
                   label: '待同步事件',
@@ -266,10 +266,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                   i < kAutoCaptureTargets.where((t) => t.supported).length;
                   i++
                 ) ...[
-                  if (i > 0)
-                    const XpParamDivider(
-                      indent: kXpParamDividerIndentWithLeading,
-                    ),
+                  if (i > 0) const XpParamDivider(),
                   _targetRow(
                     kAutoCaptureTargets.where((t) => t.supported).elementAt(i),
                     settings,
@@ -333,9 +330,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                     subtitle: '插入假候选，验证「动态中心待办 → 结果页 → 入账」',
                     onTap: _simulateDraft,
                   ),
-                  const XpParamDivider(
-                    indent: kXpParamDividerIndentWithLeading,
-                  ),
+                  const XpParamDivider(),
                 ],
                 XpParamRow(
                   leadingIcon: Icons.help_outline,

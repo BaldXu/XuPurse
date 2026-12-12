@@ -201,7 +201,7 @@ class _BillListPickerPageState extends ConsumerState<BillListPickerPage>
                   decoration: BoxDecoration(
                     border: Border(
                       top: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        color: xpDividerColor(scheme),
                       ),
                     ),
                   ),

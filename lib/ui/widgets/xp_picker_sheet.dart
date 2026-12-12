@@ -180,10 +180,7 @@ class _PickerShell extends StatelessWidget {
             ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
-        Divider(
-          height: 1,
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        Divider(height: 1, color: xpDividerColor(colorScheme)),
         Flexible(
           child: ListView(
             padding: const EdgeInsets.only(bottom: _bottomPad),

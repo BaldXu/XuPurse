@@ -15,6 +15,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/adjust_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_skeleton.dart';
@@ -183,25 +184,11 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
                     Builder(
                       builder: (context) {
                         final idx = groupIndex++;
-                        final card = XpCard(
-                          padding: EdgeInsets.zero,
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < groups[cat]!.length; i++) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    indent: 60,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant
-                                        .withValues(alpha: 0.5),
-                                  ),
-                                _AccountRow(account: groups[cat]![i]),
-                              ],
-                            ],
-                          ),
+                        final card = XpListCard(
+                          children: [
+                            for (final account in groups[cat]!)
+                              _AccountRow(account: account),
+                          ],
                         );
                         return idx < 6
                             ? XpStaggerIn(index: idx, child: card)

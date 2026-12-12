@@ -13,7 +13,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/category_icon_picker.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_fab.dart';
-import '../widgets/xp_param_row.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_snack.dart';
 import '../../state/providers.dart';
 import '../tokens/design_tokens.dart';
@@ -193,23 +193,7 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
                       ),
                     ),
                   ),
-                  if (!isGroupEnd)
-                    Padding(
-                      // 分隔线对齐下一行文字左缘（子分类行比一级行再缩进 28）。
-                      padding: EdgeInsets.only(
-                        left:
-                            kXpParamDividerIndentWithLeading +
-                            (i + 1 < rows.length && rows[i + 1].parentId != null
-                                ? 28
-                                : 0),
-                      ),
-                      child: Divider(
-                        height: 1,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                      ),
-                    ),
+                  if (!isGroupEnd) const XpRowDivider(),
                 ],
               ),
             ),

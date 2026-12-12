@@ -283,9 +283,7 @@ Widget _ledgerCard(List<Widget> rows) {
           children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0)
-                const XpParamDivider(
-                  indent: kXpParamDividerIndentWithLeading,
-                ),
+                const XpParamDivider(),
               rows[i],
             ],
           ],

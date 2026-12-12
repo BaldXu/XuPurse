@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/xp_card.dart';
 import '../widgets/xp_feature_grid.dart';
+import '../widgets/xp_list.dart';
 
 /// 全部功能页：功能项超过宫格容量（8 格）后，从「更多」进入的全量列表。
 ///
@@ -32,17 +32,10 @@ class _AllFeaturesPageState extends State<AllFeaturesPage>
           32,
         ),
         children: [
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < widget.items.length; i++) ...[
-                  if (i > 0) const _RowDivider(),
-                  _FeatureRow(item: widget.items[i]),
-                ],
-              ],
-            ),
+          XpListCard(
+            children: [
+              for (final item in widget.items) _FeatureRow(item: item),
+            ],
           ),
         ],
       ),
@@ -100,21 +93,6 @@ class _FeatureRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _RowDivider extends StatelessWidget {
-  const _RowDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      indent: 60,
-      color: Theme.of(
-        context,
-      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
     );
   }
 }

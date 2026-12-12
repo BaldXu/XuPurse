@@ -440,7 +440,7 @@ ThemeData _buildAppTheme(
       behavior: SnackBarBehavior.floating,
       shape: XpShape.smooth(borderRadius: BorderRadius.circular(XpRadius.s)),
     ),
-    dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
+    dividerTheme: DividerThemeData(color: xpDividerColor(scheme), thickness: 1),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)

@@ -11,6 +11,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
@@ -975,12 +976,7 @@ class _DayGroupCard extends StatelessWidget {
             ),
           ),
           for (var i = 0; i < section.bills.length; i++) ...[
-            if (i > 0)
-              const Divider(
-                height: 1,
-                indent: XpSpacing.l,
-                endIndent: XpSpacing.l,
-              ),
+            if (i > 0) const XpRowDivider(),
             BillTile(
               bill: section.bills[i],
               onTap: () => onTapBill(section.bills[i]),

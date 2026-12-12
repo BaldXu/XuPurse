@@ -14,6 +14,7 @@ import '../widgets/bill_tile.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
 import 'bill_list_picker_page.dart';
@@ -370,13 +371,7 @@ class _BillListDetailPageState extends ConsumerState<BillListDetailPage>
                               child: Column(
                                 children: [
                                   for (var i = 0; i < group.items.length; i++) ...[
-                                    if (i > 0)
-                                      Divider(
-                                        height: 1,
-                                        indent: 72,
-                                        color: scheme.outlineVariant
-                                            .withValues(alpha: 0.5),
-                                      ),
+                                    if (i > 0) const XpRowDivider(),
                                     BillTile(
                                       bill: group.items[i].bill,
                                       onTap: () =>
@@ -404,9 +399,7 @@ class _BillListDetailPageState extends ConsumerState<BillListDetailPage>
                       ),
                       decoration: BoxDecoration(
                         border: Border(
-                          top: BorderSide(
-                            color: scheme.outlineVariant.withValues(alpha: 0.5),
-                          ),
+                          top: BorderSide(color: xpDividerColor(scheme)),
                         ),
                       ),
                       child: Row(

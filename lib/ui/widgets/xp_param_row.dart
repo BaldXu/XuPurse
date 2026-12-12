@@ -2,16 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'xp_list.dart';
 
 /// 前导图标色块尺寸（与设置页入口行保持一致）。
 const double _iconBlockSize = 36;
 
 /// 主/副标题之间的视觉微调间距。
 const double _labelGap = 1;
-
-/// 带前导图标块的参数行分隔线缩进（与图标右侧文字左缘对齐）。
-const double kXpParamDividerIndentWithLeading =
-    XpSpacing.l + _iconBlockSize + XpSpacing.m;
 
 /// 统一参数行：左标签（可选前导图标块 / 自定义前导）+ 右值 + chevron。
 ///
@@ -137,22 +134,17 @@ class XpParamRow extends StatelessWidget {
 }
 
 /// 参数行之间的发丝分隔线。
+///
+/// 保留这个名字给既有调用点；实现已统一到 [XpRowDivider]，
+/// 左右对称内缩与颜色只由全局 token 决定。
 class XpParamDivider extends StatelessWidget {
-  const XpParamDivider({super.key, this.indent = 0});
+  const XpParamDivider({super.key, this.inset = kXpListDividerInset});
 
-  /// 左侧缩进（带前导图标块时传 [kXpParamDividerIndentWithLeading]）。
-  final double indent;
+  /// 左右对称内缩（默认全局规范值）。
+  final double inset;
 
   @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      indent: indent,
-      color: Theme.of(
-        context,
-      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-    );
-  }
+  Widget build(BuildContext context) => XpRowDivider(inset: inset);
 }
 
 /// 设置入口式图标色块。
