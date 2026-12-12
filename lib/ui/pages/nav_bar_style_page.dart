@@ -10,6 +10,7 @@ import 'liquid_glass_preview_backdrop.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
+import '../widgets/xp_slider.dart';
 import '../widgets/xp_switch.dart';
 import '../widgets/xp_sliding_segmented.dart';
 
@@ -605,7 +606,7 @@ class _SliderRow extends StatelessWidget {
               ),
             ],
           ),
-          Slider(
+          XpSlider(
             value: value.clamp(min, max),
             min: min,
             max: max,

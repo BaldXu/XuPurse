@@ -104,6 +104,18 @@ class _LiquidGlassSettingsPageState
                     },
                   ),
                 ),
+                const XpParamDivider(),
+                XpParamRow(
+                  label: '滑动选择条',
+                  subtitle: '圆角 / 材质这类拖动滑块',
+                  leadingIcon: Icons.tune_outlined,
+                  showChevron: false,
+                  valueWidget: XpSwitch(
+                    value: config.sliderGlass,
+                    onChanged: (value) =>
+                        update(config.copyWith(sliderGlass: value)),
+                  ),
+                ),
               ],
             ),
           ),

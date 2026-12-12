@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
@@ -12,6 +11,7 @@ import '../widgets/xp_card.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sliding_segmented.dart';
+import '../widgets/xp_slider.dart';
 import '../widgets/xp_snack.dart';
 import 'icon_settings_page.dart';
 import 'liquid_glass_settings_page.dart';
@@ -910,7 +910,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
                       ),
                   ],
                 ),
-                Slider(
+                XpSlider(
                   value: effectiveRadius,
                   min: 5,
                   max: 32,
@@ -968,13 +968,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
   // ── 标题栏 / 卡片磨砂 ──────────────────────────────────────────
 
   Widget _buildLiquidGlassSection() {
-    final glass = ref.watch(liquidGlassProvider);
-    final onCount = [
-      glass.switchGlass,
-      glass.segmentedGlass,
-      glass.toastGlass,
-    ].where((on) => on).length;
-    const subtitle = '开关 / 选择器 / 提示条分别可关，关 = 纯磨砂';
+    const subtitle = '调整液态玻璃样式';
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -982,7 +976,6 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
         leadingIcon: Icons.blur_on,
         label: '液态玻璃 / 磨砂',
         subtitle: subtitle,
-        value: '$onCount/3 组件',
         onTap: () => Navigator.of(
           context,
         ).push(XpRoute(builder: (_) => const LiquidGlassSettingsPage())),

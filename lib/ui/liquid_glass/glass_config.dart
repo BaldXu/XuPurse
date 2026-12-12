@@ -38,6 +38,7 @@ class GlassConfig {
     this.switchGlass = true,
     this.segmentedGlass = true,
     this.toastGlass = true,
+    this.sliderGlass = true,
   });
 
   /// 默认值：悬浮胶囊 + 默认材质，浅色 UI 下白雾不重。
@@ -118,6 +119,9 @@ class GlassConfig {
   /// 底部提示条（toast）是否使用液态玻璃。
   final bool toastGlass;
 
+  /// 滑动选择条（slider）是否使用液态玻璃。
+  final bool sliderGlass;
+
   /// 底栏/标题栏的实际折射强度（0..1.5）。
   double get refractionStrength => refraction * refractionCap;
 
@@ -152,6 +156,7 @@ class GlassConfig {
     bool? switchGlass,
     bool? segmentedGlass,
     bool? toastGlass,
+    bool? sliderGlass,
   }) {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
@@ -175,6 +180,7 @@ class GlassConfig {
       switchGlass: switchGlass ?? this.switchGlass,
       segmentedGlass: segmentedGlass ?? this.segmentedGlass,
       toastGlass: toastGlass ?? this.toastGlass,
+      sliderGlass: sliderGlass ?? this.sliderGlass,
     );
   }
 
@@ -200,6 +206,7 @@ class GlassConfig {
     'switchGlass': switchGlass,
     'segmentedGlass': segmentedGlass,
     'toastGlass': toastGlass,
+    'sliderGlass': sliderGlass,
   };
 
   static GlassConfig fromJson(Map<String, Object?> json) {
@@ -254,6 +261,7 @@ class GlassConfig {
       segmentedGlass:
           json['segmentedGlass'] as bool? ?? defaults.segmentedGlass,
       toastGlass: json['toastGlass'] as bool? ?? defaults.toastGlass,
+      sliderGlass: json['sliderGlass'] as bool? ?? defaults.sliderGlass,
     );
   }
 
@@ -280,7 +288,8 @@ class GlassConfig {
       other.cardGlass == cardGlass &&
       other.switchGlass == switchGlass &&
       other.segmentedGlass == segmentedGlass &&
-      other.toastGlass == toastGlass;
+      other.toastGlass == toastGlass &&
+      other.sliderGlass == sliderGlass;
 
   @override
   int get hashCode => Object.hashAll([
@@ -305,5 +314,6 @@ class GlassConfig {
     switchGlass,
     segmentedGlass,
     toastGlass,
+    sliderGlass,
   ]);
 }
