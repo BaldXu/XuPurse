@@ -56,6 +56,7 @@ dependencies:
   web: ^1.1.1
   animations: ^2.2.0
   graphic: ^2.7.0
+  liquid_glass_widgets: ^1.28.0
 
 dev_dependencies:
   flutter_test:

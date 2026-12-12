@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'data/backup/auto_backup_service.dart';
 import 'data/database/book_selection_store.dart';
@@ -84,10 +85,19 @@ Future<void> main() async {
     }
   }
 
+  // liquid_glass_widgets：预热玻璃着色器（首条 toast 不走首次编译的卡顿）。
+  // 性能监视器关掉——它会在调试期对超预算帧抛 FlutterError，噪音太大。
+  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
+
   runApp(
     ProviderScope(
       overrides: [databaseManagerProvider.overrideWithValue(manager)],
-      child: const XuPurseApp(),
+      // 玻璃组件读不到 Material 的 ThemeMode，必须把亮度解析器桥进去，
+      // 否则暗色主题下 toast 仍按系统浅色出深色字。
+      child: LiquidGlassWidgets.wrap(
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: const XuPurseApp(),
+      ),
     ),
   );
 

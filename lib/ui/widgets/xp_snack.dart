@@ -1,24 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-/// 正常 toast 底色（Material 标准中性深灰，Android/iOS 原生 toast 同款）。
-/// 固定写死而不跟随主题：避免错误分支使用 errorContainer（浅粉）以及
-/// 主题色漂移导致 toast 变粉/变蓝，保证全局 toast 视觉一致。
-const Color _kToastBackground = Color(0xFF323232);
-
-/// 统一 SnackBar 入口:内置 hideCurrentSnackBar 前置,消除同屏 Hero tag 冲突。
-/// 页面不再直接调 ScaffoldMessenger.showSnackBar。
+/// 统一 toast 入口：视觉换成 liquid_glass_widgets 的液态玻璃胶囊（GlassToast）。
+///
+/// 仍然是 ScaffoldMessenger 通道，不做 Overlay 自绘，理由：
+///  - 定位/避让交给 Scaffold（自动浮在底部导航栏、FAB 之上，键盘弹出也会让位）；
+///  - `hideCurrentSnackBar` 前置保证同屏只有一个，避免 Hero tag 冲突与旧实现
+///    「两条 toast 叠在一起」；
+///  - 全库 130 处调用点签名不变，只换皮不换接口。
+///
+/// SnackBar 自身的外观全部抹平（透明底 / 零内边距 / 零圆角 / 零阴影），
+/// 屏幕上只看得到那枚玻璃胶囊。
 void showXpSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(color: Colors.white),
+        content: Align(
+          alignment: Alignment.center,
+          child: GlassToast(
+            message: message,
+            type: error ? GlassToastType.error : GlassToastType.success,
+          ),
         ),
         behavior: SnackBarBehavior.floating,
-        // 固定正常 toast 样式：中性深灰底 + 白字，不随主题/error 漂移。
-        backgroundColor: _kToastBackground,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: const RoundedRectangleBorder(),
         duration: error
             ? const Duration(seconds: 4)
             : const Duration(seconds: 2),
