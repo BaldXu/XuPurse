@@ -39,6 +39,16 @@ import 'ui/tokens/design_tokens.dart';
 /// 生产路径无业务依赖。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
+/// 液态玻璃开启时的滚动行为：关掉 Android 的 stretch（下拉拉伸）过滚动指示器。
+///
+/// 液滴镜片靠 `BackdropFilter` 实时采样背后画面；而 Android 12+ 的
+/// `StretchingOverscrollIndicator` 会把整块滚动内容包进一个 `ImageFiltered`
+/// 离屏层做拉伸，镜片在离屏层里读不到真实 backdrop，采样结果全黑——表现为
+/// 按住镜片继续下拉时液滴变黑。这里只关闭过滚动指示器（滚动、惯性、iOS
+/// 回弹都不受影响）；玻璃关闭时仍用默认行为，恢复原生拉伸。
+final ScrollBehavior _glassSafeScrollBehavior = const MaterialScrollBehavior()
+    .copyWith(overscroll: false);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await CurrencyService.init();
@@ -239,6 +249,10 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 转场动画固定开启；仅尊重系统「减少动画」无障碍设置:开启时禁用主题级转场动画
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final cardFrosted = ref.watch(frostedGlassProvider).cardsOn;
+    // 只盯液态玻璃总开关：细项参数拖动不应重建 MaterialApp。
+    final glassOn = ref.watch(
+      liquidGlassProvider.select((config) => config.enabled),
+    );
     // 切账本后立刻按新账本的规则补记一次（旧账本的规则不跨账本执行）。
     ref.listen(currentBookProvider, (previous, next) {
       final id = next.value?.id;
@@ -268,6 +282,7 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     return MaterialApp(
       title: 'XuPurse',
       navigatorKey: appNavigatorKey,
+      scrollBehavior: glassOn ? _glassSafeScrollBehavior : null,
       // 主题切换 200ms lerp 是 MaterialApp 内建 AnimatedTheme(themeAnimationDuration),
       // 保留动画(决策:不动效降级);曲线统一 easeOutCubic,与全站 motion token 一致。
       // buildAppTheme 输入缓存保证:ThemeData 实例不变时 AnimatedTheme 直接短路,
