@@ -319,7 +319,11 @@ class _ActivityCard extends ConsumerWidget {
   }
 }
 
-/// 区 1 用户卡：横向居中的身份 + 累计记账天数/条数（纯展示）。
+/// 区 1 用户卡：身份 + 累计记账天数/条数（纯展示）。
+///
+/// 头像是这张卡的视觉起点：两圈极淡同心圆（记账年轮）+ 柔光托起头像，
+/// 数字用主色等宽字重字。所有颜色走 colorScheme，亮/暗/自定义主题
+/// 自动适配。
 class _ProfileCard extends ConsumerWidget {
   const _ProfileCard({required this.stats});
 
@@ -330,33 +334,170 @@ class _ProfileCard extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final profile = ref.watch(userProfileProvider);
+    final dark = colorScheme.brightness == Brightness.dark;
+    final primary = colorScheme.primary;
 
     return XpCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: XpSpacing.xl,
-        vertical: XpSpacing.xl,
-      ),
+      padding: const EdgeInsets.all(XpSpacing.xl),
       child: Column(
         children: [
+          // 头像 + 年轮 + 柔光：头像是这张卡的视觉起点。
+          SizedBox(
+            width: 76,
+            height: 76,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                _HaloRing(
+                  diameter: 94,
+                  color: primary.withValues(alpha: dark ? 0.12 : 0.06),
+                ),
+                _HaloRing(
+                  diameter: 108,
+                  color: primary.withValues(alpha: dark ? 0.20 : 0.10),
+                ),
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : Colors.white,
+                      width: 3,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: primary.withValues(alpha: dark ? 0.32 : 0.20),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: XpUserAvatar(
+                    size: 76,
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(XpRoute(builder: (_) => const UserProfilePage())),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+          // 名字在头像下方，升到 titleLarge 成为身份区标题。
           Text(
             profile.displayName,
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: XpSpacing.m),
-          XpUserAvatar(
-            onTap: () => Navigator.of(
-              context,
-            ).push(XpRoute(builder: (_) => const UserProfilePage())),
+          const SizedBox(height: XpSpacing.l),
+          // 数字变主角：两列「数字 + 单位 + 小标签」，中间细竖线。
+          Row(
+            children: [
+              Expanded(
+                child: _ProfileStat(
+                  value: stats.keepDays,
+                  unit: '天',
+                  label: '坚持记账',
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 32,
+                color: xpDividerColor(colorScheme),
+              ),
+              Expanded(
+                child: _ProfileStat(
+                  value: stats.billCount,
+                  unit: '条',
+                  label: '已记录账单',
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: XpSpacing.m),
+        ],
+      ),
+    );
+  }
+}
+
+/// 头像背后的极淡同心圆（记账年轮）：只做视觉，不参与布局。
+class _HaloRing extends StatelessWidget {
+  const _HaloRing({required this.diameter, required this.color});
+
+  final double diameter;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: diameter,
+      height: diameter,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1),
+      ),
+    );
+  }
+}
+
+/// 用户卡里的单个统计：大数字 + 单位 + 小标签。
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({
+    required this.value,
+    required this.unit,
+    required this.label,
+  });
+
+  final int value;
+  final String unit;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final numberStyle = (theme.textTheme.headlineMedium ?? const TextStyle())
+        .copyWith(
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+          color: colorScheme.primary,
+        )
+        .tabular;
+
+    return Semantics(
+      label: '$label $value $unit',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text('$value', style: numberStyle),
+              const SizedBox(width: 3),
+              Text(
+                unit,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
           Text(
-            '坚持记账的第 ${stats.keepDays} 天',
-            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: XpSpacing.xs),
-          Text(
-            '已记录 ${stats.billCount} 条账单',
-            style: textTheme.bodySmall?.copyWith(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
