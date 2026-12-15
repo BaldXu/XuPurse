@@ -34,8 +34,6 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
   @override
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(accountsProvider);
-    final amountsHidden = ref.watch(amountsHiddenProvider);
-    final revealed = ref.watch(revealedAmountsProvider);
     final allAccounts = accountsAsync.valueOrNull ?? const <Account>[];
     final selectedAccounts = allAccounts
         .where((a) => _selected.contains(a.id))
@@ -86,16 +84,14 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                 }
                 // 名称匹配度高的账户排前面（疑似重复优先），方便观察与合并。
                 final sorted = _sortedBySimilarity(accounts);
-                // 余额合计：任一账户开启金额隐藏时，整行合计一起打码。
-                final totalHidden =
-                    amountsHidden &&
-                    accounts.any((a) => a.hideAmount) &&
-                    !revealed.contains(kTotalAmountKey);
                 // 总余额小计（展示用,不做币种折算）
                 final totalBalance = accounts.fold<int>(
                   0,
                   (s, a) => s + a.currentBalance,
                 );
+                final totalLabelStyle = Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(fontWeight: FontWeight.w600)
+                    .tabular;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(
                     XpSpacing.l,
@@ -123,25 +119,21 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
                                 ),
                           ),
                           const Spacer(),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: totalHidden
-                                ? () {
-                                    final notifier = ref.read(
-                                      revealedAmountsProvider.notifier,
-                                    );
-                                    notifier.state = {
-                                      ...notifier.state,
-                                      kTotalAmountKey,
-                                    };
-                                  }
-                                : null,
-                            child: Text(
-                              '余额合计 ¥${totalHidden ? XpHiddenAmount.placeholder : formatYuan(totalBalance)}',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600)
-                                  .tabular,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('余额合计 ¥', style: totalLabelStyle),
+                              XpHiddenAmount(
+                                amountKey: kTotalAmountKey,
+                                masked: accounts.any((a) => a.hideAmount),
+                                style: totalLabelStyle,
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Text(
+                                  formatYuan(totalBalance),
+                                  style: totalLabelStyle,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -504,34 +496,48 @@ class _AccountCheckRow extends ConsumerWidget {
         ref.watch(amountsHiddenProvider) &&
         account.hideAmount &&
         !ref.watch(revealedAmountsProvider).contains(account.id);
-    final amountText = hidden
-        ? XpHiddenAmount.placeholder
-        : formatYuan(account.currentBalance);
-    final subtitle = Text(
-      '$amountText · ${account.currency}'
-      '${account.hideAmount ? ' · 金额隐藏' : ''}'
-      '${account.remark != null && account.remark!.isNotEmpty ? ' · ${account.remark}' : ''}',
+    final subtitleStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return CheckboxListTile(
+    final tail =
+        ' · ${account.currency}'
+        '${account.hideAmount ? ' · 金额隐藏' : ''}'
+        '${account.remark != null && account.remark!.isNotEmpty ? ' · ${account.remark}' : ''}';
+    // 金额部分用 XpHiddenAmount（自带打码/显示的淡入淡出），其余文字保持清晰。
+    final subtitle = Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        XpHiddenAmount(
+          amountKey: account.id,
+          masked: account.hideAmount,
+          style: subtitleStyle,
+          child: Text(formatYuan(account.currentBalance), style: subtitleStyle),
+        ),
+        Flexible(child: Text(tail, style: subtitleStyle)),
+      ],
+    );
+    final tile = CheckboxListTile(
       value: checked,
       onChanged: busy ? null : onToggle,
       controlAffinity: ListTileControlAffinity.leading,
       title: Text(account.name),
-      subtitle: hidden
-          ? GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                final notifier = ref.read(revealedAmountsProvider.notifier);
-                notifier.state = {...notifier.state, account.id};
-              },
-              child: subtitle,
-            )
-          : subtitle,
+      subtitle: subtitle,
       secondary: CircleAvatar(
         backgroundColor: hexToColor(account.color).withValues(alpha: 0.15),
         foregroundColor: hexToColor(account.color),
         child: AppIcon(name: account.icon, size: 20),
       ),
+    );
+    // 打码时长按整行解除该账户打码（点击不再解除，避免误触）。
+    if (!hidden) return tile;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: () {
+        final notifier = ref.read(revealedAmountsProvider.notifier);
+        notifier.state = {...notifier.state, account.id};
+      },
+      child: tile,
     );
   }
 }

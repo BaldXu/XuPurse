@@ -13,7 +13,6 @@ import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/adjust_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
@@ -344,14 +343,14 @@ class _MiniTrend extends StatelessWidget {
   }
 }
 
-/// 账户行:图标色块 + 名称/备注 + tabular 金额;点按进详情,长按调余额。
-class _AccountRow extends StatelessWidget {
+/// 账户行:图标色块 + 名称/备注 + tabular 金额;点按进详情,打码时长按解除。
+class _AccountRow extends ConsumerWidget {
   const _AccountRow({required this.account});
 
   final Account account;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final color = hexToColor(account.color);
     final amountStyle = textTheme.titleSmall
@@ -360,13 +359,24 @@ class _AccountRow extends StatelessWidget {
           color: XpCurrencyMetaConfig.colorOf(account.currency),
         )
         .tabular;
+    // 当前账户是否处于打码状态（总开关开启 + 该账户开了隐藏 + 还没被点开）。
+    final hidden =
+        ref.watch(amountsHiddenProvider) &&
+        account.hideAmount &&
+        !ref.watch(revealedAmountsProvider).contains(account.id);
 
     return InkWell(
       onTap: () => Navigator.push(
         context,
         XpRoute(builder: (_) => AccountDetailPage(account: account)),
       ),
-      onLongPress: () => AdjustSheet.show(context, account),
+      // 原来的长按调账入口已去掉：打码时长按整行解除打码，未打码时长按无动作。
+      onLongPress: hidden
+          ? () {
+              final notifier = ref.read(revealedAmountsProvider.notifier);
+              notifier.state = {...notifier.state, account.id};
+            }
+          : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: XpSpacing.l,
@@ -414,6 +424,7 @@ class _AccountRow extends StatelessWidget {
                   amountKey: account.id,
                   masked: account.hideAmount,
                   style: amountStyle,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: Text(
                     formatYuan(account.currentBalance),
                     style: amountStyle,

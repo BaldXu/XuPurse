@@ -328,6 +328,7 @@ class _AccountBalance extends StatelessWidget {
           amountKey: account.id,
           masked: account.hideAmount,
           style: amountStyle,
+          alignment: AlignmentDirectional.centerEnd,
           child: Text(formatYuan(account.currentBalance), style: amountStyle),
         ),
       ],

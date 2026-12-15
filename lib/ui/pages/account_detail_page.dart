@@ -140,6 +140,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                 amountKey: current.id,
                 masked: current.hideAmount,
                 style: balanceStyle,
+                alignment: AlignmentDirectional.centerEnd,
                 child: Text(
                   '¥${formatYuan(current.currentBalance)}',
                   style: balanceStyle,
