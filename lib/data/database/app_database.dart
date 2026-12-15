@@ -54,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -188,6 +188,16 @@ WHERE NOT EXISTS (
         final existing = {for (final row in columns) row.read<String>('name')};
         if (!existing.contains('hide_amount')) {
           await m.addColumn(accounts, accounts.hideAmount);
+        }
+      }
+      if (from < 11) {
+        // v11：待确认候选记录推断出的付款方式（识别不到为空，入账时回落默认账户）。
+        final columns = await customSelect(
+          'PRAGMA table_info(auto_capture_drafts)',
+        ).get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (!existing.contains('payment_hint')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.paymentHint);
         }
       }
     },

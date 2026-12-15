@@ -12,6 +12,7 @@ library;
 import '../../core/constants/enums.dart';
 import '../../data/database/app_database.dart';
 import 'auto_capture_models.dart';
+import 'auto_capture_payment_method.dart';
 
 abstract final class AutoCaptureDefaults {
   /// 候选类型（expense / income / refund / unknown）→ 账单类型。
@@ -20,17 +21,26 @@ abstract final class AutoCaptureDefaults {
   static BillType billTypeOf(String type) =>
       type == BillType.income.dbName ? BillType.income : BillType.expense;
 
-  /// 选账户：用户默认账户 → 来源应用对应类型（支付宝/微信）→ 第一个可用账户。
+  /// 选账户：
+  /// 支出：识别出的付款方式 → 用户默认付款账户 → 来源应用平台 → 第一个可用账户；
+  /// 收入：用户默认收入账户 → 识别出的收款方式 → 来源应用平台 → 第一个可用账户。
   ///
-  /// 顺序与确认弹层历史行为一致：用户显式设置的默认账户优先，
-  /// 其次按来源应用猜（支付宝候选优先扣支付宝账户），最后兜底。
+  /// 「识别出的付款方式」来自页面上的支付方式字段或来源应用本身（见
+  /// [AutoCapturePaymentMethod]）。识别到了但当前账本没有同名/同类型账户，
+  /// 仍回落到默认账户，不会硬套一个不相关的账户。
   static String? accountId({
     required List<Account> accounts,
     String? sourceApp,
     String? preferredAccountId,
+    String? paymentHint,
+    bool prioritizePaymentHint = true,
   }) {
     final preferred = _enabledById(accounts, preferredAccountId);
+    final hinted = _hintedAccount(accounts, paymentHint);
+
+    if (prioritizePaymentHint && hinted != null) return hinted;
     if (preferred != null) return preferred;
+    if (hinted != null) return hinted;
 
     final targetType = targetOfPackage(sourceApp)?.accountType;
     if (targetType != null) {
@@ -42,6 +52,23 @@ abstract final class AutoCaptureDefaults {
       if (a.enabled) return a.id;
     }
     return accounts.isEmpty ? null : accounts.first.id;
+  }
+
+  /// 按付款方式匹配账户：先匹配账户名（银行/花呗等），再匹配账户类型（支付宝/微信）。
+  static String? _hintedAccount(List<Account> accounts, String? hint) {
+    if (hint == null || hint.isEmpty) return null;
+    for (final a in accounts) {
+      if (!a.enabled) continue;
+      if (AutoCapturePaymentMethod.matchesAccountName(hint, a.name)) {
+        return a.id;
+      }
+    }
+    final type = AutoCapturePaymentMethod.accountTypeOf(hint);
+    if (type == null) return null;
+    for (final a in accounts) {
+      if (a.enabled && a.type == type) return a.id;
+    }
+    return null;
   }
 
   /// 选分类：解析器建议分类（按名称精确 → 包含）→ 种子「其他」→ 同类第一个。

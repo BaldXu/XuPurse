@@ -436,6 +436,10 @@ class AutoCaptureDrafts extends Table {
   IntColumn get suggestedCategoryScore =>
       integer().withDefault(const Constant(0))();
 
+  /// 推断出的付款方式（支付宝 / 微信 / 花呗 / 余额宝 / XX银行）。
+  /// null = 没识别出来，确认入账时回落到用户默认付款账户。
+  TextColumn get paymentHint => text().nullable()();
+
   /// 原始识别文本（用于人工核对；截断存储，可关）。
   TextColumn get rawText => text().nullable()();
 

@@ -29,13 +29,14 @@ abstract final class CaptureStatus {
   static const String lowConfidence = 'low_confidence';
 }
 
-/// 目标应用（第一版只覆盖微信与支付宝；其它应用由用户自行添加包名）。
+/// 已知平台的元信息（用于来源展示、图标与兜底账户匹配）。
+///
+/// 自动监听只覆盖微信 / 支付宝；这张表用于来源展示与兜底账户匹配。
 class AutoCaptureTarget {
   const AutoCaptureTarget({
     required this.packageName,
     required this.label,
     required this.accountType,
-    this.supported = true,
   });
 
   final String packageName;
@@ -43,23 +44,14 @@ class AutoCaptureTarget {
 
   /// 对应账户类型（[AccountType] 的 dbName），用于自动匹配账户。
   final String accountType;
-
-  /// 当前是否真的能采集。
-  ///
-  /// 微信：8.0.52+ 起无障碍节点对第三方服务不透明，Android 14+ 还有
-  /// 「敏感内容」保护，实测读到 0 个文字节点 —— 采集不到就不该让用户
-  /// 打开这个开关（详见自动记账说明页）。
-  final bool supported;
 }
 
-/// 内置目标应用清单。
+/// 已知平台清单。
 const List<AutoCaptureTarget> kAutoCaptureTargets = [
   AutoCaptureTarget(
     packageName: 'com.tencent.mm',
     label: '微信',
     accountType: 'wechat',
-    // 实测微信支付页读到 0 个文字节点：节点对第三方无障碍服务不透明。
-    supported: false,
   ),
   AutoCaptureTarget(
     packageName: 'com.eg.android.AlipayGphone',
@@ -67,12 +59,6 @@ const List<AutoCaptureTarget> kAutoCaptureTargets = [
     accountType: 'alipay',
   ),
 ];
-
-/// 当前真正支持采集的目标包名（开关只对这些展示，也只下发这些）。
-Set<String> get kSupportedTargetPackages => {
-  for (final t in kAutoCaptureTargets)
-    if (t.supported) t.packageName,
-};
 
 /// 目标应用包名 → 元信息。
 AutoCaptureTarget? targetOfPackage(String? packageName) {
@@ -195,6 +181,7 @@ class TransactionCandidate {
     this.note,
     this.categoryName,
     this.categoryMatchScore = 0,
+    this.paymentHint,
   });
 
   /// 来源包名。
@@ -222,6 +209,9 @@ class TransactionCandidate {
 
   /// 0..100，仅供 UI 显示「建议分类」置信度，不自动入账。
   final int categoryMatchScore;
+
+  /// 推断出的付款方式（支付宝 / 微信 / 花呗 / 余额宝 / XX银行）；null = 没识别出来。
+  final String? paymentHint;
 
   /// [BillType] 的 dbName，或 refund / unknown。
   final String type;
@@ -256,7 +246,6 @@ class AutoCaptureStatus {
     required this.enabled,
     required this.permissionEnabled,
     required this.serviceConnected,
-    required this.targets,
     required this.queueSize,
     required this.lastCaptureAt,
     required this.lastRejectReason,
@@ -277,9 +266,6 @@ class AutoCaptureStatus {
 
   final bool permissionEnabled;
   final bool serviceConnected;
-
-  /// 当前监听的目标应用包名。
-  final List<String> targets;
 
   /// 原生队列里尚未被消费的事件数。
   final int queueSize;
@@ -312,7 +298,6 @@ class AutoCaptureStatus {
     enabled: false,
     permissionEnabled: false,
     serviceConnected: false,
-    targets: <String>[],
     queueSize: 0,
     lastCaptureAt: 0,
     lastRejectReason: '',
@@ -332,9 +317,6 @@ class AutoCaptureStatus {
       enabled: map['enabled'] == true,
       permissionEnabled: map['permissionEnabled'] == true,
       serviceConnected: map['serviceConnected'] == true,
-      targets:
-          (map['targets'] as List?)?.map((e) => e.toString()).toList() ??
-          const <String>[],
       queueSize: asInt(map['queueSize']),
       lastCaptureAt: asInt(map['lastCaptureAt']),
       lastRejectReason: (map['lastRejectReason'] as String?) ?? '',

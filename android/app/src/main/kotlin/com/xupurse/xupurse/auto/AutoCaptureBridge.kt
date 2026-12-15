@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
  *
  * 方法：
  * - `status`：权限/连接/队列/最近抓取与最近一次被丢弃原因（真机调参靠它）
- * - `setConfig`：{enabled, targets}，立即生效并刷新 serviceInfo 包名白名单
+ * - `setConfig`：{enabled}，立即生效；自动监听固定为微信 / 支付宝
  * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
  * - `clearQueue`：丢弃未消费事件
  * - `openSettings` / `openAppDetails` / `openBatterySettings`：权限引导
@@ -42,9 +42,7 @@ class AutoCaptureBridge(
                 "status" -> result.success(statusMap())
                 "setConfig" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
-                    val targets = call.argument<List<String>>("targets") ?: emptyList()
                     AutoCaptureStore.setEnabled(activity, enabled)
-                    AutoCaptureStore.setTargets(activity, targets)
                     AutoCaptureAccessibilityService.refreshConfig(activity)
                     result.success(statusMap())
                 }
@@ -89,7 +87,6 @@ class AutoCaptureBridge(
             "enabled" to AutoCaptureStore.isEnabled(activity),
             "permissionEnabled" to AutoCaptureAccessibilityService.isPermissionEnabled(activity),
             "serviceConnected" to AutoCaptureAccessibilityService.connected,
-            "targets" to AutoCaptureStore.targets(activity),
             "queueSize" to AutoCaptureStore.size(activity),
             "lastCaptureAt" to AutoCaptureStore.lastCaptureAt(activity),
             "lastRejectReason" to AutoCaptureStore.lastRejectReason(activity),

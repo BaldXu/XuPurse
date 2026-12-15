@@ -11828,6 +11828,17 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _paymentHintMeta = const VerificationMeta(
+    'paymentHint',
+  );
+  @override
+  late final GeneratedColumn<String> paymentHint = GeneratedColumn<String>(
+    'payment_hint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _rawTextMeta = const VerificationMeta(
     'rawText',
   );
@@ -11930,6 +11941,7 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     note,
     suggestedCategoryName,
     suggestedCategoryScore,
+    paymentHint,
     rawText,
     confidence,
     missingFields,
@@ -12038,6 +12050,15 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
         suggestedCategoryScore.isAcceptableOrUnknown(
           data['suggested_category_score']!,
           _suggestedCategoryScoreMeta,
+        ),
+      );
+    }
+    if (data.containsKey('payment_hint')) {
+      context.handle(
+        _paymentHintMeta,
+        paymentHint.isAcceptableOrUnknown(
+          data['payment_hint']!,
+          _paymentHintMeta,
         ),
       );
     }
@@ -12162,6 +12183,10 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
         DriftSqlType.int,
         data['${effectivePrefix}suggested_category_score'],
       )!,
+      paymentHint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payment_hint'],
+      ),
       rawText: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}raw_text'],
@@ -12237,6 +12262,10 @@ class AutoCaptureDraft extends DataClass
   /// 建议分数 0-100，低置信度则不写入建议名。
   final int suggestedCategoryScore;
 
+  /// 推断出的付款方式（支付宝 / 微信 / 花呗 / 余额宝 / XX银行）。
+  /// null = 没识别出来，确认入账时回落到用户默认付款账户。
+  final String? paymentHint;
+
   /// 原始识别文本（用于人工核对；截断存储，可关）。
   final String? rawText;
 
@@ -12273,6 +12302,7 @@ class AutoCaptureDraft extends DataClass
     this.note,
     this.suggestedCategoryName,
     required this.suggestedCategoryScore,
+    this.paymentHint,
     this.rawText,
     required this.confidence,
     this.missingFields,
@@ -12314,6 +12344,9 @@ class AutoCaptureDraft extends DataClass
       map['suggested_category_name'] = Variable<String>(suggestedCategoryName);
     }
     map['suggested_category_score'] = Variable<int>(suggestedCategoryScore);
+    if (!nullToAbsent || paymentHint != null) {
+      map['payment_hint'] = Variable<String>(paymentHint);
+    }
     if (!nullToAbsent || rawText != null) {
       map['raw_text'] = Variable<String>(rawText);
     }
@@ -12358,6 +12391,9 @@ class AutoCaptureDraft extends DataClass
           ? const Value.absent()
           : Value(suggestedCategoryName),
       suggestedCategoryScore: Value(suggestedCategoryScore),
+      paymentHint: paymentHint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paymentHint),
       rawText: rawText == null && nullToAbsent
           ? const Value.absent()
           : Value(rawText),
@@ -12400,6 +12436,7 @@ class AutoCaptureDraft extends DataClass
       suggestedCategoryScore: serializer.fromJson<int>(
         json['suggestedCategoryScore'],
       ),
+      paymentHint: serializer.fromJson<String?>(json['paymentHint']),
       rawText: serializer.fromJson<String?>(json['rawText']),
       confidence: serializer.fromJson<int>(json['confidence']),
       missingFields: serializer.fromJson<String?>(json['missingFields']),
@@ -12429,6 +12466,7 @@ class AutoCaptureDraft extends DataClass
         suggestedCategoryName,
       ),
       'suggestedCategoryScore': serializer.toJson<int>(suggestedCategoryScore),
+      'paymentHint': serializer.toJson<String?>(paymentHint),
       'rawText': serializer.toJson<String?>(rawText),
       'confidence': serializer.toJson<int>(confidence),
       'missingFields': serializer.toJson<String?>(missingFields),
@@ -12454,6 +12492,7 @@ class AutoCaptureDraft extends DataClass
     Value<String?> note = const Value.absent(),
     Value<String?> suggestedCategoryName = const Value.absent(),
     int? suggestedCategoryScore,
+    Value<String?> paymentHint = const Value.absent(),
     Value<String?> rawText = const Value.absent(),
     int? confidence,
     Value<String?> missingFields = const Value.absent(),
@@ -12479,6 +12518,7 @@ class AutoCaptureDraft extends DataClass
         : this.suggestedCategoryName,
     suggestedCategoryScore:
         suggestedCategoryScore ?? this.suggestedCategoryScore,
+    paymentHint: paymentHint.present ? paymentHint.value : this.paymentHint,
     rawText: rawText.present ? rawText.value : this.rawText,
     confidence: confidence ?? this.confidence,
     missingFields: missingFields.present
@@ -12513,6 +12553,9 @@ class AutoCaptureDraft extends DataClass
       suggestedCategoryScore: data.suggestedCategoryScore.present
           ? data.suggestedCategoryScore.value
           : this.suggestedCategoryScore,
+      paymentHint: data.paymentHint.present
+          ? data.paymentHint.value
+          : this.paymentHint,
       rawText: data.rawText.present ? data.rawText.value : this.rawText,
       confidence: data.confidence.present
           ? data.confidence.value
@@ -12550,6 +12593,7 @@ class AutoCaptureDraft extends DataClass
           ..write('note: $note, ')
           ..write('suggestedCategoryName: $suggestedCategoryName, ')
           ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
+          ..write('paymentHint: $paymentHint, ')
           ..write('rawText: $rawText, ')
           ..write('confidence: $confidence, ')
           ..write('missingFields: $missingFields, ')
@@ -12577,6 +12621,7 @@ class AutoCaptureDraft extends DataClass
     note,
     suggestedCategoryName,
     suggestedCategoryScore,
+    paymentHint,
     rawText,
     confidence,
     missingFields,
@@ -12603,6 +12648,7 @@ class AutoCaptureDraft extends DataClass
           other.note == this.note &&
           other.suggestedCategoryName == this.suggestedCategoryName &&
           other.suggestedCategoryScore == this.suggestedCategoryScore &&
+          other.paymentHint == this.paymentHint &&
           other.rawText == this.rawText &&
           other.confidence == this.confidence &&
           other.missingFields == this.missingFields &&
@@ -12627,6 +12673,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
   final Value<String?> note;
   final Value<String?> suggestedCategoryName;
   final Value<int> suggestedCategoryScore;
+  final Value<String?> paymentHint;
   final Value<String?> rawText;
   final Value<int> confidence;
   final Value<String?> missingFields;
@@ -12650,6 +12697,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.note = const Value.absent(),
     this.suggestedCategoryName = const Value.absent(),
     this.suggestedCategoryScore = const Value.absent(),
+    this.paymentHint = const Value.absent(),
     this.rawText = const Value.absent(),
     this.confidence = const Value.absent(),
     this.missingFields = const Value.absent(),
@@ -12674,6 +12722,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.note = const Value.absent(),
     this.suggestedCategoryName = const Value.absent(),
     this.suggestedCategoryScore = const Value.absent(),
+    this.paymentHint = const Value.absent(),
     this.rawText = const Value.absent(),
     this.confidence = const Value.absent(),
     this.missingFields = const Value.absent(),
@@ -12701,6 +12750,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Expression<String>? note,
     Expression<String>? suggestedCategoryName,
     Expression<int>? suggestedCategoryScore,
+    Expression<String>? paymentHint,
     Expression<String>? rawText,
     Expression<int>? confidence,
     Expression<String>? missingFields,
@@ -12727,6 +12777,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
         'suggested_category_name': suggestedCategoryName,
       if (suggestedCategoryScore != null)
         'suggested_category_score': suggestedCategoryScore,
+      if (paymentHint != null) 'payment_hint': paymentHint,
       if (rawText != null) 'raw_text': rawText,
       if (confidence != null) 'confidence': confidence,
       if (missingFields != null) 'missing_fields': missingFields,
@@ -12753,6 +12804,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Value<String?>? note,
     Value<String?>? suggestedCategoryName,
     Value<int>? suggestedCategoryScore,
+    Value<String?>? paymentHint,
     Value<String?>? rawText,
     Value<int>? confidence,
     Value<String?>? missingFields,
@@ -12779,6 +12831,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
           suggestedCategoryName ?? this.suggestedCategoryName,
       suggestedCategoryScore:
           suggestedCategoryScore ?? this.suggestedCategoryScore,
+      paymentHint: paymentHint ?? this.paymentHint,
       rawText: rawText ?? this.rawText,
       confidence: confidence ?? this.confidence,
       missingFields: missingFields ?? this.missingFields,
@@ -12837,6 +12890,9 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
         suggestedCategoryScore.value,
       );
     }
+    if (paymentHint.present) {
+      map['payment_hint'] = Variable<String>(paymentHint.value);
+    }
     if (rawText.present) {
       map['raw_text'] = Variable<String>(rawText.value);
     }
@@ -12883,6 +12939,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
           ..write('note: $note, ')
           ..write('suggestedCategoryName: $suggestedCategoryName, ')
           ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
+          ..write('paymentHint: $paymentHint, ')
           ..write('rawText: $rawText, ')
           ..write('confidence: $confidence, ')
           ..write('missingFields: $missingFields, ')
@@ -21820,6 +21877,7 @@ typedef $$AutoCaptureDraftsTableCreateCompanionBuilder =
       Value<String?> note,
       Value<String?> suggestedCategoryName,
       Value<int> suggestedCategoryScore,
+      Value<String?> paymentHint,
       Value<String?> rawText,
       Value<int> confidence,
       Value<String?> missingFields,
@@ -21845,6 +21903,7 @@ typedef $$AutoCaptureDraftsTableUpdateCompanionBuilder =
       Value<String?> note,
       Value<String?> suggestedCategoryName,
       Value<int> suggestedCategoryScore,
+      Value<String?> paymentHint,
       Value<String?> rawText,
       Value<int> confidence,
       Value<String?> missingFields,
@@ -21927,6 +21986,11 @@ class $$AutoCaptureDraftsTableFilterComposer
 
   ColumnFilters<int> get suggestedCategoryScore => $composableBuilder(
     column: $table.suggestedCategoryScore,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paymentHint => $composableBuilder(
+    column: $table.paymentHint,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22045,6 +22109,11 @@ class $$AutoCaptureDraftsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get paymentHint => $composableBuilder(
+    column: $table.paymentHint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get rawText => $composableBuilder(
     column: $table.rawText,
     builder: (column) => ColumnOrderings(column),
@@ -22142,6 +22211,11 @@ class $$AutoCaptureDraftsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get paymentHint => $composableBuilder(
+    column: $table.paymentHint,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get rawText =>
       $composableBuilder(column: $table.rawText, builder: (column) => column);
 
@@ -22230,6 +22304,7 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> suggestedCategoryName = const Value.absent(),
                 Value<int> suggestedCategoryScore = const Value.absent(),
+                Value<String?> paymentHint = const Value.absent(),
                 Value<String?> rawText = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
                 Value<String?> missingFields = const Value.absent(),
@@ -22253,6 +22328,7 @@ class $$AutoCaptureDraftsTableTableManager
                 note: note,
                 suggestedCategoryName: suggestedCategoryName,
                 suggestedCategoryScore: suggestedCategoryScore,
+                paymentHint: paymentHint,
                 rawText: rawText,
                 confidence: confidence,
                 missingFields: missingFields,
@@ -22278,6 +22354,7 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> suggestedCategoryName = const Value.absent(),
                 Value<int> suggestedCategoryScore = const Value.absent(),
+                Value<String?> paymentHint = const Value.absent(),
                 Value<String?> rawText = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
                 Value<String?> missingFields = const Value.absent(),
@@ -22301,6 +22378,7 @@ class $$AutoCaptureDraftsTableTableManager
                 note: note,
                 suggestedCategoryName: suggestedCategoryName,
                 suggestedCategoryScore: suggestedCategoryScore,
+                paymentHint: paymentHint,
                 rawText: rawText,
                 confidence: confidence,
                 missingFields: missingFields,

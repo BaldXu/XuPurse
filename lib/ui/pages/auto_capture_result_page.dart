@@ -166,6 +166,8 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
     final defaultAccount = AutoCaptureDefaults.accountId(
       accounts: accounts,
       sourceApp: draft.sourceApp,
+      paymentHint: draft.paymentHint,
+      prioritizePaymentHint: type != BillType.income,
       preferredAccountId: type == BillType.income
           ? prefs.incomeAccountId
           : prefs.expenseAccountId,
@@ -342,6 +344,15 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             value: accountName ?? '默认账户',
             showChevron: false,
           ),
+          if ((draft.paymentHint ?? '').isNotEmpty) ...[
+            const XpParamDivider(),
+            XpParamRow(
+              leadingIcon: Icons.credit_card,
+              label: draft.type == 'income' ? '收款方式' : '付款方式',
+              value: draft.paymentHint!,
+              showChevron: false,
+            ),
+          ],
           const XpParamDivider(),
           XpParamRow(
             leadingIcon: Icons.schedule,
@@ -475,6 +486,8 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
     final accountId = AutoCaptureDefaults.accountId(
       accounts: accounts,
       sourceApp: draft.sourceApp,
+      paymentHint: draft.paymentHint,
+      prioritizePaymentHint: type != BillType.income,
       preferredAccountId: type == BillType.income
           ? prefs.incomeAccountId
           : prefs.expenseAccountId,

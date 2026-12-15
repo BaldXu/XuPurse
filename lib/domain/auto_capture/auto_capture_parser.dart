@@ -11,6 +11,7 @@ library;
 import '../../core/constants/enums.dart';
 import '../../core/utils/amount.dart';
 import 'auto_capture_models.dart';
+import 'auto_capture_payment_method.dart';
 
 class AutoCaptureParser {
   const AutoCaptureParser();
@@ -44,6 +45,11 @@ class AutoCaptureParser {
       merchant: merchant,
       note: note,
       texts: event.texts,
+    );
+    final paymentHint = AutoCapturePaymentMethod.detect(
+      texts: event.texts,
+      sourceApp: event.packageName,
+      appLabel: appLabel,
     );
 
     final missing = <String>[
@@ -84,6 +90,7 @@ class AutoCaptureParser {
       note: note,
       categoryName: suggestion?.name,
       categoryMatchScore: suggestion?.score ?? 0,
+      paymentHint: paymentHint,
     );
   }
 

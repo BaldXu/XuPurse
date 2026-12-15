@@ -2,7 +2,7 @@
 ///
 /// 通道 `xupurse/auto_capture`，见 `AutoCaptureBridge.kt`：
 /// - status：权限/连接/队列/最近抓取与最近一次被丢弃原因
-/// - setConfig：总开关 + 目标应用包名白名单（立即写进 serviceInfo）
+/// - setConfig：总开关（自动监听固定微信 / 支付宝）
 /// - drain：取出采集事件（JSON 行）并清空原生队列
 library;
 
@@ -24,13 +24,9 @@ class AutoCapturePlatform {
         : AutoCaptureStatus.fromMap(map);
   }
 
-  static Future<AutoCaptureStatus> setConfig({
-    required bool enabled,
-    required List<String> targets,
-  }) async {
+  static Future<AutoCaptureStatus> setConfig({required bool enabled}) async {
     final map = await _channel.invokeMapMethod<Object?, Object?>('setConfig', {
       'enabled': enabled,
-      'targets': targets,
     });
     return map == null
         ? AutoCaptureStatus.unsupported

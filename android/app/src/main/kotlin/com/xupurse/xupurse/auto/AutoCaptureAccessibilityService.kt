@@ -29,8 +29,8 @@ import java.util.concurrent.Executors
  *    避免阻塞主线程（该回调有系统级超时判定，拖慢会连累整条无障碍通道）。
  * 3. **不写死 XPath**：只把「有文字的节点 + 类名 + 屏幕坐标」如实 dump 出来，
  *    字段解析（金额/商户/时间/单号）统一在 Dart 侧做，规则集中可测。
- * 4. **不做无差别监听**：包名白名单同时写进 serviceInfo.packageNames（系统层
- *    就不投递其他应用的事件）与事件回调双重校验。
+ * 4. **自动监听固定为微信 / 支付宝**：包名写进 serviceInfo 并在回调里双重
+ *    校验；美团等其它应用通过状态栏一键识别（截图 OCR）进入同一套流程。
  * 5. **截图 OCR 只走手动触发**：用户点状态栏通知 → 收起状态栏 → 截图识别。
  *    自动截图在支付宝这类页面上既截不到关键内容也耗电，手动触发最稳。
  */
@@ -95,6 +95,17 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return actual.substringAfterLast('.') == expected.substringAfterLast('.')
         }
 
+        /**
+         * 自动监听固定范围：只有微信和支付宝。
+         *
+         * 不再提供逐应用开关；其它应用（美团、浏览器等）要用状态栏「识别」
+         * 走截图 OCR，一键识别不受此白名单限制。
+         */
+        val MONITOR_PACKAGES = setOf(
+            "com.tencent.mm",
+            "com.eg.android.AlipayGphone",
+        )
+
         /** 最近一次收到目标应用事件的时间（心跳，仅用于状态页展示）。 */
         @Volatile
         var lastEventAt: Long = 0L
@@ -104,16 +115,13 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         @Volatile
         private var enabledCache: Boolean = false
 
-        @Volatile
-        private var targetsCache: Set<String> = emptySet()
-
         private var instance: AutoCaptureAccessibilityService? = null
 
         /** 配置变更后由 MethodChannel 调用，立即生效（无需重启服务）。 */
         fun refreshConfig(context: Context) {
             enabledCache = AutoCaptureStore.isEnabled(context)
-            targetsCache = AutoCaptureStore.targets(context).toSet()
-            instance?.applyTargets(targetsCache)
+            // 监听范围固定为微信 / 支付宝，不随配置变化。
+            instance?.applyMonitorPackages()
         }
 
         /**
@@ -239,8 +247,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         connected = true
         instance = this
         enabledCache = AutoCaptureStore.isEnabled(this)
-        targetsCache = AutoCaptureStore.targets(this).toSet()
-        applyTargets(targetsCache)
+        applyMonitorPackages()
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -262,20 +269,21 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         cancelSession()
     }
 
-    /** 把白名单写到 serviceInfo：未启用的应用系统层就不投递事件。 */
-    private fun applyTargets(targets: Set<String>) {
+    /**
+     * 自动监听固定为微信 / 支付宝：把包名写进 serviceInfo，系统层就不投递
+     * 其它应用的事件。一键识别走截图 OCR，不受这个白名单限制。
+     */
+    private fun applyMonitorPackages() {
         try {
             val info = serviceInfo ?: return
-            // 注意：null 表示「所有应用」，空数组表示「不接收任何应用」。
-            // 用户把目标全部关掉时必须传空数组，否则会退化成无差别监听。
-            info.packageNames = targets.toTypedArray()
+            info.packageNames = MONITOR_PACKAGES.toTypedArray()
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED
             info.notificationTimeout = 200
             serviceInfo = info
         } catch (_: Throwable) {
-            // 个别 ROM 上设置 serviceInfo 会抛异常：回调里仍有包名双重校验兜底。
+            // 个别 ROM 上设置 serviceInfo 会抛异常：回调里仍有包名校验兜底。
         }
     }
 
@@ -284,8 +292,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         if (!enabledCache) return
 
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == packageName) return // 忽略自身界面
-        if (pkg !in targetsCache) return
+        // 自动监听只覆盖微信 / 支付宝（双重校验，防止个别 ROM 无视 serviceInfo）。
+        if (pkg !in MONITOR_PACKAGES) return
 
         lastEventAt = System.currentTimeMillis()
 
@@ -453,10 +461,13 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return
         }
         val pkg = currentForegroundPackage()
-        val isTarget = pkg != null && pkg != packageName && pkg in targetsCache
-        if (!isTarget) {
+        // 任意应用都可识别；只跳过自己与仍是状态栏的瞬间。
+        val unusable = pkg == null ||
+            pkg == packageName ||
+            pkg.contains("systemui", ignoreCase = true)
+        if (unusable) {
             // HyperOS 收起状态栏要几百毫秒，这期间 rootInActiveWindow 还是 SystemUI。
-            // 等足约 3 秒（12 × 250ms）再判定失败，别把「栏还没收完」当「不是目标页」。
+            // 等足约 3 秒（12 × 250ms）再判定失败，别把「栏还没收完」当「不能识别」。
             if (attempt < 12) {
                 main.postDelayed({ captureForTrigger(attempt + 1) }, 250L)
             } else {
@@ -468,10 +479,12 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                 )
                 AutoCaptureTriggerService.updateText(
                     this,
-                    if (seen?.contains("systemui", ignoreCase = true) == true) {
-                        "状态栏没收起，再点一次「识别」"
-                    } else {
-                        "当前页面不是支付宝/微信，换个页面再点"
+                    when {
+                        seen?.contains("systemui", ignoreCase = true) == true ->
+                            "状态栏没收起，再点一次「识别」"
+                        seen == packageName ->
+                            "请切到要识别的页面，再点状态栏「识别」"
+                        else -> "当前页面无法识别，换个页面再点"
                     },
                 )
             }

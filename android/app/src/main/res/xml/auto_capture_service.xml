@@ -7,9 +7,9 @@
     不逐条处理）、多窗口变化。
   - canTakeScreenshot：状态栏「一键识别」需要用无障碍截图做 OCR。
     只由用户点通知主动触发，不做后台自动截图。
-  - packageNames 不写死：运行时按用户在 App 内启用的目标应用动态设置
-    （见 AutoCaptureAccessibilityService.applyTargets），未启用的应用
-    系统层就不会投递事件。
+  - packageNames 不写死：运行时固定为微信 / 支付宝（见
+    AutoCaptureAccessibilityService.applyMonitorPackages）；其它应用不走
+    自动监听，但仍可通过状态栏「一键识别」截图 OCR 识别。
   - flagIncludeNotImportantViews：微信/支付宝会把装饰性容器的
     importantForAccessibility 标成 no，加上该 flag 才能读到里面的文字。
     节点数会变多，由代码侧的 300 节点上限兜住。

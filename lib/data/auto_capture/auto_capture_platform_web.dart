@@ -12,10 +12,8 @@ class AutoCapturePlatform {
   static Future<AutoCaptureStatus> status() async =>
       AutoCaptureStatus.unsupported;
 
-  static Future<AutoCaptureStatus> setConfig({
-    required bool enabled,
-    required List<String> targets,
-  }) async => AutoCaptureStatus.unsupported;
+  static Future<AutoCaptureStatus> setConfig({required bool enabled}) async =>
+      AutoCaptureStatus.unsupported;
 
   static Future<List<NativeCaptureEvent>> drain() async => const [];
 

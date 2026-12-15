@@ -17,11 +17,11 @@ import java.io.File
  *
  * 配置走独立 prefs（`xupurse_auto_capture`），不读 Flutter 的
  * FlutterSharedPreferences：原生组件可能先于 Flutter 启动。
+ * 自动监听范围固定为微信 / 支付宝，不再保存逐应用白名单。
  */
 object AutoCaptureStore {
     private const val PREFS_NAME = "xupurse_auto_capture"
     private const val KEY_ENABLED = "enabled"
-    private const val KEY_TARGETS = "targets"
     private const val KEY_LAST_CAPTURE_AT = "last_capture_at"
     private const val KEY_LAST_REJECT_REASON = "last_reject_reason"
     private const val KEY_LAST_REJECT_AT = "last_reject_at"
@@ -33,9 +33,6 @@ object AutoCaptureStore {
     /** 裁剪时保留最近多少行。 */
     private const val KEEP_LINES_ON_TRIM = 120
 
-    /** 默认监听目标：微信、支付宝。用户可在 App 内逐项关闭。 */
-    val DEFAULT_TARGETS = listOf("com.tencent.mm", "com.eg.android.AlipayGphone")
-
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -43,17 +40,6 @@ object AutoCaptureStore {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-    }
-
-    fun targets(context: Context): List<String> {
-        val raw = prefs(context).getString(KEY_TARGETS, null) ?: return DEFAULT_TARGETS
-        val list = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        return if (list.isEmpty()) DEFAULT_TARGETS else list
-    }
-
-    fun setTargets(context: Context, targets: List<String>) {
-        val normalized = targets.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        prefs(context).edit().putString(KEY_TARGETS, normalized.joinToString(",")).apply()
     }
 
     fun noteCaptured(context: Context, at: Long) {

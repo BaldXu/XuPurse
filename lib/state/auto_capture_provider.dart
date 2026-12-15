@@ -16,29 +16,21 @@ import 'default_account_provider.dart';
 import 'providers.dart';
 
 /// 自动记账设置（全局偏好，跨账本共享）。
+///
+/// 自动监听范围固定为微信 / 支付宝，不再提供逐应用开关。
 class AutoCaptureSettings {
-  const AutoCaptureSettings({required this.enabled, required this.targets});
+  const AutoCaptureSettings({required this.enabled});
 
   /// 总开关（默认关：用户必须主动开启）。
   final bool enabled;
 
-  /// 监听的目标应用包名集合。
-  final Set<String> targets;
-
-  AutoCaptureSettings copyWith({bool? enabled, Set<String>? targets}) {
-    return AutoCaptureSettings(
-      enabled: enabled ?? this.enabled,
-      targets: targets ?? this.targets,
-    );
+  AutoCaptureSettings copyWith({bool? enabled}) {
+    return AutoCaptureSettings(enabled: enabled ?? this.enabled);
   }
-
-  /// 内置目标应用的默认值（只含当前真正支持采集的应用）。
-  static Set<String> get defaultTargets => kSupportedTargetPackages;
 }
 
 class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
   static const _keyEnabled = 'auto_capture_enabled';
-  static const _keyTargets = 'auto_capture_targets';
 
   static SharedPreferences? _prefsCache;
 
@@ -50,12 +42,8 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
   @override
   AutoCaptureSettings build() {
     final prefs = _prefsCache;
-    final rawTargets = prefs?.getStringList(_keyTargets);
     return AutoCaptureSettings(
       enabled: prefs?.getBool(_keyEnabled) ?? false,
-      targets: rawTargets == null
-          ? AutoCaptureSettings.defaultTargets
-          : rawTargets.toSet(),
     );
   }
 
@@ -138,27 +126,9 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
     }
   }
 
-  Future<void> setTarget(String packageName, bool enabled) async {
-    final targets = {...state.targets};
-    if (enabled) {
-      targets.add(packageName);
-    } else {
-      targets.remove(packageName);
-    }
-    state = state.copyWith(targets: targets);
-    final prefs = await SharedPreferences.getInstance();
-    _prefsCache = prefs;
-    await prefs.setStringList(_keyTargets, targets.toList());
-    await pushConfig();
-  }
-
-  /// 把开关与白名单下发给原生（原生据此设置 serviceInfo.packageNames）。
+  /// 把总开关下发给原生（自动监听固定微信 / 支付宝，不再下发白名单）。
   Future<void> pushConfig() async {
-    await AutoCapturePlatform.setConfig(
-      enabled: state.enabled,
-      // 只下发当前支持的包名：旧版存下来的「微信」不会再把白名单撑大。
-      targets: state.targets.where(kSupportedTargetPackages.contains).toList(),
-    );
+    await AutoCapturePlatform.setConfig(enabled: state.enabled);
   }
 }
 
@@ -205,12 +175,7 @@ class AutoCaptureController {
   Future<AutoCaptureSyncResult> sync() async {
     final settings = _ref.read(autoCaptureSettingsProvider);
     try {
-      await AutoCapturePlatform.setConfig(
-        enabled: settings.enabled,
-        targets: settings.targets
-            .where(kSupportedTargetPackages.contains)
-            .toList(),
-      );
+      await AutoCapturePlatform.setConfig(enabled: settings.enabled);
     } catch (_) {
       // 非 Android 平台（Web/桌面）没有通道，静默跳过。
     }
@@ -270,6 +235,8 @@ class AutoCaptureController {
         AutoCaptureDefaults.accountId(
           accounts: accounts,
           sourceApp: draft.sourceApp,
+          paymentHint: draft.paymentHint,
+          prioritizePaymentHint: billType != BillType.income,
           preferredAccountId: billType == BillType.income
               ? prefs.incomeAccountId
               : prefs.expenseAccountId,

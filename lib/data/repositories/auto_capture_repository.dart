@@ -75,6 +75,7 @@ class AutoCaptureRepository {
             note: Value(candidate.note),
             suggestedCategoryName: Value(candidate.categoryName),
             suggestedCategoryScore: Value(candidate.categoryMatchScore),
+            paymentHint: Value(candidate.paymentHint),
             rawText: Value(candidate.rawText),
             confidence: Value(candidate.confidence),
             missingFields: Value(candidate.missingFields.join(',')),
@@ -121,6 +122,9 @@ class AutoCaptureRepository {
               ? candidate.categoryMatchScore
               : existing.suggestedCategoryScore,
         ),
+        paymentHint: existing.paymentHint == null
+            ? Value(candidate.paymentHint)
+            : const Value.absent(),
         confidence: Value(
           candidate.confidence > existing.confidence
               ? candidate.confidence

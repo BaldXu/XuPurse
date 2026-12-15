@@ -254,29 +254,6 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             const SizedBox(height: XpSpacing.l),
           ],
 
-          _SectionLabel('监听目标'),
-          XpCard(
-            padding: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                // 只展示当前真正能采集的应用（微信暂不支持，不显示开关）。
-                for (
-                  var i = 0;
-                  i < kAutoCaptureTargets.where((t) => t.supported).length;
-                  i++
-                ) ...[
-                  if (i > 0) const XpParamDivider(),
-                  _targetRow(
-                    kAutoCaptureTargets.where((t) => t.supported).elementAt(i),
-                    settings,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: XpSpacing.l),
-
           _SectionLabel('待确认（${drafts.length}）'),
           if (drafts.isEmpty)
             XpCard(
@@ -285,8 +262,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 title: '还没有待确认账单',
                 message: settings.enabled
                     ? (kReleaseMode
-                          ? '在支付宝完成一笔支付后回到这里看看。'
-                          : '在支付宝完成一笔支付后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
+                          ? '在支付宝 / 微信完成支付，或点状态栏「识别」后回到这里看看。'
+                          : '在支付宝 / 微信完成支付，或点状态栏「识别」后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
                     : '先打开上面的总开关，并授予无障碍权限。',
               ),
             )
@@ -310,6 +287,13 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _bullet(
+                  '自动监听仅限支付宝 / 微信；在美团等其它应用付款时，'
+                  '下拉状态栏点「识别」即可截图 OCR，一键识别不限制应用。',
+                ),
+                _bullet(
+                  '页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。',
+                ),
                 _bullet('支付完成后会自动读取页面文字生成待确认账单；不联网、不上传，也不会在后台截图。'),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
                 _bullet(
@@ -335,7 +319,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 XpParamRow(
                   leadingIcon: Icons.help_outline,
                   label: '自动记账说明',
-                  subtitle: '支持范围、为什么不支持微信、隐私边界',
+                  subtitle: '支持范围、付款账户如何匹配、隐私边界',
                   onTap: () => Navigator.of(
                     context,
                   ).push(XpRoute(builder: (_) => const AutoCaptureHelpPage())),
@@ -349,27 +333,6 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
   }
 
   // ---------- 行 ----------
-
-  Widget _targetRow(AutoCaptureTarget target, AutoCaptureSettings settings) {
-    final on = settings.targets.contains(target.packageName);
-    return XpParamRow(
-      leadingIcon: target.accountType == 'wechat'
-          ? Icons.chat_bubble_outline
-          : Icons.account_balance_wallet_outlined,
-      label: target.label,
-      subtitle: target.packageName,
-      showChevron: false,
-      onTap: () => ref
-          .read(autoCaptureSettingsProvider.notifier)
-          .setTarget(target.packageName, !on),
-      valueWidget: XpSwitch(
-        value: on,
-        onChanged: (v) => ref
-            .read(autoCaptureSettingsProvider.notifier)
-            .setTarget(target.packageName, v),
-      ),
-    );
-  }
 
   Widget _draftRow(AutoCaptureDraft draft) {
     final textTheme = Theme.of(context).textTheme;
@@ -539,7 +502,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     'screenshot_unsupported' => '系统版本不支持截图（需 Android 11+）',
     'screenshot_decode_failed' => '截图解析失败',
     'ocr_empty' => 'OCR 没识别到文字',
-    'not_target' => '当前页面不是支付宝/微信',
+    'not_target' => '当前页面无法识别（状态栏未收起或仍在本应用）',
     'disabled' => '自动记账已关闭',
     _ when reason.startsWith('screenshot_failed') => '截图失败（系统限制）',
     _ => reason,

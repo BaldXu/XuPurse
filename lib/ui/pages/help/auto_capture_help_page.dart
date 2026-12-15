@@ -58,6 +58,21 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const HelpSectionTitle('现在支持到什么程度'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
+            icon: Icons.all_inclusive,
+            title: '自动监听只限微信 / 支付宝，一键识别不限应用',
+            points: [
+              '自动监听固定覆盖微信和支付宝，不再需要逐项勾选「监听目标」',
+              '在美团、微信小程序等其它应用付款后，下拉状态栏点「自动记账」通知里的「识别」，'
+                  '截图 OCR 不限制应用',
+              '只要当前页面像支付结果 / 账单详情，并且读到了金额或交易单号，'
+                  '就会生成「待确认」候选',
+              '页面里明确写了支付方式（支付宝 / 微信 / XX银行 / 花呗 / 余额宝）时，'
+                  '确认入账会自动匹配对应账户',
+              '识别不出付款方式时，使用你在记账偏好里设置的默认付款账户',
+            ],
+          ),
+          const SizedBox(height: XpSpacing.m),
+          const HelpPointCard(
             icon: Icons.check_circle_outline,
             title: '支付宝：可用',
             points: [
@@ -69,17 +84,16 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.block_outlined,
-            title: '微信：暂不支持（这是权限问题，不是解析问题）',
+            title: '微信：节点读不到，可用截图 OCR 兜底',
             points: [
               '微信从 8.0.52 起对无障碍服务做了「节点不透明」处理：'
                   '只对少数被认可的无障碍工具（如系统旁白、随选朗读）'
                   '暴露控件树，普通第三方 App 读到的是空节点',
-              'Android 14 起系统又加了一层「敏感内容」保护：'
-                  '未声明为无障碍工具的服务，连窗口根节点都拿不到',
-              '所以本 App 在微信支付页拿到的不是「金额错了」，而是'
-                  '「一个字的文字都没读到」——这在状态页里显示为节点数为 0',
-              '这不是靠改解析规则能绕过的：绕过微信的访问控制属于对抗性手段，'
-                  '本 App 不做，也不建议你装第三方辅助包来绕',
+              '所以微信里的自动节点采集经常拿到 0 个文字；这不是「不是微信」'
+                  '被拦截，而是页面本身读不到',
+              '这时下拉状态栏，点「自动记账」通知里的「识别」，'
+                  '截一张当前页面做本地 OCR，微信支付结果页也能进同一套待确认流程',
+              '绕过微信的访问控制属于对抗性手段，本 App 不做',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
@@ -108,10 +122,11 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.privacy_tip_outlined,
-            title: '只读你启用应用的界面文字',
+            title: '只把像交易的页面生成候选',
             points: [
-              '只监听你在「监听目标」里开着的应用，其他应用系统层就不投递事件',
-              '不读通讯录、不读短信、不读取非交易页面的内容',
+              '自动监听固定为微信 / 支付宝；其它应用只有你点「识别」时才截一张当前页面，'
+                  '且只有出现支付结果特征并读到金额 / 单号才生成候选',
+              '不读通讯录、不读短信；不保存非交易页面的内容',
               '不后台截图、不联网、不上传任何识别结果',
               '候选只存在本机账本库里，随时可以长按删除',
             ],
