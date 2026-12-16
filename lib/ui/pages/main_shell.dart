@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../state/activity_provider.dart';
 import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/breakpoints.dart';
 import '../layout/lazy_indexed_stack.dart';
-import '../liquid_glass/glass_capture_host.dart';
 import '../liquid_glass/glass_config.dart';
-import '../liquid_glass/liquid_glass_nav_bar.dart';
+import '../liquid_glass/glass_quality_map.dart';
+import '../liquid_glass/nav_glass_theme.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
@@ -28,15 +29,14 @@ import 'statistics_page.dart';
 ///   （设置 → 液态玻璃 → 导航栏样式）；
 /// - 宽屏（桌面横屏）：左侧带文字标签的宽侧栏。
 ///
-/// **形态与液态玻璃开关相互正交**（2026-12 修正）：
-/// - 悬浮胶囊：液态玻璃开 = 折射玻璃；关 = 同一胶囊形态的磨砂玻璃。
-///   关掉液态玻璃不再回退成横条栏（以前是 `enabled ? navStyle : null`，
-///   于是「悬浮 + 关闭」被错误地渲染成横条栏）。
+/// **形态与液态玻璃开关相互正交**：
+/// - 悬浮胶囊：液态玻璃开 = [GlassTabBar.bottom] 的 premium 折射玻璃；
+///   关 = 同一个 bar 的 minimal 磨砂档（不再退回横条栏）。
 /// - 横条导航栏：永远不叠加液态玻璃，只跟随「磨砂玻璃」总开关。
 ///
-/// 悬浮 + 液态玻璃开时页面 body 包一层 [GlassCaptureHost]：每帧在合成阶段
-/// 把底栏背后的一条重画成模糊图，底栏着色器直接采样。滚动时背景是实时的，
-/// 不会出现上一页残留或明显滞后。磨砂胶囊只用 `BackdropFilter`，不需要捕获。
+/// 悬浮胶囊的玻璃渲染、背景采样、选中镜片形变全部交给
+/// `liquid_glass_widgets` 的 [GlassTabBar.bottom]，本文件不再自己维护
+/// 捕获层与折射着色器。
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -50,13 +50,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class MainShellState extends ConsumerState<MainShell> {
-  static const double _barHeight = 68;
-  static const double _stripTopPad = 8;
-  static const double _barBottomMargin = 16;
-
   int _index = 0;
-
-  final GlassCaptureController _capture = GlassCaptureController();
 
   /// 统计页需要一个稳定的 State 入口以切换内部分区（见 [debugSelectTab]）。
   static final _pages = [
@@ -65,12 +59,6 @@ class MainShellState extends ConsumerState<MainShell> {
     StatisticsPage(key: StatisticsPage.debugKey),
     const MinePage(),
   ];
-
-  @override
-  void dispose() {
-    _capture.dispose();
-    super.dispose();
-  }
 
   /// 仅性能采集使用（`lib/main_profile.dart`，profile 入口）：切到第 [i] 个
   /// 主导航 tab。生产代码不调用，故不加 `@visibleForTesting`（会触发
@@ -99,37 +87,22 @@ class MainShellState extends ConsumerState<MainShell> {
   /// 「我的」tab 的下标：未读红点只挂它。
   static const int _mineTabIndex = 3;
 
-  /// 悬浮胶囊的图标项。[showDot] 只影响「我的」项（红点画在图标右上角，
-  /// 不参与布局，因此胶囊几何与镜像放大副本都不受影响）。
-  List<LiquidGlassNavItem> _glassItems(bool showDot) => [
-    const LiquidGlassNavItem(
-      icon: Icons.receipt_long_outlined,
-      selectedIcon: Icons.receipt_long,
-      label: '明细',
-    ),
-    const LiquidGlassNavItem(
-      icon: Icons.account_balance_wallet_outlined,
-      selectedIcon: Icons.account_balance_wallet,
-      label: '资产',
-    ),
-    const LiquidGlassNavItem(
-      icon: Icons.pie_chart_outline,
-      selectedIcon: Icons.pie_chart,
-      label: '统计',
-    ),
-    LiquidGlassNavItem(
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person,
-      label: '我的',
-      showDot: showDot,
-    ),
+  /// 悬浮胶囊的图标项。[showDot] 只影响「我的」项；[XpDotOverlay] 不改变
+  /// 图标测量尺寸，不影响胶囊几何。
+  List<GlassTab> _glassTabs(bool showDot) => [
+    for (var i = 0; i < _labels.length; i++)
+      GlassTab(
+        icon: XpDotOverlay(
+          show: showDot && i == _mineTabIndex,
+          child: Icon(_icons[i]),
+        ),
+        activeIcon: XpDotOverlay(
+          show: showDot && i == _mineTabIndex,
+          child: Icon(_selectedIcons[i]),
+        ),
+        label: _labels[i],
+      ),
   ];
-
-  double get _stripHeight =>
-      _stripTopPad +
-      _barHeight +
-      _barBottomMargin +
-      MediaQuery.paddingOf(context).bottom;
 
   /// 切换主导航 tab；进入统计页(index 2)时重置 AI 悬浮按钮高度位置。
   void _selectTab(int i) {
@@ -203,7 +176,6 @@ class MainShellState extends ConsumerState<MainShell> {
   /// 窄屏：悬浮胶囊（玻璃或磨砂）或原来的横条导航栏。
   Widget _buildNarrow({
     required GlassNavStyle navStyle,
-    required bool glassEnabled,
     required bool classicFrosted,
     required bool showDot,
   }) {
@@ -213,35 +185,31 @@ class MainShellState extends ConsumerState<MainShell> {
       // 悬浮胶囊与磨砂横条都覆盖在内容之上；Scaffold 会把底部栏高度注入
       // body 的 MediaQuery.padding.bottom，页面现有的底部安全距会自动生效。
       extendBody: floating || classicFrosted,
-      body: floating && glassEnabled
-          // 捕获层只给折射着色器用；磨砂胶囊直接 BackdropFilter 即可。
-          ? GlassCaptureHost(
-              controller: _capture,
-              stripHeight: _stripHeight,
-              child: body,
-            )
-          : body,
+      body: body,
       bottomNavigationBar: floating
-          ? _buildGlassNav(showDot)
+          ? _buildPackageNav(showDot)
           : _buildClassicNav(frosted: classicFrosted, showDot: showDot),
       floatingActionButton: _index == 0 ? _buildFab() : null,
     );
   }
 
-  /// 悬浮胶囊：液态玻璃开时是折射玻璃，关时由 [LiquidGlassNavBar] 退化为
-  /// 同形态的磨砂胶囊（不再换成横条栏，见类注释）。
-  /// 只订阅玻璃配置，拖滑块时只重建这颗子树。
-  Widget _buildGlassNav(bool showDot) {
+  /// 悬浮胶囊：直接使用 liquid_glass_widgets 的 [GlassTabBar.bottom]。
+  /// 液态玻璃开 = premium 折射玻璃，并叠加用户在「导航栏样式」里调的五项
+  /// 材质参数；关 = 同一个 bar 的 minimal 基础档，五项参数不生效。
+  Widget _buildPackageNav(bool showDot) {
     return Consumer(
       builder: (context, ref, _) {
         final config = ref.watch(liquidGlassProvider);
-        return LiquidGlassNavBar(
-          config: config,
-          index: _index,
-          onIndexChanged: _selectTab,
-          items: _glassItems(showDot),
-          capture: _capture,
+        final quality = glassQualityFor(config.enabled);
+        final bar = GlassTabBar.bottom(
+          tabs: _glassTabs(showDot),
+          selectedIndex: _index,
+          onTabSelected: _selectTab,
+          quality: quality,
+          backgroundQuality: quality,
+          settings: config.enabled ? navGlassSettings(context, config) : null,
         );
+        return SafeArea(top: false, child: bar);
       },
     );
   }
@@ -277,16 +245,9 @@ class MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    // 捕获图里没有页面背景（背景画在 body 之外），用当前主题的页面背景填底，
-    // 这样玻璃在空背景上也和页面同色，不会变成一块白。
-    _capture.backgroundColor =
-        ref.watch(themeProvider).current.background ?? const Color(0xFFF7F8F6);
-    // 只订阅导航栏相关项：滑块/参数变化不会重建四个页面。
+    // 只订阅导航栏相关项：其他组件开关变化不会重建四个页面。
     final navStyle = ref.watch(
       liquidGlassProvider.select((config) => config.navStyle),
-    );
-    final glassEnabled = ref.watch(
-      liquidGlassProvider.select((config) => config.enabled),
     );
     final classicFrosted = ref.watch(
       frostedGlassProvider.select((state) => state.barsOn),
@@ -303,7 +264,6 @@ class MainShellState extends ConsumerState<MainShell> {
             ? _buildWide(showDot: hasUnread)
             : _buildNarrow(
                 navStyle: navStyle,
-                glassEnabled: glassEnabled,
                 classicFrosted: classicFrosted,
                 showDot: hasUnread,
               );

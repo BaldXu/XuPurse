@@ -16,8 +16,8 @@ import 'nav_bar_style_page.dart';
 /// 液态玻璃总入口：按组件分别开关玻璃效果。
 ///
 /// 每个开关只有两档语义——开 = 最高档（premium 真折射 + 色散），
-/// 关 = 最低档（minimal 纯磨砂模糊，不跑着色器）。导航栏的材质、曲面、
-/// 液滴等细项收在「导航栏样式」二级页里。
+/// 关 = 最低档（minimal 纯磨砂模糊，不跑着色器）。导航栏形态与预览
+/// 收在「导航栏样式」二级页里（悬浮导航栏由 liquid_glass_widgets 提供）。
 class LiquidGlassSettingsPage extends ConsumerStatefulWidget {
   const LiquidGlassSettingsPage({super.key});
 
@@ -124,7 +124,7 @@ class _LiquidGlassSettingsPageState
             child: XpParamRow(
               label: '导航栏样式',
               subtitle: config.navStyle == GlassNavStyle.floating
-                  ? '悬浮胶囊 · 材质、曲面与液滴参数'
+                  ? '悬浮胶囊 · liquid_glass_widgets GlassTabBar'
                   : '横条导航栏 · 不叠加液态玻璃',
               leadingIcon: Icons.dock_outlined,
               accent: XpAccent.navStyle,

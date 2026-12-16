@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 /// 底部导航栏的形态。
@@ -13,26 +15,47 @@ enum GlassNavStyle {
   final String label;
 }
 
+/// 悬浮导航栏的玻璃质感：对应 `liquid_glass_widgets` 的磨砂（默认 iOS 27
+/// 材质）与清透（`LiquidGlassSettings.clear`）两种预设。
+enum NavGlassMaterial {
+  /// 磨砂玻璃：带白雾与 frost 的默认 iOS 27 玻璃。
+  frosted('磨砂玻璃'),
+
+  /// 清透玻璃：无 frost、bodyMode clear、偏折射的清澈玻璃。
+  clear('清透玻璃');
+
+  const NavGlassMaterial(this.label);
+
+  final String label;
+}
+
 /// 液态玻璃的统一配置（全局单份，持久化到 SharedPreferences）。
+///
+/// 悬浮导航栏现在由 `liquid_glass_widgets` 的 `GlassTabBar.bottom` 渲染，
+/// [navBlur] / [navChromaticAberration] / [navLightAngle] /
+/// [navRefractiveIndex] / [navWhiten] 是映射到该组件 `LiquidGlassSettings`
+/// 的五个用户可调参数，只在导航栏液态玻璃开启时生效。
+///
+/// 保留下来的材质参数（[blur]、[tint]、[refraction] 等）仍供顶部标题栏
+/// 与卡片的玻璃表面使用。
 @immutable
 class GlassConfig {
   const GlassConfig({
     this.enabled = true,
     this.navStyle = GlassNavStyle.floating,
+    this.navGlassMaterial = NavGlassMaterial.frosted,
+    this.navBlur = 0.6,
+    this.navChromaticAberration = 0.0,
+    this.navLightAngle = math.pi / 2,
+    this.navRefractiveIndex = 1.24,
+    this.navWhiten = 0.0,
     this.blur = 30,
     this.tint = 0.08,
     this.refraction = 0.50,
     this.dispersion = 0.25,
-    this.lensRefraction = 0.90,
-    this.lensDispersion = 0.35,
-    this.lensHighlight = 0.60,
-    this.lens = true,
-    this.deform = 0.60,
     this.surfaceProfile = 0,
     this.surfaceReflection = 0.55,
     this.reflectionRange = 0.55,
-    this.spring = 1.0,
-    this.haptics = true,
     this.appBarGlass = false,
     this.cardGlass = false,
     this.switchGlass = true,
@@ -50,11 +73,29 @@ class GlassConfig {
   /// 用户可见的色散强度是 0..1，代码层实际上限是 200%。
   static const double dispersionCap = 2.0;
 
-  /// 边缘高光固定值（调节项已从设置页移除）。
+  /// 边缘高光固定值。
   static const double edgeHighlight = 0.70;
 
   final bool enabled;
   final GlassNavStyle navStyle;
+
+  /// 导航栏玻璃质感：磨砂 / 清透。
+  final NavGlassMaterial navGlassMaterial;
+
+  /// 导航栏玻璃的模糊半径（映射 `LiquidGlassSettings.blur`）。
+  final double navBlur;
+
+  /// 导航栏玻璃的色差程度（映射 `LiquidGlassSettings.chromaticAberration`）。
+  final double navChromaticAberration;
+
+  /// 导航栏玻璃的光照角度，弧度（映射 `LiquidGlassSettings.lightAngle`）。
+  final double navLightAngle;
+
+  /// 导航栏玻璃的折射率（映射 `LiquidGlassSettings.refractiveIndex`）。
+  final double navRefractiveIndex;
+
+  /// 导航栏玻璃的偏白程度（映射 `LiquidGlassSettings.whitenStrength`）。
+  final double navWhiten;
 
   /// 背景模糊半径（dp）。
   final double blur;
@@ -68,41 +109,14 @@ class GlassConfig {
   /// 色散强度（用户可见 0..1，代码层按 [dispersionCap] 放大）。
   final double dispersion;
 
-  /// 液滴（选中镜片）的折射强度（用户可见 0..1）。
-  final double lensRefraction;
-
-  /// 液滴的色散强度（用户可见 0..1）。
-  final double lensDispersion;
-
-  /// 液滴的边缘高光强度。
-  final double lensHighlight;
-
-  /// 是否绘制选中镜片。
-  final bool lens;
-
-  /// 镜片拉伸/挤压幅度（0 = 刚体）。
-  final double deform;
-
   /// 球体受平面挤压的程度（0..100）。
-  ///
-  /// 0 = 原始圆弧；数值越大，中央平坦区越大，过渡带按弹性球体受压的
-  /// 轮廓重新计算（曲率连续、曲率集中到最外缘的圆角唇边）。只改变曲面
-  /// 形状，不改变折射强度上限。
   final double surfaceProfile;
 
   /// 表面反射强度（0..1）。
-  ///
-  /// 与曲面轮廓共用同一套斜面数据：圆弧档反射带较宽，平顶档收在边缘。
   final double surfaceReflection;
 
   /// 表面反射范围（0..1）：越大反射越往平台内侧铺开。
   final double reflectionRange;
-
-  /// 弹簧刚度倍率（0.6..1.6）。
-  final double spring;
-
-  /// 跨 tab 时是否触感反馈。
-  final bool haptics;
 
   /// 顶部标题栏是否使用液态玻璃。
   final bool appBarGlass;
@@ -128,29 +142,22 @@ class GlassConfig {
   /// 底栏/标题栏的实际色散强度（0..2）。
   double get dispersionStrength => dispersion * dispersionCap;
 
-  /// 液滴的实际折射强度（0..1.5）。
-  double get lensRefractionStrength => lensRefraction * refractionCap;
-
-  /// 液滴的实际色散强度（0..2）。
-  double get lensDispersionStrength => lensDispersion * dispersionCap;
-
   GlassConfig copyWith({
     bool? enabled,
     GlassNavStyle? navStyle,
+    NavGlassMaterial? navGlassMaterial,
+    double? navBlur,
+    double? navChromaticAberration,
+    double? navLightAngle,
+    double? navRefractiveIndex,
+    double? navWhiten,
     double? blur,
     double? tint,
     double? refraction,
     double? dispersion,
-    double? lensRefraction,
-    double? lensDispersion,
-    double? lensHighlight,
-    bool? lens,
-    double? deform,
     double? surfaceProfile,
     double? surfaceReflection,
     double? reflectionRange,
-    double? spring,
-    bool? haptics,
     bool? appBarGlass,
     bool? cardGlass,
     bool? switchGlass,
@@ -161,20 +168,20 @@ class GlassConfig {
     return GlassConfig(
       enabled: enabled ?? this.enabled,
       navStyle: navStyle ?? this.navStyle,
+      navGlassMaterial: navGlassMaterial ?? this.navGlassMaterial,
+      navBlur: navBlur ?? this.navBlur,
+      navChromaticAberration:
+          navChromaticAberration ?? this.navChromaticAberration,
+      navLightAngle: navLightAngle ?? this.navLightAngle,
+      navRefractiveIndex: navRefractiveIndex ?? this.navRefractiveIndex,
+      navWhiten: navWhiten ?? this.navWhiten,
       blur: blur ?? this.blur,
       tint: tint ?? this.tint,
       refraction: refraction ?? this.refraction,
       dispersion: dispersion ?? this.dispersion,
-      lensRefraction: lensRefraction ?? this.lensRefraction,
-      lensDispersion: lensDispersion ?? this.lensDispersion,
-      lensHighlight: lensHighlight ?? this.lensHighlight,
-      lens: lens ?? this.lens,
-      deform: deform ?? this.deform,
       surfaceProfile: surfaceProfile ?? this.surfaceProfile,
       surfaceReflection: surfaceReflection ?? this.surfaceReflection,
       reflectionRange: reflectionRange ?? this.reflectionRange,
-      spring: spring ?? this.spring,
-      haptics: haptics ?? this.haptics,
       appBarGlass: appBarGlass ?? this.appBarGlass,
       cardGlass: cardGlass ?? this.cardGlass,
       switchGlass: switchGlass ?? this.switchGlass,
@@ -187,20 +194,19 @@ class GlassConfig {
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     'navStyle': navStyle.name,
+    'navGlassMaterial': navGlassMaterial.name,
+    'navBlur': navBlur,
+    'navChromaticAberration': navChromaticAberration,
+    'navLightAngle': navLightAngle,
+    'navRefractiveIndex': navRefractiveIndex,
+    'navWhiten': navWhiten,
     'blur': blur,
     'tint': tint,
     'refraction': refraction,
     'dispersion': dispersion,
-    'lensRefraction': lensRefraction,
-    'lensDispersion': lensDispersion,
-    'lensHighlight': lensHighlight,
-    'lens': lens,
-    'deform': deform,
     'surfaceProfile': surfaceProfile,
     'surfaceReflection': surfaceReflection,
     'reflectionRange': reflectionRange,
-    'spring': spring,
-    'haptics': haptics,
     'appBarGlass': appBarGlass,
     'cardGlass': cardGlass,
     'switchGlass': switchGlass,
@@ -221,26 +227,30 @@ class GlassConfig {
         (item) => item.name == json['navStyle'],
         orElse: () => defaults.navStyle,
       ),
+      navGlassMaterial: NavGlassMaterial.values.firstWhere(
+        (item) => item.name == json['navGlassMaterial'],
+        orElse: () => defaults.navGlassMaterial,
+      ),
+      navBlur: number('navBlur', defaults.navBlur).clamp(0, 8),
+      navChromaticAberration: number(
+        'navChromaticAberration',
+        defaults.navChromaticAberration,
+      ).clamp(0, 0.1),
+      navLightAngle: number(
+        'navLightAngle',
+        defaults.navLightAngle,
+      ).clamp(0, math.pi * 2),
+      navRefractiveIndex: number(
+        'navRefractiveIndex',
+        defaults.navRefractiveIndex,
+      ).clamp(1.0, 2.0),
+      navWhiten: number('navWhiten', defaults.navWhiten).clamp(0, 1),
       blur: number('blur', defaults.blur).clamp(0, 40),
       tint: number('tint', defaults.tint).clamp(0, 0.6),
       // 旧版本存过 0..2 的「加强档」；UI 已改回 0..1，
       // 读取时统一收回 0..1，强度上限由代码层倍率负责。
       refraction: number('refraction', defaults.refraction).clamp(0, 1),
       dispersion: number('dispersion', defaults.dispersion).clamp(0, 1),
-      lensRefraction: number(
-        'lensRefraction',
-        defaults.lensRefraction,
-      ).clamp(0, 1),
-      lensDispersion: number(
-        'lensDispersion',
-        defaults.lensDispersion,
-      ).clamp(0, 1),
-      lensHighlight: number(
-        'lensHighlight',
-        defaults.lensHighlight,
-      ).clamp(0, 1),
-      lens: json['lens'] as bool? ?? defaults.lens,
-      deform: number('deform', defaults.deform).clamp(0, 1),
       surfaceProfile: number(
         'surfaceProfile',
         defaults.surfaceProfile,
@@ -253,8 +263,6 @@ class GlassConfig {
         'reflectionRange',
         defaults.reflectionRange,
       ).clamp(0, 1),
-      spring: number('spring', defaults.spring).clamp(0.6, 1.6),
-      haptics: json['haptics'] as bool? ?? defaults.haptics,
       appBarGlass: json['appBarGlass'] as bool? ?? defaults.appBarGlass,
       cardGlass: json['cardGlass'] as bool? ?? defaults.cardGlass,
       switchGlass: json['switchGlass'] as bool? ?? defaults.switchGlass,
@@ -270,20 +278,19 @@ class GlassConfig {
       other is GlassConfig &&
       other.enabled == enabled &&
       other.navStyle == navStyle &&
+      other.navGlassMaterial == navGlassMaterial &&
+      other.navBlur == navBlur &&
+      other.navChromaticAberration == navChromaticAberration &&
+      other.navLightAngle == navLightAngle &&
+      other.navRefractiveIndex == navRefractiveIndex &&
+      other.navWhiten == navWhiten &&
       other.blur == blur &&
       other.tint == tint &&
       other.refraction == refraction &&
       other.dispersion == dispersion &&
-      other.lensRefraction == lensRefraction &&
-      other.lensDispersion == lensDispersion &&
-      other.lensHighlight == lensHighlight &&
-      other.lens == lens &&
-      other.deform == deform &&
       other.surfaceProfile == surfaceProfile &&
       other.surfaceReflection == surfaceReflection &&
       other.reflectionRange == reflectionRange &&
-      other.spring == spring &&
-      other.haptics == haptics &&
       other.appBarGlass == appBarGlass &&
       other.cardGlass == cardGlass &&
       other.switchGlass == switchGlass &&
@@ -295,20 +302,19 @@ class GlassConfig {
   int get hashCode => Object.hashAll([
     enabled,
     navStyle,
+    navGlassMaterial,
+    navBlur,
+    navChromaticAberration,
+    navLightAngle,
+    navRefractiveIndex,
+    navWhiten,
     blur,
     tint,
     refraction,
     dispersion,
-    lensRefraction,
-    lensDispersion,
-    lensHighlight,
-    lens,
-    deform,
     surfaceProfile,
     surfaceReflection,
     reflectionRange,
-    spring,
-    haptics,
     appBarGlass,
     cardGlass,
     switchGlass,
