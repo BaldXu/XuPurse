@@ -350,11 +350,11 @@ class _ProfileCard extends ConsumerWidget {
               clipBehavior: Clip.none,
               children: [
                 _HaloRing(
-                  diameter: 94,
+                  diameter: 102,
                   color: primary.withValues(alpha: dark ? 0.12 : 0.06),
                 ),
                 _HaloRing(
-                  diameter: 108,
+                  diameter: 120,
                   color: primary.withValues(alpha: dark ? 0.20 : 0.10),
                 ),
                 Container(
@@ -371,7 +371,7 @@ class _ProfileCard extends ConsumerWidget {
                     boxShadow: [
                       BoxShadow(
                         color: primary.withValues(alpha: dark ? 0.32 : 0.20),
-                        blurRadius: 24,
+                        blurRadius: 30,
                         offset: const Offset(0, 8),
                       ),
                     ],
