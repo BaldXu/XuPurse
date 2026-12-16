@@ -199,14 +199,24 @@ MappedImport mapQianjiToXuPurse(
   var billsWithoutAccount = 0;
 
   for (final qianjiBill in data.bills) {
-    final billid = asInt(qianjiBill['billid']);
-    if (billid == null || billid == 0) continue;
+    // billid 是 19 位毫秒级 ID（epochMs*1e6+随机），超过 JS 安全整数；
+    // Web 端 sqlite3 WASM 以 BigInt 返回，必须按原始文本做幂等 key，
+    // 不能走 asInt 再拼字符串（会丢低位，极端情况下撞 key）。
+    final billId = asIdString(qianjiBill['billid']);
+    if (billId.isEmpty || billId == '0') continue;
     final type = asInt(qianjiBill['type']) ?? 0;
-    final sourceId = '$billid';
+    final sourceId = billId;
     final billExists = idMapper.find('bill', sourceId) != null;
     final id = idMapper.getOrCreateSync('bill', sourceId, genId);
     final isNew = !billExists;
-    final sharedExtra = <String, Object?>{'qianjiBillId': billid};
+    // 原生端保持历史 extra 形状（int）；Web 端超大整数转 int 会变形，
+    // 此时落字符串，避免 jsonEncode 拿到 BigInt 直接抛错。
+    final billIdValue = int.tryParse(billId);
+    final sharedExtra = <String, Object?>{
+      'qianjiBillId': billIdValue != null && '$billIdValue' == billId
+          ? billIdValue
+          : billId,
+    };
 
     switch (type) {
       case 0: // 支出
@@ -259,7 +269,7 @@ MappedImport mapQianjiToXuPurse(
           '${asInt(qianjiBill['targetid']) ?? -1}',
         );
         if (fromAccountId == null || toAccountId == null) {
-          warnings.add('转账账单 $billid 账户缺失，已跳过');
+          warnings.add('转账账单 $billId 账户缺失，已跳过');
           stats.addCreated('skipped');
           continue;
         }
@@ -334,13 +344,13 @@ MappedImport mapQianjiToXuPurse(
             ),
           );
         } else {
-          warnings.add('债权债务账单 $billid 账户缺失，已跳过');
+          warnings.add('债权债务账单 $billId 账户缺失，已跳过');
           stats.addCreated('skipped');
           continue;
         }
         break;
       default:
-        warnings.add('未知账单类型 $type，账单 $billid 已跳过');
+        warnings.add('未知账单类型 $type，账单 $billId 已跳过');
         stats.addCreated('skipped');
         continue;
     }

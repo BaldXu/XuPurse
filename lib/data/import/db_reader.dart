@@ -30,6 +30,9 @@ List<Map<String, Object?>> queryRows(CommonDatabase db, String sql) {
 
 int? asInt(Object? v) => switch (v) {
   int i => i,
+  // sqlite3 WASM 对超出 JS 安全整数（2^53）的 INTEGER 返回 BigInt（钱迹 billid
+  // 是 19 位毫秒级 ID），不处理会导致 asInt 返回 null 把账单整条跳过。
+  BigInt b => b.toInt(),
   double d => d.round(),
   String s => int.tryParse(s.trim()),
   _ => null,
@@ -37,9 +40,21 @@ int? asInt(Object? v) => switch (v) {
 
 double? asDouble(Object? v) => switch (v) {
   int i => i.toDouble(),
+  BigInt b => b.toDouble(),
   double d => d,
   String s => double.tryParse(s.trim()),
   _ => null,
+};
+
+/// 大整数 ID 的精确十进制文本（幂等映射 key 用）。
+///
+/// 先转 int 再拼字符串在 Web 上会丢低位（JS number 只有 2^53 精度），这里对
+/// BigInt / 字符串原样保留；无有效值返回空串。
+String asIdString(Object? v) => switch (v) {
+  int i => '$i',
+  BigInt b => b.toString(),
+  String s => s.trim(),
+  _ => '',
 };
 
 String asString(Object? v) => v?.toString() ?? '';

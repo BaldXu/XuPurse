@@ -76,3 +76,4 @@ backups/
 # 仓库只保留 fonts/PlusJakartaSans-OFL.txt（许可文本本身）。
 fonts/*.ttf
 /android/.kotlin
+/材料
