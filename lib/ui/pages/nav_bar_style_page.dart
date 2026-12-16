@@ -150,7 +150,9 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
                     min: 0,
                     max: 8,
                     divisions: 80,
-                    valueText: config.navBlur.toStringAsFixed(1),
+                    // 展示换算成滑块区间的百分比（0~100%），底层参数值不变。
+                    valueText:
+                        '${((config.navBlur / 8) * 100).round().clamp(0, 100)}%',
                     onChanged: (value) =>
                         update(config.copyWith(navBlur: value)),
                   ),
@@ -160,7 +162,8 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
                     min: 0,
                     max: 0.1,
                     divisions: 100,
-                    valueText: config.navChromaticAberration.toStringAsFixed(3),
+                    valueText:
+                        '${((config.navChromaticAberration / 0.1) * 100).round().clamp(0, 100)}%',
                     onChanged: (value) =>
                         update(config.copyWith(navChromaticAberration: value)),
                   ),
@@ -181,7 +184,8 @@ class _NavBarStylePageState extends ConsumerState<NavBarStylePage>
                     min: 1.0,
                     max: 2.0,
                     divisions: 100,
-                    valueText: config.navRefractiveIndex.toStringAsFixed(2),
+                    valueText:
+                        '${((config.navRefractiveIndex - 1.0) * 100).round().clamp(0, 100)}%',
                     onChanged: (value) =>
                         update(config.copyWith(navRefractiveIndex: value)),
                   ),

@@ -431,6 +431,8 @@ ThemeData _buildAppTheme(
       isDense: true,
     ),
     dialogTheme: DialogThemeData(
+      // 主题若配置了弹窗背景色（默认主题浅色为纯白），弹窗同步使用该色。
+      backgroundColor: theme.sheetColor,
       shape: XpShape.smooth(borderRadius: BorderRadius.circular(XpRadius.l)),
     ),
     bottomSheetTheme: BottomSheetThemeData(

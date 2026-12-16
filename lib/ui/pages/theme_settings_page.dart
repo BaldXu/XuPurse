@@ -118,7 +118,7 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
     }
     // 1. 切回进入时的主题（先切走，新建主题不再「当前」才能删除）
     notifier.selectSilent(_enteredId);
-    // 1.5 还原默认主题的颜色状态（默认/深色/跟随系统）
+    // 1.5 还原默认主题的颜色状态（跟随系统/浅色/深色）
     notifier.setBrightnessModeSilent(_enteredBrightness);
     // 2. 删除本会话新建的主题（不在进入时快照里的）
     for (final t in ref.read(themeProvider).userThemes.toList()) {
@@ -713,10 +713,10 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
 
   // ── 颜色切换（仅默认主题） ────────────────────────────────────
 
-  /// 默认主题的颜色状态：默认（浅色）/ 深色 / 跟随系统。
+  /// 默认主题的颜色状态：跟随系统（默认）/ 浅色 / 深色。
   ///
   /// 暗色已并入默认主题——不再有单独的「暗色」主题卡；这里选「深色」就是
-  /// 原来那套暗色外观。选「跟随系统」时 App 会监听手机深色模式实时切换。
+  /// 原来那套暗色外观。默认「跟随系统」时 App 会监听手机深色模式实时切换。
   Widget _buildBrightnessSection() {
     final scheme = Theme.of(context).colorScheme;
     final mode = ref.watch(themeProvider).brightnessMode;

@@ -45,9 +45,9 @@ class GlassConfig {
     this.navStyle = GlassNavStyle.floating,
     this.navGlassMaterial = NavGlassMaterial.frosted,
     this.navBlur = 0.6,
-    this.navChromaticAberration = 0.0,
+    this.navChromaticAberration = 0.1, // 拉满（滑块上限）
     this.navLightAngle = math.pi / 2,
-    this.navRefractiveIndex = 1.24,
+    this.navRefractiveIndex = 2.0, // 拉满（滑块上限）
     this.navWhiten = 0.0,
     this.blur = 30,
     this.tint = 0.08,

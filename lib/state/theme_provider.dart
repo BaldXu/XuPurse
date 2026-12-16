@@ -194,17 +194,20 @@ class AppTheme {
 }
 
 /// 暗色主题预设(独立于用户自定义体系;系统暗色开关即切换到它)。
-/// 克莱因蓝暗色变体:fromSeed 暗色派生自动提亮 primary、中性色带蓝灰调
-/// (深灰蓝背景),避免纯黑背景,符合设计稿要求。
+/// fromSeed 暗色派生自动提亮 primary、中性色带蓝灰调(深灰蓝背景),
+/// 避免纯黑背景,符合设计稿要求；卡片样式/圆角与默认主题浅色保持一致。
 const darkThemePreset = AppTheme(
   id: 'preset_dark',
   name: '暗色',
   seedColor: Color(0xFF002FA7),
+  cardStyle: XpCardStyle.elevated,
+  cardRadius: 21,
   isDark: true,
 );
 
-/// 内置预设主题（不可删除）：唯一预设「默认主题」，色值对齐 design_tokens §4.1
-/// （页面背景 #F7F8F6 + 白色卡片 + 克莱因蓝主题色）。
+/// 内置预设主题（不可删除）：唯一预设「默认主题」。
+/// 浅色模式配色：主题色 #5E91FB、页面背景 #EDEDED、卡片/弹窗纯白；
+/// 浅色与深色统一使用浮起卡片样式 + 21 圆角。
 ///
 /// 命名说明：它同时是「默认主题」和「暗色主题」的浅色形态——暗色不再是独立可选
 /// 预设，而是同一套默认主题的一种颜色状态（见 [ThemeBrightnessMode]）。
@@ -212,23 +215,26 @@ const presetThemes = <AppTheme>[
   AppTheme(
     id: 'preset_klein',
     name: '默认主题',
-    seedColor: Color(0xFF002FA7),
-    background: Color(0xFFF7F8F6), // 页面背景（designDirection §4.1）
+    seedColor: Color(0xFF5E91FB),
+    background: Color(0xFFEDEDED), // 页面背景
     cardColor: Color(0xFFFFFFFF), // 白色卡片背景
+    sheetColor: Color(0xFFFFFFFF), // 白色弹窗背景
+    cardStyle: XpCardStyle.elevated,
+    cardRadius: 21,
   ),
 ];
 
 /// 默认主题的「颜色切换」三种状态。
 ///
-/// - [light]：始终浅色（默认，= 原来的克莱因蓝预设）
-/// - [dark]：始终深色（= 原来的暗色预设）
-/// - [system]：跟随手机深色模式自动切换
+/// - [system]：跟随系统（默认）
+/// - [light]：始终浅色
+/// - [dark]：始终深色
 ///
 /// 只对默认主题有意义；用户自建主题沿用「浅色设计 + 系统深色时切暗色」的旧行为。
 enum ThemeBrightnessMode {
-  light('默认'),
-  dark('深色'),
-  system('跟随系统');
+  system('跟随系统'),
+  light('浅色'),
+  dark('深色');
 
   const ThemeBrightnessMode(this.label);
 
@@ -237,7 +243,7 @@ enum ThemeBrightnessMode {
   static ThemeBrightnessMode fromName(String? name) =>
       ThemeBrightnessMode.values.firstWhere(
         (e) => e.name == name,
-        orElse: () => ThemeBrightnessMode.light,
+        orElse: () => ThemeBrightnessMode.system,
       );
 }
 
@@ -246,13 +252,13 @@ class ThemeState {
   const ThemeState({
     required this.currentId,
     required this.userThemes,
-    this.brightnessMode = ThemeBrightnessMode.light,
+    this.brightnessMode = ThemeBrightnessMode.system,
   });
 
   final String currentId;
   final List<AppTheme> userThemes;
 
-  /// 默认主题的颜色状态（默认/深色/跟随系统）。
+  /// 默认主题的颜色状态（跟随系统/浅色/深色）。
   final ThemeBrightnessMode brightnessMode;
 
   /// 全部可选主题（默认主题 + 用户自建；暗色已并入默认主题，不再单列）。
@@ -303,7 +309,7 @@ class _BrightnessObserver with WidgetsBindingObserver {
 
 /// 当前生效的亮度。
 ///
-/// - 默认主题：由「颜色切换」决定（默认/深色/跟随系统）；
+/// - 默认主题：由「颜色切换」决定（跟随系统/浅色/深色）；
 /// - 用户自建主题：沿用旧行为——浅色设计，系统深色时切到暗色主题。
 final resolvedBrightnessProvider = Provider<Brightness>((ref) {
   final state = ref.watch(themeProvider);

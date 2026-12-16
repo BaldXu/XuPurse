@@ -233,7 +233,7 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
   @override
   Widget build(BuildContext context) {
     final themeState = ref.watch(themeProvider);
-    // 主题亮度：默认主题由「颜色切换」决定（默认/深色/跟随系统）；
+    // 主题亮度：默认主题由「颜色切换」决定（跟随系统/浅色/深色）；
     // 用户自建主题沿用「浅色设计 + 系统深色时切暗色」的旧行为(ThemeMode.system)。
     final current = themeState.current;
     final themeMode = current.isPreset

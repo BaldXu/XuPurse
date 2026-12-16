@@ -91,9 +91,10 @@ void main() {
     expect(find.text('复制为自定义主题'), findsOneWidget);
 
     await ensureVisible(tester, find.text('页面背景色'));
-    // 克莱因蓝预设：页面背景 #F7F8F6、卡片 #FFFFFF 直接展示，无需重新配置
-    expect(find.text('#F7F8F6'), findsOneWidget);
-    expect(find.text('#FFFFFF'), findsOneWidget);
+    // 默认主题预设：页面背景 #EDEDED、卡片背景 #FFFFFF、弹窗背景 #FFFFFF
+    // 直接展示，无需重新配置
+    expect(find.text('#EDEDED'), findsOneWidget);
+    expect(find.text('#FFFFFF'), findsNWidgets(2));
     // 颜色行带锁，只读不可点
     expect(find.byIcon(Icons.lock_outline), findsWidgets);
   });
@@ -179,7 +180,7 @@ void main() {
     expect(state.userThemes.single.name, '克莱因蓝 副本');
     expect(state.current.id, state.userThemes.single.id, reason: '复制后自动应用');
     // 副本保留预设配色
-    expect(state.current.background, const Color(0xFFF7F8F6));
+    expect(state.current.background, const Color(0xFFEDEDED));
   });
 
   testWidgets('长按用户自建主题出现减号，确认后删除；内置预设长按不出现', (tester) async {
