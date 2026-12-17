@@ -17,6 +17,7 @@ import 'state/auto_capture_provider.dart';
 import 'state/activity_provider.dart';
 import 'state/amount_privacy_provider.dart';
 import 'state/backup_reminder_provider.dart';
+import 'state/bookkeeping_simple_mode_provider.dart';
 import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
@@ -61,6 +62,7 @@ Future<void> main() async {
   await IconAccentModeNotifier.init();
   await KeyboardHapticNotifier.init();
   await InstantOpenNotifier.init();
+  await BookkeepingSimpleModeNotifier.init();
   await LocationPrecisionNotifier.init();
   // 屏幕方向：默认锁定竖屏，用户开启「跟随系统设置旋转」后放行旋转。
   await ScreenRotationNotifier.init();

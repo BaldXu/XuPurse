@@ -86,10 +86,6 @@ class CalculatorView extends StatelessWidget {
   final GestureDragEndCallback? onDragEnd;
   final VoidCallback? onDragCancel;
 
-  void _applyEquals(BuildContext context) {
-    if (!controller.applyEquals()) showXpSnack(context, '算式无效');
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -106,7 +102,6 @@ class CalculatorView extends StatelessWidget {
       builder: (context, constraints) {
         final h = constraints.maxHeight;
         final compact = h < 500;
-        final gap = compact ? 7.0 : CalculatorLayout.gap;
         final bottomPadding = compact ? 8.0 : CalculatorLayout.bottomPadding;
         final amountHeight = isFullscreen
             ? (h * 0.16).clamp(80.0, 120.0).toDouble()
@@ -128,7 +123,7 @@ class CalculatorView extends StatelessWidget {
               ],
             ),
             child: Material(
-              color: scheme.surfaceContainerLowest,
+              color: xpCardSurfaceColor(theme),
               surfaceTintColor: Colors.transparent,
               shape: panelShape,
               clipBehavior: Clip.antiAlias,
@@ -147,11 +142,12 @@ class CalculatorView extends StatelessWidget {
                         CalculatorLayout.horizontalPadding,
                         bottomPadding,
                       ),
-                      child: _buildKeypad(
-                        context,
-                        scheme: scheme,
-                        gap: gap,
+                      child: CalculatorKeypad(
+                        controller: controller,
+                        haptic: haptic,
+                        onConfirm: onConfirm,
                         compact: compact,
+                        isFullscreen: isFullscreen,
                       ),
                     ),
                   ),
@@ -311,14 +307,46 @@ class CalculatorView extends StatelessWidget {
       },
     );
   }
+}
 
-  Widget _buildKeypad(
-    BuildContext context, {
-    required ColorScheme scheme,
-    required double gap,
-    required bool compact,
-  }) {
+/// 计算器键盘（4 列 × 5 行按键）。
+///
+/// [CalculatorView]（悬浮/全屏计算器）与记账页简约模式（常驻键盘）共用同一套
+/// 按键布局、配色与按压反馈，避免两套键盘视觉漂移。
+class CalculatorKeypad extends StatelessWidget {
+  const CalculatorKeypad({
+    super.key,
+    required this.controller,
+    required this.haptic,
+    required this.onConfirm,
+    this.confirmLabel = '确认',
+    this.saveAtEnd = false,
+    this.compact = false,
+    this.isFullscreen = false,
+  });
+
+  final AmountKeyboardController controller;
+  final bool haptic;
+  final VoidCallback onConfirm;
+
+  /// 确认键文案（标准计算器为「确认」，简约模式为「保存」）。
+  final String confirmLabel;
+
+  /// true：确认键放在右下角；false：保持原布局（确认第三列、`=` 最右）。
+  final bool saveAtEnd;
+
+  final bool compact;
+  final bool isFullscreen;
+
+  void _applyEquals(BuildContext context) {
+    if (!controller.applyEquals()) showXpSnack(context, '算式无效');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final gap = compact ? 7.0 : CalculatorLayout.gap;
     final dark = theme.brightness == Brightness.dark;
     final textTheme = theme.textTheme;
     final titleLarge = textTheme.titleLarge;
@@ -371,14 +399,17 @@ class CalculatorView extends StatelessWidget {
     final functionBg = scheme.surfaceContainerHighest.withValues(
       alpha: dark ? 0.58 : 0.68,
     );
+    // 键盘面板表面色与卡片一致；运算符/确认键的浅色底在同一表面色上合成，
+    // 避免换成卡色后按键底块与面板出现色差。
+    final panelSurface = xpCardSurfaceColor(theme);
     final operatorBg = Color.alphaBlend(
       scheme.primary.withValues(alpha: dark ? 0.22 : 0.11),
-      scheme.surfaceContainerLowest,
+      panelSurface,
     );
     final deleteBg = scheme.errorContainer.withValues(alpha: 0.82);
     final confirmBg = Color.alphaBlend(
       XpSemanticColors.income.withValues(alpha: dark ? 0.24 : 0.15),
-      scheme.surfaceContainerLowest,
+      panelSurface,
     );
 
     void append(String key) => controller.append(key);
@@ -506,18 +537,35 @@ class CalculatorView extends StatelessWidget {
           background: digitBg,
           onTap: () => append('.'),
         ),
-        _KeySpec(
-          label: '确认',
-          style: confirmStyle,
-          background: confirmBg,
-          onTap: onConfirm,
-        ),
-        _KeySpec(
-          label: '=',
-          style: operatorStyle,
-          background: operatorBg,
-          onTap: () => _applyEquals(context),
-        ),
+        // 简约模式（saveAtEnd）：确认键落右下角，与常见记账键盘一致；
+        // 原计算器布局保留「确认」在第三列、`=` 在最右。
+        if (saveAtEnd) ...[
+          _KeySpec(
+            label: '=',
+            style: operatorStyle,
+            background: operatorBg,
+            onTap: () => _applyEquals(context),
+          ),
+          _KeySpec(
+            label: confirmLabel,
+            style: confirmStyle,
+            background: confirmBg,
+            onTap: onConfirm,
+          ),
+        ] else ...[
+          _KeySpec(
+            label: confirmLabel,
+            style: confirmStyle,
+            background: confirmBg,
+            onTap: onConfirm,
+          ),
+          _KeySpec(
+            label: '=',
+            style: operatorStyle,
+            background: operatorBg,
+            onTap: () => _applyEquals(context),
+          ),
+        ],
       ],
     ];
 

@@ -324,6 +324,9 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.bolt: 'bolt',
   Icons.bolt_outlined: 'bolt',
 
+  // 偏好设置：明细页简约模式（2026-12-18 补登记，键盘常驻 → 键盘表情）
+  Icons.view_compact_outlined: 'keyboard',
+
   // 偏好设置：跟随系统旋转 / 记录位置（2026-12-11 补登记）
   Icons.screen_rotation_outlined: 'screen_rotation',
   Icons.screen_rotation: 'screen_rotation',

@@ -12,6 +12,7 @@ import '../../data/database/app_database.dart';
 import '../../domain/location/geo_fix.dart';
 import '../../domain/services/currency_service.dart';
 import '../../domain/services/location_coordinator.dart';
+import '../../state/bookkeeping_simple_mode_provider.dart';
 import '../../state/location_precision_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
@@ -21,8 +22,10 @@ import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/amount_keyboard_controller.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/calculator_view.dart';
 import '../widgets/category_icon_picker.dart';
 import '../widgets/floating_calculator_container.dart';
+import '../widgets/xp_capsule_chip.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_location_wait_dialog.dart';
 import '../widgets/xp_param_row.dart';
@@ -573,6 +576,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 不弹 Modal sheet / 路由：面板直接盖在记账页 body 的 Stack 上，
   /// 因此切换全屏/缩小时不需要 push/pop 路由，也不会创建第二个计算器。
   void _openKeyboard() {
+    // 简约模式键盘常驻页面底部，不再打开悬浮计算器。
+    if (ref.read(bookkeepingSimpleModeProvider)) return;
     if (_calculatorOpen || !mounted) return;
     // 先收起系统软键盘（例如备注/手续费输入框刚获得焦点），避免双键盘叠加。
     FocusManager.instance.primaryFocus?.unfocus();
@@ -939,38 +944,95 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     showXpSnack(context, msg);
   }
 
+  /// 切换支出 / 收入 / 转账：重置分类并补默认项（标准与简约模式共用）。
+  void _switchType(BillType t) {
+    if (_type == t) return;
+    setState(() {
+      _type = t;
+      _parentId = null;
+      _subId = null;
+      _ensureDefaultCategory();
+      _ensureDefaultAccount();
+    });
+  }
+
   // ---------- 构建 ----------
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final simple = ref.watch(bookkeepingSimpleModeProvider);
     return PopScope(
       // 面板打开时拦截返回：全屏→悬浮→关闭面板，均由 _handleBack 处理。
-      canPop: !_calculatorOpen,
+      // 简约模式没有悬浮计算器，返回直接交给路由。
+      canPop: simple || !_calculatorOpen,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || !_calculatorOpen) return;
+        if (didPop || simple || !_calculatorOpen) return;
         _handleBack();
       },
       child: buildXpScaffold(
-        appBar: AppBar(
-          title: Text(_isEdit ? '编辑明细' : '新增明细'),
-          // 标题栏右上角「保存」：等价于键盘「确认」，无需再唤起键盘。
-          actions: [
-            TextButton(
-              onPressed: _confirm,
-              child: Text(
-                '保存',
-                style: TextStyle(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
+        appBar: simple
+            ? _buildSimpleAppBar(scheme)
+            : _buildStandardAppBar(scheme),
         // buildBody：转场动画期间自动出骨架，completed 后首次构建真实内容。
-        buildBody: (_) => _buildBody(scheme),
+        buildBody: (_) =>
+            simple ? _buildSimpleBody(scheme) : _buildBody(scheme),
       ),
+    );
+  }
+
+  /// 标准模式标题栏：标题 + 右上角「保存」。
+  PreferredSizeWidget _buildStandardAppBar(ColorScheme scheme) {
+    return AppBar(
+      title: Text(_isEdit ? '编辑明细' : '新增明细'),
+      // 标题栏右上角「保存」：等价于键盘「确认」，无需再唤起键盘。
+      actions: [
+        TextButton(
+          onPressed: _confirm,
+          child: Text(
+            '保存',
+            style: TextStyle(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 简约模式标题栏：压缩高度，中间直接放支出 / 收入 / 转账切换。
+  PreferredSizeWidget _buildSimpleAppBar(ColorScheme scheme) {
+    return AppBar(
+      toolbarHeight: 48,
+      titleSpacing: 0,
+      title: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: XpSlidingSegmented<BillType>(
+            height: 34,
+            items: const [
+              XpSegmentedItem(value: BillType.expense, label: '支出'),
+              XpSegmentedItem(value: BillType.income, label: '收入'),
+              XpSegmentedItem(value: BillType.transfer, label: '转账'),
+            ],
+            selected: _type,
+            onChanged: _switchType,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _confirm,
+          child: Text(
+            '保存',
+            style: TextStyle(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1030,6 +1092,525 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           ),
         ),
       ],
+    );
+  }
+
+  /// 简约模式键盘区高度：按内容宽度推出按键高度，再按屏幕高度封顶，
+  /// 窄屏/矮屏优先给中间列表留出空间。
+  double _simpleKeypadHeight(double bodyWidth, double screenHeight) {
+    const gap = 7.0;
+    const verticalPadding = 8.0;
+    // 简约模式键盘整体高度在原估算上再压 1/5，数字键随之变扁；
+    // 仅影响简约模式（标准悬浮/全屏计算器仍用完整高度）。
+    const heightScale = 0.8;
+    final cellWidth =
+        (bodyWidth - CalculatorLayout.horizontalPadding * 2 - gap * 3) / 4;
+    final keyHeight = (cellWidth * 0.62).clamp(42.0, 54.0).toDouble();
+    final natural = (keyHeight * 5 + gap * 4 + verticalPadding) * heightScale;
+    final byHeight = screenHeight * 0.34 * heightScale;
+    return natural < byHeight ? natural : byHeight;
+  }
+
+  /// 简约模式底部面板占用高度（供滚动区留底，避免内容被面板遮住）。
+  double _simplePanelReserve({
+    required bool keyboardUp,
+    required double keypadHeight,
+    required double bottomInset,
+  }) {
+    const noteStrip = 56.0;
+    final controls = keyboardUp ? 0.0 : 44 + keypadHeight;
+    return noteStrip + controls + bottomInset;
+  }
+
+  /// 简约模式主体：顶部滚动区（分类/转账摘要）+ 底部常驻面板
+  /// （备注与金额条 + 横向参数胶囊 + 常驻数字键盘）。
+  ///
+  /// 面板用 Stack 叠在滚动区之上而不是另起一列：面板顶部圆角外的区域
+  /// 透出下方滚动内容，而不是露出一块页面底色。
+  Widget _buildSimpleBody(ColorScheme scheme) {
+    // 账户异步流到达后刷新胶囊上的默认账户名。
+    ref.watch(accountsProvider);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final keypadHeight = _simpleKeypadHeight(
+          constraints.maxWidth,
+          screenHeight,
+        );
+        final panelReserve = _simplePanelReserve(
+          keyboardUp: keyboardUp,
+          keypadHeight: keypadHeight,
+          bottomInset: MediaQuery.paddingOf(context).bottom,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Listener(
+              behavior: HitTestBehavior.translucent,
+              // 点分类等滚动区内容时收起系统键盘（备注输入态），键盘区回到页面。
+              onPointerDown: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  top: XpSpacing.s,
+                  bottom: panelReserve + XpSpacing.l,
+                ),
+                child: _type == BillType.transfer
+                    ? _buildSimpleTransferSummary(scheme)
+                    : _buildCategoryBody(),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: xpCardSurfaceColor(Theme.of(context)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(XpRadius.l),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildSimpleNoteStrip(scheme),
+                      if (!keyboardUp) ...[
+                        _buildSimpleCapsules(),
+                        SizedBox(
+                          height: keypadHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              CalculatorLayout.horizontalPadding,
+                              0,
+                              CalculatorLayout.horizontalPadding,
+                              XpSpacing.s,
+                            ),
+                            child: CalculatorKeypad(
+                              controller: _amountKeyboard,
+                              haptic: ref.watch(keyboardHapticProvider),
+                              onConfirm: _confirm,
+                              confirmLabel: '保存',
+                              saveAtEnd: true,
+                              compact: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 简约模式金额条：左侧内嵌备注输入，右侧实时金额（含换算/退款净额提示）。
+  Widget _buildSimpleNoteStrip(ColorScheme scheme) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        XpSpacing.s,
+        XpSpacing.l,
+        XpSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.m),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(XpRadius.pill),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.edit_note,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: TextField(
+                      controller: _commentController,
+                      maxLines: 1,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      style: textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: '点此输入备注…',
+                        hintStyle: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: XpSpacing.m),
+          Expanded(flex: 7, child: _buildSimpleAmountDisplay(scheme)),
+        ],
+      ),
+    );
+  }
+
+  /// 简约模式金额显示：监听键盘表达式与退款输入，窄宽度下自动缩放。
+  Widget _buildSimpleAmountDisplay(ColorScheme scheme) {
+    final textTheme = Theme.of(context).textTheme;
+    final amountStyle = textTheme.headlineMedium
+        ?.copyWith(fontWeight: FontWeight.w700, fontSize: 28, height: 1.15)
+        .tabular;
+    final symbolStyle = textTheme.titleMedium?.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w700,
+    );
+    final accCur = _accountCurrencyOf(_accountId);
+    final billCur = _effectiveCurrency;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _amountKeyboard.textListenable,
+        _refundController,
+      ]),
+      builder: (context, _) {
+        final text = _amountKeyboard.text;
+        final input = parseAmountInput(text);
+        final converted = billCur != accCur && input != null
+            ? convertAmount(
+                input,
+                billCur,
+                accCur,
+                ref.read(currencyServiceProvider),
+              )
+            : null;
+        final refundInput = _type == BillType.expense
+            ? (parseYuanInput(_refundController.text) ?? 0)
+            : 0;
+        final hint = [
+          if (converted != null) '≈ $accCur ${formatYuan(converted)}',
+          if (refundInput > 0)
+            '已退 ${formatYuan(refundInput)}　净额 '
+                '${formatYuan((input ?? 0) - refundInput)}',
+        ].join('　');
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(billCur == 'CNY' ? '¥' : billCur, style: symbolStyle),
+                    const SizedBox(width: 4),
+                    Text(text.isEmpty ? '0' : text, style: amountStyle),
+                  ],
+                ),
+              ),
+            ),
+            if (hint.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  hint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 键盘上方横向参数胶囊条（可左右滑动）。
+  Widget _buildSimpleCapsules() {
+    final chips = _simpleChips();
+    return SizedBox(
+      // 胶囊条与首行数字键的间隔收紧：底部只留 2dp。
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(XpSpacing.l, 4, XpSpacing.l, 2),
+        itemCount: chips.length,
+        separatorBuilder: (_, __) => const SizedBox(width: XpSpacing.s),
+        itemBuilder: (_, i) => chips[i],
+      ),
+    );
+  }
+
+  /// 常驻胶囊内容：按当前类型组合可切换的明细参数。
+  List<Widget> _simpleChips() {
+    final chips = <Widget>[];
+    final isTransfer = _type == BillType.transfer;
+
+    if (isTransfer) {
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.south_west,
+          label: _accountOf(_accountId)?.name ?? '转出账户',
+          onTap: () => _pickAccount(income: false),
+        ),
+      );
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.north_east,
+          label: _accountOf(_incomeAccountId)?.name ?? '转入账户',
+          onTap: () => _pickAccount(income: true),
+        ),
+      );
+      final fee = parseYuanInput(_feeController.text) ?? 0;
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.percent,
+          label: fee > 0 ? '手续费 ¥${formatYuan(fee)}' : '手续费',
+          selected: fee > 0,
+          onTap: _editFeeSimple,
+        ),
+      );
+    } else {
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.account_balance_wallet_outlined,
+          label: _accountOf(_accountId)?.name ?? '账户',
+          onTap: () => _pickAccount(income: false),
+        ),
+      );
+    }
+
+    chips.add(
+      XpCapsuleChip(
+        icon: Icons.event_outlined,
+        label: _simpleDateLabel(),
+        onTap: _pickDate,
+      ),
+    );
+
+    final tags = ref.watch(tagsProvider).valueOrNull ?? const <Tag>[];
+    if (tags.isNotEmpty) {
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.label_outline,
+          label: _simpleTagLabel(tags),
+          selected: _tagIds.isNotEmpty,
+          onTap: _pickTags,
+        ),
+      );
+    }
+
+    chips.add(
+      XpCapsuleChip(
+        icon: Icons.place_outlined,
+        label: _recordLocation && _locating && _fix == null ? '定位中…' : '位置',
+        selected: _recordLocation,
+        onTap: () => _setRecordLocation(!_recordLocation),
+        maxWidth: 130,
+      ),
+    );
+    if (_recordLocation) {
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.my_location,
+          label: _locating ? '定位中…' : (_placeLabel ?? '选择地点'),
+          onTap: _locating ? null : _pickPlace,
+          maxWidth: 170,
+        ),
+      );
+    }
+
+    if (_type == BillType.expense) {
+      final refund = parseYuanInput(_refundController.text) ?? 0;
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.assignment_return_outlined,
+          label: refund > 0 ? '已退 ¥${formatYuan(refund)}' : '退款',
+          selected: refund > 0,
+          onTap: _editRefundSimple,
+        ),
+      );
+    }
+
+    if (!isTransfer) {
+      chips.add(
+        XpCapsuleChip(
+          icon: Icons.visibility_off_outlined,
+          label: '不计入收支',
+          selected: _excludeFromStats,
+          onTap: () => setState(() => _excludeFromStats = !_excludeFromStats),
+        ),
+      );
+    }
+
+    chips.add(
+      XpCapsuleChip(
+        icon: Icons.currency_exchange,
+        label:
+            '${XpCurrencyMetaConfig.flagOf(_effectiveCurrency)} '
+            '$_effectiveCurrency',
+        onTap: _pickCurrency,
+        maxWidth: 120,
+      ),
+    );
+    return chips;
+  }
+
+  String _simpleDateLabel() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(_date.year, _date.month, _date.day);
+    final diff = day.difference(today).inDays;
+    if (diff == 0) return '今天';
+    if (diff == -1) return '昨天';
+    return DateFormat('M月d日').format(_date);
+  }
+
+  String _simpleTagLabel(List<Tag> tags) {
+    if (_tagIds.isEmpty) return '标签';
+    final names = tags
+        .where((t) => _tagIds.contains(t.id))
+        .map((t) => t.name)
+        .toList();
+    return names.isEmpty ? '标签' : names.join('、');
+  }
+
+  Future<void> _editFeeSimple() => _editSimpleAmountDialog(
+    title: '手续费',
+    subtitle: '到账金额 = 转出金额 − 手续费',
+    controller: _feeController,
+  );
+
+  Future<void> _editRefundSimple() => _editSimpleAmountDialog(
+    title: '退款',
+    subtitle: '退款不计入收入，只冲减这笔支出',
+    controller: _refundController,
+  );
+
+  /// 胶囊里的金额类参数（退款 / 手续费）：弹窗内输入，确认后写回控制器。
+  Future<void> _editSimpleAmountDialog({
+    required String title,
+    required String subtitle,
+    required TextEditingController controller,
+  }) async {
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final ctrl = TextEditingController(text: controller.text);
+    final result = await showXpDialog<String>(
+      context: context,
+      title: title,
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            subtitle,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: XpSpacing.m),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (v) => Navigator.of(context).pop(v),
+            decoration: const InputDecoration(
+              labelText: '金额',
+              hintText: '0.00',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(ctrl.text),
+          child: const Text('确定'),
+        ),
+      ],
+    );
+    ctrl.dispose();
+    if (result == null || !mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => controller.text = result.trim());
+  }
+
+  /// 转账模式中间区：转出 → 转入摘要（字段都在胶囊条里切换）。
+  Widget _buildSimpleTransferSummary(ColorScheme scheme) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+      child: XpCard(
+        padding: const EdgeInsets.all(XpSpacing.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _SimpleTransferEndpoint(
+                    label: '转出',
+                    name: _accountOf(_accountId)?.name ?? '未选择',
+                    icon: Icons.south_west,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
+                ),
+                Expanded(
+                  child: _SimpleTransferEndpoint(
+                    label: '转入',
+                    name: _accountOf(_incomeAccountId)?.name ?? '未选择',
+                    icon: Icons.north_east,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: XpSpacing.m),
+            Text(
+              '在键盘上方胶囊里切换账户、日期与手续费，输入金额后点「保存」。',
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1171,13 +1752,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           ),
         ],
         selected: _type,
-        onChanged: (t) => setState(() {
-          _type = t;
-          _parentId = null;
-          _subId = null;
-          _ensureDefaultCategory();
-          _ensureDefaultAccount();
-        }),
+        onChanged: _switchType,
       ),
     );
   }
@@ -1711,6 +2286,51 @@ class _AmountFabState extends State<_AmountFab> {
           ],
         );
       },
+    );
+  }
+}
+
+/// 简约模式转账摘要的一侧（方向 / 账户名）。
+class _SimpleTransferEndpoint extends StatelessWidget {
+  const _SimpleTransferEndpoint({
+    required this.label,
+    required this.name,
+    required this.icon,
+  });
+
+  final String label;
+  final String name;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 15, color: scheme.onSurfaceVariant),
+            const SizedBox(width: XpSpacing.xs),
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: XpSpacing.xs),
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -105,6 +105,17 @@ Color xpDividerColor(ColorScheme scheme) => scheme.outlineVariant.withValues(
   alpha: scheme.brightness == Brightness.dark ? 0.40 : 0.30,
 );
 
+/// 卡片表面色（键盘等自绘「卡片类」面板共用）。
+///
+/// 主题显式卡色且不透明时直接使用；默认填充卡 / 磨砂卡的半透明卡色则与页面
+/// 底色合成为不透明色，既与卡片观感一致，又不会让面板透出背后的内容。
+Color xpCardSurfaceColor(ThemeData theme) {
+  final cardColor = theme.cardTheme.color;
+  if (cardColor == null) return theme.colorScheme.surfaceContainerHighest;
+  if (cardColor.a >= 1.0) return cardColor;
+  return Color.alphaBlend(cardColor, theme.scaffoldBackgroundColor);
+}
+
 /// 语义色：收入 / 支出 / 转账 / 警示 / 危险。
 ///
 /// 历史来源 bill_tile.dart 常量（2026-09 上提统一）；未来主题可覆盖时，

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/bookkeeping_simple_mode_provider.dart';
 import '../../state/instant_open_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
 import '../../state/location_precision_provider.dart';
@@ -30,6 +31,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
   @override
   Widget build(BuildContext context) {
     final instantOpen = ref.watch(instantOpenProvider);
+    final simpleDetail = ref.watch(bookkeepingSimpleModeProvider);
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
@@ -76,6 +78,23 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                     value: instantOpen,
                     onChanged: (v) =>
                         ref.read(instantOpenProvider.notifier).set(v),
+                  ),
+                ),
+                const XpParamDivider(),
+                // 明细页简约模式：记账键盘常驻底部，标题栏合并收支转账切换。
+                XpParamRow(
+                  leadingIcon: Icons.view_compact_outlined,
+                  accent: XpAccent.simpleDetail,
+                  label: '明细页简约模式',
+                  subtitle: '键盘常驻底部，标题栏切换收支转账，参数收进胶囊条',
+                  showChevron: false,
+                  onTap: () => ref
+                      .read(bookkeepingSimpleModeProvider.notifier)
+                      .set(!simpleDetail),
+                  valueWidget: XpSwitch(
+                    value: simpleDetail,
+                    onChanged: (v) =>
+                        ref.read(bookkeepingSimpleModeProvider.notifier).set(v),
                   ),
                 ),
                 const XpParamDivider(),
