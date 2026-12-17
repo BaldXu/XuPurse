@@ -54,6 +54,9 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
       // 重置为默认分类/账户种子（同一事务，失败一起回滚）。
       await mgr.seedBook(db);
     });
+    // customStatement 的 DELETE 不会通知 drift 流查询（seedBook 只通知分类/账户
+    // 表），不手动标记的话明细/资产/统计等 watch 页面会停留在清空前旧数据。
+    db.markTablesUpdated(db.allTables);
     // 统计缓存整算一次（清空后条数与首条时间为空）。
     final bookId = mgr.currentBookId;
     if (bookId != null) {

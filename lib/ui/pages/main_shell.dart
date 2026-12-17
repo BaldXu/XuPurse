@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../state/activity_provider.dart';
+import '../../state/instant_open_provider.dart';
 import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/breakpoints.dart';
@@ -49,8 +50,64 @@ class MainShell extends ConsumerStatefulWidget {
   ConsumerState<MainShell> createState() => MainShellState();
 }
 
-class MainShellState extends ConsumerState<MainShell> {
+class MainShellState extends ConsumerState<MainShell>
+    with WidgetsBindingObserver {
   int _index = 0;
+
+  AppLifecycleState? _lastLifecycle;
+
+  /// 秒开模式的入口正在处理中：防冷启动与回前台两个触发点重复 push。
+  bool _quickEntryOpening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // 冷启动：首帧后再判断，避免抢启动帧。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOpenQuickEntry());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final previous = _lastLifecycle;
+    _lastLifecycle = state;
+    // 从后台回到前台（paused / hidden → resumed）同样算「打开 App」。
+    if (state == AppLifecycleState.resumed &&
+        (previous == AppLifecycleState.paused ||
+            previous == AppLifecycleState.hidden)) {
+      _maybeOpenQuickEntry();
+    }
+  }
+
+  /// 秒开模式：打开 App 直接落在「明细」tab，进入新增明细并弹出键盘。
+  ///
+  /// 只在主导航壳仍是当前路由时触发——用户正在其他页面/弹层（例如正在
+  /// 编辑明细、键盘已弹出、或从通知点进动态中心）时不打断。
+  void _maybeOpenQuickEntry() {
+    if (!mounted || _quickEntryOpening) return;
+    if (!ref.read(instantOpenProvider)) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _quickEntryOpening = true;
+    // 先进「明细」tab：保存/返回后停留的也是明细页。
+    if (_index != 0) _selectTab(0);
+    // 延后一帧再 push（冷启动首帧 / 生命周期回调里不直接压导航栈）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _quickEntryOpening = false;
+        return;
+      }
+      BookkeepingPage.push(context, autoOpenKeyboard: true).whenComplete(() {
+        _quickEntryOpening = false;
+      });
+    });
+  }
 
   /// 统计页需要一个稳定的 State 入口以切换内部分区（见 [debugSelectTab]）。
   static final _pages = [

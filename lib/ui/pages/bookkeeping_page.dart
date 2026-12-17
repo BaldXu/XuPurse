@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -20,8 +19,10 @@ import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
+import '../widgets/amount_keyboard_controller.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/category_icon_picker.dart';
+import '../widgets/floating_calculator_container.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_location_wait_dialog.dart';
 import '../widgets/xp_param_row.dart';
@@ -30,19 +31,6 @@ import '../widgets/xp_picker_sheet.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
-
-/// 数字键盘按键高度。
-const double _keyHeight = 60;
-
-/// 键盘按键之间的间隙（相邻键各留一半内边距，合计 [_keyGap]）。
-const double _keyGap = 10;
-
-/// 键盘内金额显示行高度。
-const double _amountRowHeight = 35;
-
-/// 键盘底部额外空白：内容不变，仅把键盘整体上顶，
-/// 避免数字键贴近全面屏手势区 / 底部导航。
-const double _keyboardBottomSpace = 50;
 
 /// 分类网格列数与单元格宽高比。
 const int _categoryColumns = 5;
@@ -80,8 +68,8 @@ class BookkeepingPrefill {
 
 /// 记账页：支出 / 收入 / 转账 + 二级分类 + 明细参数 + 独立数字键盘。
 ///
-/// 进入页面不自动弹出键盘；点击顶部金额区或页面右下角可上下拖拽的悬浮
-/// 按钮唤起键盘。
+/// 进入页面默认不自动弹出键盘（秒开模式通过 [autoOpenKeyboard] 进入即弹）；
+/// 点击顶部金额区或页面右下角可上下拖拽的悬浮按钮唤起键盘。
 /// 键盘「确认」与标题栏右上角「保存」等价：均提交整笔账单并关闭本页。
 /// [initialBill] 非空时为编辑模式（保存走 updateBill）。
 class BookkeepingPage extends ConsumerStatefulWidget {
@@ -91,6 +79,7 @@ class BookkeepingPage extends ConsumerStatefulWidget {
     this.listId,
     this.prefill,
     this.onSaved,
+    this.autoOpenKeyboard = false,
   });
 
   final Bill? initialBill;
@@ -107,11 +96,23 @@ class BookkeepingPage extends ConsumerStatefulWidget {
   /// 也可能被带类型的入口 push，回调不会踩到路由返回值类型不匹配。
   final void Function(String billId)? onSaved;
 
+  /// 进入页面并完成转场后自动弹出记账键盘（秒开模式用）；编辑模式无效。
+  final bool autoOpenKeyboard;
+
   /// 全库统一样式进入本页（[XpRoute] 转场）。
-  static Future<void> push(BuildContext context, {Bill? bill, String? listId}) {
+  static Future<void> push(
+    BuildContext context, {
+    Bill? bill,
+    String? listId,
+    bool autoOpenKeyboard = false,
+  }) {
     return Navigator.of(context).push(
       XpRoute<void>(
-        builder: (_) => BookkeepingPage(initialBill: bill, listId: listId),
+        builder: (_) => BookkeepingPage(
+          initialBill: bill,
+          listId: listId,
+          autoOpenKeyboard: autoOpenKeyboard,
+        ),
       ),
     );
   }
@@ -123,8 +124,9 @@ class BookkeepingPage extends ConsumerStatefulWidget {
 class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     with XpPageScaffold<BookkeepingPage> {
   late BillType _type;
-  // 金额局部刷新：键盘按键只更新 notifier + 金额显示区，不再整页 setState
-  final ValueNotifier<String> _amountText = ValueNotifier('');
+  // 金额表达式 + 面板模式唯一状态源：顶部金额区与计算器面板共用。
+  // 键盘按键只刷新金额显示区，不触发整页 setState。
+  final AmountKeyboardController _amountKeyboard = AmountKeyboardController();
   String? _parentId;
   String? _subId;
 
@@ -148,11 +150,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 记账币种（[CurrencyService.supportedCodes]；null = 跟随账户币种）。
   String? _currencyCode;
 
-  /// 键盘弹窗是否已打开（防重复弹出，也便于确认时判断是否需要先关弹窗）。
-  bool _keyboardOpen = false;
-
-  /// 键盘弹窗关闭的 future：确认后需等弹窗滑出，再关闭本页。
-  Future<void>? _keyboardFuture;
+  /// 悬浮计算器面板是否已打开（页面内 Stack 覆盖层，不是 Navigator 路由）。
+  bool _calculatorOpen = false;
 
   /// 本次键盘是否启用按键震动（打开键盘时按「键盘震动」偏好快照）。
   bool _hapticOn = true;
@@ -215,7 +214,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     );
     if (bill != null) {
       // 外币账单编辑时显示原外币金额（保存时按当前汇率重新换算）
-      _amountText.value =
+      _amountKeyboard.text =
           bill.currencyCode != null && bill.currencyAmount != null
           ? formatYuan(bill.currencyAmount!)
           : formatYuan(bill.amount);
@@ -232,7 +231,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     }
     if (prefill != null) {
       if (prefill.amount > 0) {
-        _amountText.value = formatYuan(prefill.amount);
+        _amountKeyboard.text = formatYuan(prefill.amount);
       }
       _accountId = prefill.accountId;
       _commentController.text = prefill.comment ?? '';
@@ -242,6 +241,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     }
     // 位置：编辑时读已有；新增时按设置档位在后台起定位。
     WidgetsBinding.instance.addPostFrameCallback((_) => _initPlace());
+    // 秒开模式：等 push 转场结束再弹出键盘，避免与页面转场抢帧。
+    if (bill == null && widget.autoOpenKeyboard) {
+      xpRunWhenSettled(_openKeyboard);
+    }
   }
 
   /// 初始化位置：编辑取既有记录，新增按档位后台定位（不阻塞页面）。
@@ -556,46 +559,56 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   @override
   void dispose() {
-    _amountText.dispose();
+    _amountKeyboard.dispose();
     _commentController.dispose();
     _feeController.dispose();
     _refundController.dispose();
     super.dispose();
   }
 
-  // ---------- 键盘弹窗 ----------
+  // ---------- 悬浮计算器 ----------
 
-  /// 弹出键盘弹窗（高度由键盘内容撑起）；已打开时忽略。
+  /// 打开悬浮计算器面板；已打开时忽略。
+  ///
+  /// 不弹 Modal sheet / 路由：面板直接盖在记账页 body 的 Stack 上，
+  /// 因此切换全屏/缩小时不需要 push/pop 路由，也不会创建第二个计算器。
   void _openKeyboard() {
-    if (_keyboardOpen || !mounted) return;
-    _keyboardOpen = true;
-    // 按当前偏好快照震动开关（键盘弹窗内容为一次性构建，无需响应式）。
+    if (_calculatorOpen || !mounted) return;
+    // 先收起系统软键盘（例如备注/手续费输入框刚获得焦点），避免双键盘叠加。
+    FocusManager.instance.primaryFocus?.unfocus();
+    // 按当前偏好快照震动开关；每次重新打开默认回到悬浮态。
     _hapticOn = ref.read(keyboardHapticProvider);
-    _keyboardFuture = showXpSheet<void>(
-      context: context,
-      wrapContent: true,
-      transitionDuration: XpMotion.component,
-      transitionCurve: Curves.easeOutCubic,
-      builder: (_) => _buildKeyboard(),
-    ).whenComplete(() => _keyboardOpen = false);
+    _amountKeyboard.setFullscreen(false);
+    setState(() => _calculatorOpen = true);
   }
 
-  /// 键盘「确认」：保存成功 →（可选）等更准的位置 → 先关键盘弹窗 → 再关本页。
+  /// 关闭计算器面板：只隐藏面板，保留金额表达式和悬浮位置。
+  void _closeKeyboard() {
+    if (!_calculatorOpen) return;
+    setState(() => _calculatorOpen = false);
+  }
+
+  /// 系统返回 / AppBar 返回：全屏先缩回悬浮，悬浮再关闭面板。
+  void _handleBack() {
+    if (!_calculatorOpen) return;
+    if (_amountKeyboard.isFullscreen) {
+      _amountKeyboard.setFullscreen(false);
+    } else {
+      _closeKeyboard();
+    }
+  }
+
+  /// 计算器「确认」：保存成功 → 收起面板 →（可选）等更准的位置 → 关闭本页。
   ///
   /// 顺序很重要：账目先落库，第三级定位失败只会让位置停在上一次的结果，
   /// 绝不会让这笔账丢失。
   Future<void> _confirm() async {
     final billId = await _save();
     if (billId == null || !mounted) return;
-    // 先回传给调用方（自动记账结果页要拿它回写候选），再收起弹层关页面。
+    // 先回传给调用方（自动记账结果页要拿它回写候选），再收起面板关页面。
     widget.onSaved?.call(billId);
-    // 先收起键盘弹窗，再出等待框——避免两个弹层叠在一起。
-    if (_keyboardOpen) {
-      Navigator.of(context).pop();
-      final pending = _keyboardFuture;
-      if (pending != null) await pending;
-      if (!mounted) return;
-    }
+    // 先收起面板，再出定位等待框——避免两个覆盖层叠在一起。
+    if (_calculatorOpen) setState(() => _calculatorOpen = false);
     if (_recordLocation && _precision.waitsOnSave) {
       await _refineLocation(billId);
       if (!mounted) return;
@@ -647,73 +660,6 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           capturedAt: fix.capturedAt.millisecondsSinceEpoch,
         );
   }
-
-  // ---------- 输入 ----------
-
-  /// 键盘统一入口：运算符走 [_withOperator]，其余按最后一段操作数追加。
-  void _append(String ch) {
-    final cur = _amountText.value;
-    final next = isAmountOperatorChar(ch)
-        ? _withOperator(cur, ch)
-        : _appendToOperand(cur, ch);
-    if (next != cur) _amountText.value = next;
-  }
-
-  /// 追加运算符：末尾已是运算符则替换（避免 `12+×`）；
-  /// 末尾是孤立小数点先去掉（`12.` + → `12+`）。空输入不接受运算符。
-  String _withOperator(String cur, String op) {
-    if (cur.isEmpty) return cur;
-    if (isAmountOperatorChar(cur[cur.length - 1])) {
-      return '${cur.substring(0, cur.length - 1)}$op';
-    }
-    final base = cur.endsWith('.') ? cur.substring(0, cur.length - 1) : cur;
-    return '$base$op';
-  }
-
-  /// 追加数字 / 小数点 / `00`：限制只作用于最后一段操作数
-  /// （整数 ≤9 位、小数 ≤2 位，`.` 不重复，`00` 受整数位上限约束）。
-  String _appendToOperand(String cur, String ch) {
-    final operand = lastAmountOperand(cur);
-    final prefix = cur.substring(0, cur.length - operand.length);
-    var next = operand;
-    if (ch == '.') {
-      if (!operand.contains('.')) next = operand.isEmpty ? '0.' : '$operand.';
-    } else if (ch == '00') {
-      if (operand.isNotEmpty && operand != '0' && !operand.contains('.')) {
-        // 与单数字键一致受 9 位整数上限约束（operand 无小数点时 length 即整数位数）。
-        if (operand.length + 2 <= 9) next = '${operand}00';
-      }
-    } else {
-      // 数字
-      final intPart = operand.split('.').first;
-      if (operand.contains('.')) {
-        final frac = operand.split('.')[1];
-        if (frac.length < 2) next = operand + ch; // 最多两位小数
-      } else if (intPart.length < 9) {
-        next = operand == '0' ? ch : operand + ch;
-      }
-    }
-    return '$prefix$next';
-  }
-
-  /// 「=」：把算式折叠成结果；纯数字输入不动。
-  void _equals() {
-    final cur = _amountText.value;
-    if (!hasAmountOperator(cur)) return;
-    final value = evaluateAmountExpression(cur);
-    if (value == null) {
-      _toast('算式无效');
-      return;
-    }
-    _amountText.value = formatYuan(value);
-  }
-
-  void _backspace() {
-    final cur = _amountText.value;
-    if (cur.isNotEmpty) _amountText.value = cur.substring(0, cur.length - 1);
-  }
-
-  void _clear() => _amountText.value = '';
 
   // ---------- 选择 ----------
 
@@ -805,7 +751,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 返回 null 表示校验失败或保存异常，调用方据此中止后续定位。
   Future<String?> _save() async {
     // 键盘可能是算式（12.5+3×2），这里统一折叠成金额再校验。
-    final amountInput = parseAmountInput(_amountText.value);
+    final amountInput = parseAmountInput(_amountKeyboard.text);
     if (amountInput == null || amountInput <= 0) {
       _toast('请输入有效金额');
       return null;
@@ -998,30 +944,51 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return buildXpScaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? '编辑明细' : '新增明细'),
-        // 标题栏右上角「保存」：等价于键盘「确认」，无需再唤起键盘。
-        actions: [
-          TextButton(
-            onPressed: _confirm,
-            child: Text(
-              '保存',
-              style: TextStyle(
-                color: scheme.primary,
-                fontWeight: FontWeight.w600,
+    return PopScope(
+      // 面板打开时拦截返回：全屏→悬浮→关闭面板，均由 _handleBack 处理。
+      canPop: !_calculatorOpen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !_calculatorOpen) return;
+        _handleBack();
+      },
+      child: buildXpScaffold(
+        appBar: AppBar(
+          title: Text(_isEdit ? '编辑明细' : '新增明细'),
+          // 标题栏右上角「保存」：等价于键盘「确认」，无需再唤起键盘。
+          actions: [
+            TextButton(
+              onPressed: _confirm,
+              child: Text(
+                '保存',
+                style: TextStyle(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+        // buildBody：转场动画期间自动出骨架，completed 后首次构建真实内容。
+        buildBody: (_) => _buildBody(scheme),
       ),
-      // buildBody：转场动画期间自动出骨架，completed 后首次构建真实内容。
-      buildBody: (_) => _buildBody(scheme),
     );
   }
 
   Widget _buildBody(ColorScheme scheme) {
     final isTransfer = _type == BillType.transfer;
+    final accCur = _accountCurrencyOf(_accountId);
+    final billCur = _effectiveCurrency;
+    String? convertedLabel(int? amountYuan) {
+      if (amountYuan == null || billCur == accCur) return null;
+      final converted = convertAmount(
+        amountYuan,
+        billCur,
+        accCur,
+        ref.read(currencyServiceProvider),
+      );
+      return '≈ $accCur ${formatYuan(converted)}';
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1047,8 +1014,21 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
             ),
           ],
         ),
-        // 右下角悬浮按钮：点击唤起键盘弹窗，可上下拖动。
+        // 右下角悬浮按钮：点击唤起计算器，可上下拖动。
         _AmountFab(onPressed: _openKeyboard),
+        // 悬浮 / 全屏计算器：页面内覆盖层，不占 Navigator 路由。
+        // 常驻组件树以便关闭时播放退场动画；visible=false 且退场结束后不绘制、不拦截事件。
+        Positioned.fill(
+          child: FloatingCalculatorContainer(
+            controller: _amountKeyboard,
+            visible: _calculatorOpen,
+            billCurrencySymbol: billCur == 'CNY' ? '¥' : billCur,
+            convertedLabel: convertedLabel,
+            haptic: _hapticOn,
+            onConfirm: _confirm,
+            onDismiss: _closeKeyboard,
+          ),
+        ),
       ],
     );
   }
@@ -1076,9 +1056,12 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
         ),
         child: ListenableBuilder(
           // 金额 + 退款任一变化都要刷新（净额提示同时依赖两者）
-          listenable: Listenable.merge([_amountText, _refundController]),
+          listenable: Listenable.merge([
+            _amountKeyboard.textListenable,
+            _refundController,
+          ]),
           builder: (context, _) {
-            final text = _amountText.value;
+            final text = _amountKeyboard.text;
             final input = parseAmountInput(text);
             final converted = billCur != accCur && input != null
                 ? convertAmount(
@@ -1663,187 +1646,6 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       ),
     );
   }
-
-  /// 键盘弹窗内容：金额显示行 + 数字键 + 「确认」（高度由内容撑起，
-  /// 底部留白 [_keyboardBottomSpace]）。
-  Widget _buildKeyboard() {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    // 大号金额输入:Display + tabular 等宽数字,输入时不跳动
-    final amountStyle = textTheme.displayLarge
-        ?.copyWith(fontWeight: FontWeight.w700)
-        .tabular;
-    final accCur = _accountCurrencyOf(_accountId);
-    final billCur = _effectiveCurrency;
-    // 金额显示区局部刷新：按键只重建这里（P7）
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        XpSpacing.m,
-        XpSpacing.s,
-        XpSpacing.m,
-        XpSpacing.s + _keyboardBottomSpace,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ValueListenableBuilder<String>(
-            valueListenable: _amountText,
-            builder: (context, text, _) {
-              final input = parseAmountInput(text);
-              // 含运算符时实时显示「= 结果」，按键即见算出来多少。
-              final result = hasAmountOperator(text) ? input : null;
-              final converted = billCur != accCur && input != null
-                  ? convertAmount(
-                      input,
-                      billCur,
-                      accCur,
-                      ref.read(currencyServiceProvider),
-                    )
-                  : null;
-              return Column(
-                children: [
-                  SizedBox(
-                    height: _amountRowHeight,
-                    child: Row(
-                      children: [
-                        Text(
-                          billCur == 'CNY' ? '¥' : billCur,
-                          style: amountStyle?.copyWith(color: scheme.primary),
-                        ),
-                        const SizedBox(width: XpSpacing.s),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: SingleChildScrollView(
-                              reverse: true,
-                              scrollDirection: Axis.horizontal,
-                              child: Text(
-                                text.isEmpty ? '0' : text,
-                                style: amountStyle,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    // 换算行：算式结果 + 外币换算（都为空时留白一行）。
-                    height: XpSpacing.l,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            if (result != null)
-                              TextSpan(
-                                text: '= ${formatYuan(result)}',
-                                style: TextStyle(
-                                  color: scheme.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            if (result != null && converted != null)
-                              const TextSpan(text: '　'),
-                            if (converted != null)
-                              TextSpan(
-                                text: '≈ $accCur ${formatYuan(converted)}',
-                              ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: XpSpacing.s),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Column(
-                  children: [
-                    for (final row in [
-                      ['1', '2', '3'],
-                      ['4', '5', '6'],
-                      ['7', '8', '9'],
-                      ['00', '0', '.'],
-                    ])
-                      Row(
-                        children: [
-                          for (final key in row)
-                            Expanded(
-                              child: _KeyButton(
-                                label: key,
-                                haptic: _hapticOn,
-                                onTap: () => _append(key),
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: Column(
-                  children: [
-                    _KeyButton(
-                      label: '⌫',
-                      haptic: _hapticOn,
-                      onTap: _backspace,
-                    ),
-                    _KeyButton(label: 'C', haptic: _hapticOn, onTap: _clear),
-                    SizedBox(
-                      height: 2 * _keyHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.all(XpSpacing.xs),
-                        child: FilledButton(
-                          onPressed: _confirm,
-                          child: const Text('确认'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: XpSpacing.s),
-          // 运算符行：现场做四则运算，「=」把算式折叠成结果。
-          // 求值结果实时显示在金额下方（「= 15.50」），确认保存的就是它。
-          Row(
-            children: [
-              for (final op in amountOperators)
-                Expanded(
-                  child: _KeyButton(
-                    label: op,
-                    haptic: _hapticOn,
-                    accent: true,
-                    onTap: () => _append(op),
-                  ),
-                ),
-              Expanded(
-                child: _KeyButton(
-                  label: '=',
-                  haptic: _hapticOn,
-                  accent: true,
-                  onTap: _equals,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// 记账页右下角悬浮按钮：形同统计页 AI 按钮，仅允许上下拖动
@@ -1909,56 +1711,6 @@ class _AmountFabState extends State<_AmountFab> {
           ],
         );
       },
-    );
-  }
-}
-
-/// 数字键盘按键
-class _KeyButton extends StatelessWidget {
-  const _KeyButton({
-    required this.label,
-    required this.onTap,
-    this.haptic = true,
-    this.accent = false,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  /// 是否触发按键震动（由「键盘震动」偏好控制）。
-  final bool haptic;
-
-  /// 运算符键（`+ − × ÷ =`）：主题色文字 + 淡主题色底，与数字键区分。
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: _keyHeight,
-      child: Padding(
-        // 内边距取间隙的一半：相邻键（左右/上下）合计 [_keyGap]。
-        padding: const EdgeInsets.all(_keyGap / 2),
-        child: OutlinedButton(
-          onPressed: () {
-            // 每次按键轻震一下（数字/小数点/⌫/C/运算符统一在此处理）。
-            if (haptic) HapticFeedback.mediumImpact();
-            onTap();
-          },
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.zero,
-            textStyle: XpTextStyles.h3.tabular,
-            foregroundColor: accent ? scheme.primary : null,
-            backgroundColor: accent
-                ? scheme.primary.withValues(alpha: 0.08)
-                : null,
-            side: accent
-                ? BorderSide(color: scheme.primary.withValues(alpha: 0.32))
-                : null,
-          ),
-          child: Text(label),
-        ),
-      ),
     );
   }
 }

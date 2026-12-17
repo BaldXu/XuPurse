@@ -21,6 +21,7 @@ import 'state/default_account_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
 import 'state/icon_pack_provider.dart';
+import 'state/instant_open_provider.dart';
 import 'state/keyboard_haptic_provider.dart';
 import 'state/liquid_glass_provider.dart';
 import 'state/location_precision_provider.dart';
@@ -59,6 +60,7 @@ Future<void> main() async {
   await IconPackNotifier.init();
   await IconAccentModeNotifier.init();
   await KeyboardHapticNotifier.init();
+  await InstantOpenNotifier.init();
   await LocationPrecisionNotifier.init();
   // 屏幕方向：默认锁定竖屏，用户开启「跟随系统设置旋转」后放行旋转。
   await ScreenRotationNotifier.init();

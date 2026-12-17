@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/instant_open_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
 import '../../state/location_precision_provider.dart';
 import '../../state/screen_orientation_provider.dart';
@@ -28,6 +29,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
     with XpPageScaffold<PreferencePage> {
   @override
   Widget build(BuildContext context) {
+    final instantOpen = ref.watch(instantOpenProvider);
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
@@ -61,6 +63,22 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                // 秒开模式：打开 App 时直奔「新增明细」并弹出记账键盘。
+                XpParamRow(
+                  leadingIcon: Icons.bolt_outlined,
+                  accent: XpAccent.quickEntry,
+                  label: '秒开模式',
+                  subtitle: '打开 App 直接进入新增明细并弹出键盘',
+                  showChevron: false,
+                  onTap: () =>
+                      ref.read(instantOpenProvider.notifier).set(!instantOpen),
+                  valueWidget: XpSwitch(
+                    value: instantOpen,
+                    onChanged: (v) =>
+                        ref.read(instantOpenProvider.notifier).set(v),
+                  ),
+                ),
+                const XpParamDivider(),
                 // 偏好开关行：无跳转，右侧直接切换。
                 XpParamRow(
                   leadingIcon: Icons.vibration,

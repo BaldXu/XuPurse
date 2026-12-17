@@ -320,6 +320,10 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.merge_type: 'merge_type',
   Icons.download_done: 'download_done',
 
+  // 偏好设置：秒开模式（2026-12-17 补登记）
+  Icons.bolt: 'bolt',
+  Icons.bolt_outlined: 'bolt',
+
   // 偏好设置：跟随系统旋转 / 记录位置（2026-12-11 补登记）
   Icons.screen_rotation_outlined: 'screen_rotation',
   Icons.screen_rotation: 'screen_rotation',

@@ -16,8 +16,9 @@ import 'qianji_parser.dart';
 /// - 金额「元」→ 万分之元；时间为**秒** → ×1000 转毫秒。
 /// - 账单幂等 key 用 `billid`（非行 id）。
 /// - 分类优先复用 XuPurse 种子分类（[qianjiExpenseCategoryNameToDefaultId] 等），
-///   未命中才新建分类。
+///   未命中才新建；二级分类按父子身份处理，不能按名称跨父去重。
 /// - type=7 债权债务：按资金流向生成借出/收回账单（extra 标记方向），不写 Lends 表。
+/// - type=20 退款：转为 refunds 子表记录（原账单金额不变），不生成普通账单。
 MappedImport mapQianjiToXuPurse(
   QianjiParsedData data,
   IdMapper idMapper,
@@ -96,81 +97,162 @@ MappedImport mapQianjiToXuPurse(
     }
   }
 
-  // ---------- 分类（优先复用种子分类） ----------
+  // ---------- 分类 ----------
+  // 钱迹分类是「根 + 二级」两层，且**名称会跨父重复**（例如根「三餐」与
+  // 「旅行」下的「三餐」同名；「交通」「购物」也各有一个根和一个二级）。
+  // 因此：
+  // - 根分类仍按名称挂靠种子分类（沿用既定的一木体系策略）；
+  // - 二级分类只在本层顶父分类下找同名种子/已有子分类，找不到就按钱迹
+  //   父子关系新建，不能按名称跨父挂接；
+  // - 应用界面只认两层，子分类新建时一律挂到父分类的顶层分类（父分类
+  //   若映射到种子二级如「工资/外快」，其子分类挂到「收入」根下）。
   final categories = <CategoriesCompanion>[];
-  final qianjiCategoryById = <int, Map<String, Object?>>{
-    for (final c in data.categories)
-      if (asInt(c['id']) != null) asInt(c['id'])!: c,
-  };
-  // 钱迹分类 id → XuPurse 分类 id（含复用种子分类），用于二级分类挂父级
+  final existingCategoryById = {for (final c in ctx.categories) c.id: c};
+  // 钱迹分类 id → XuPurse 分类 id（含复用种子分类），账单归类唯一来源
   final targetCategoryIdByQianjiId = <int, String>{};
-  // 本次新建分类在 [categories] 中的下标（复用种子分类不在其中）
-  final newCategoryIndexByQianjiId = <int, int>{};
+  // XuPurse 分类 id → 所属一级分类 id
+  final topLevelIdByTargetId = <String, String>{};
 
-  for (final cat in data.categories) {
+  String topLevelOfTarget(String targetId) {
+    final cached = topLevelIdByTargetId[targetId];
+    if (cached != null) return cached;
+    var current = existingCategoryById[targetId];
+    if (current == null) {
+      topLevelIdByTargetId[targetId] = targetId;
+      return targetId;
+    }
+    final seen = <String>{targetId};
+    while (current!.parentId != null && seen.add(current.parentId!)) {
+      final parent = existingCategoryById[current.parentId];
+      if (parent == null) break;
+      current = parent;
+    }
+    final top = current.id;
+    topLevelIdByTargetId[targetId] = top;
+    return top;
+  }
+
+  String addNewCategory({
+    required int idNum,
+    required String name,
+    required bool isIncome,
+    required int sort,
+    required String? parentId,
+  }) {
+    final id = idMapper.getOrCreateSync('category', '$idNum', genId);
+    categories.add(
+      CategoriesCompanion(
+        id: Value(id),
+        type: Value(isIncome ? BillType.income.name : BillType.expense.name),
+        name: Value(name.isEmpty ? '未命名分类' : name),
+        icon: const Value(null),
+        color: Value(_mapCategoryColor(name)),
+        parentId: Value(parentId),
+        customName: Value(true),
+        defaultSelect: const Value(false),
+        sort: Value(sort),
+        seedKey: const Value(null),
+        createdAt: Value(ctx.now),
+        updatedAt: Value(ctx.now),
+      ),
+    );
+    if (idMapper.wasCreated('category', '$idNum')) {
+      stats.addCreated('category');
+    } else {
+      stats.addUpdated('category');
+    }
+    return id;
+  }
+
+  // 父分类必须先于子分类处理（按 LEVEL/父子关系排序）。
+  final orderedCategories = [...data.categories]
+    ..sort((a, b) {
+      int rank(Map<String, Object?> c) {
+        final parent = asInt(c['parentid']) ?? -1;
+        if (parent <= 0) return 0;
+        final level = asInt(c['level']) ?? 0;
+        return level > 0 ? level : 1;
+      }
+
+      return rank(a).compareTo(rank(b));
+    });
+
+  for (final cat in orderedCategories) {
     final idNum = asInt(cat['id']);
     if (idNum == null) continue;
     final catType = asInt(cat['type']) ?? 0;
     final isIncome = catType == 1;
     final name = asString(cat['name']);
-    final seedKey = _resolveDefaultCategoryKey(name, isIncome);
-    final seedCategory = seedKey == null
+    final matchName = name.trim();
+    final parentNum = asInt(cat['parentid']) ?? -1;
+    final parentTargetId = parentNum > 0
+        ? targetCategoryIdByQianjiId[parentNum]
+        : null;
+    final topParentId = parentTargetId == null
         ? null
-        : ctx.categoryBySeedKey(seedKey);
+        : topLevelOfTarget(parentTargetId);
 
     String id;
-    if (seedCategory != null) {
-      id = seedCategory.id;
-      idMapper.register('category', '$idNum', id);
-      stats.addUpdated('category');
-    } else {
-      id = idMapper.getOrCreateSync('category', '$idNum', genId);
-      newCategoryIndexByQianjiId[idNum] = categories.length;
-      categories.add(
-        CategoriesCompanion(
-          id: Value(id),
-          type: Value(isIncome ? BillType.income.name : BillType.expense.name),
-          name: Value(name.isEmpty ? '未命名分类' : name),
-          icon: const Value(null),
-          color: Value(_mapCategoryColor(name)),
-          parentId: const Value(null),
-          customName: Value(true),
-          defaultSelect: const Value(false),
-          sort: Value(asInt(cat['sort']) ?? 0),
-          seedKey: const Value(null),
-          createdAt: Value(ctx.now),
-          updatedAt: Value(ctx.now),
-        ),
-      );
-      if (idMapper.wasCreated('category', '$idNum')) {
-        stats.addCreated('category');
-      } else {
+    if (topParentId == null) {
+      // 根分类（或父分类缺失的孤儿）：按名称挂靠种子分类，否则新建顶级。
+      final seedKey = _resolveDefaultCategoryKey(matchName, isIncome);
+      final seedCategory = seedKey == null
+          ? null
+          : ctx.categoryBySeedKey(seedKey);
+      if (seedCategory != null) {
+        idMapper.register('category', '$idNum', seedCategory.id);
         stats.addUpdated('category');
+        id = seedCategory.id;
+        topLevelIdByTargetId[seedCategory.id] = topLevelOfTarget(
+          seedCategory.id,
+        );
+      } else {
+        id = addNewCategory(
+          idNum: idNum,
+          name: name,
+          isIncome: isIncome,
+          sort: asInt(cat['sort']) ?? 0,
+          parentId: null,
+        );
+        topLevelIdByTargetId[id] = id;
+      }
+    } else {
+      // 二级分类：只在同一顶层父分类下按名称找种子/现有子分类。
+      Category? match;
+      final wantType = isIncome ? BillType.income.name : BillType.expense.name;
+      for (final c in ctx.categories) {
+        if (c.parentId == topParentId &&
+            c.type == wantType &&
+            c.name.trim() == matchName) {
+          match = c;
+          break;
+        }
+      }
+      if (match != null) {
+        idMapper.register('category', '$idNum', match.id);
+        stats.addUpdated('category');
+        id = match.id;
+        topLevelIdByTargetId[match.id] = topParentId;
+      } else {
+        id = addNewCategory(
+          idNum: idNum,
+          name: name,
+          isIncome: isIncome,
+          sort: asInt(cat['sort']) ?? 0,
+          parentId: topParentId,
+        );
+        topLevelIdByTargetId[id] = topParentId;
       }
     }
     targetCategoryIdByQianjiId[idNum] = id;
   }
 
-  // 二级分类：钱迹 PARENT_ID/LEVEL 指父分类，按映射后的父分类 id 挂回去
-  //（父分类若复用种子分类，子分类直接挂到种子分类下）；复用种子分类本身
-  // 已在种子树中，无需处理。
-  for (final cat in data.categories) {
-    final idNum = asInt(cat['id']);
-    final parentNum = asInt(cat['parentid']) ?? -1;
-    if (idNum == null || parentNum <= 0) continue;
-    final index = newCategoryIndexByQianjiId[idNum];
-    if (index == null) continue;
-    final parentTargetId = targetCategoryIdByQianjiId[parentNum];
-    if (parentTargetId == null) continue;
-    if (parentTargetId == categories[index].id.value) continue;
-    categories[index] = categories[index].copyWith(
-      parentId: Value(parentTargetId),
-    );
-  }
-
   // ---------- 账单 ----------
   final bills = <BillsCompanion>[];
   final billTagIds = <String, List<String>>{};
+  // 钱迹 TYPE=20 是退款侧独立账单，映射到 refunds 子表而不是 bills
+  final refunds = <RefundsCompanion>[];
+  final refundBills = <Map<String, Object?>>[];
   final transferCatId =
       ctx.fallbackCategoryId(BillType.transfer, ['transfer']) ?? '';
   final lendCatId =
@@ -182,16 +264,10 @@ MappedImport mapQianjiToXuPurse(
   String resolveCategoryId(Map<String, Object?> qianjiBill, BillType type) {
     final categoryId = asInt(qianjiBill['categoryid']) ?? 0;
     if (categoryId <= 0) return _fallbackCategory(ctx, type);
-    final qjCat = qianjiCategoryById[categoryId];
-    if (qjCat != null) {
-      final seedKey = _resolveDefaultCategoryKey(
-        asString(qjCat['name']),
-        asInt(qjCat['type']) == 1,
-      );
-      final seed = seedKey == null ? null : ctx.categoryBySeedKey(seedKey);
-      if (seed != null) return seed.id;
-    }
-    return idMapper.find('category', '$categoryId') ??
+    // 直接取分类映射阶段的最终 id（唯一来源），不再按名称二次挂种子，
+    // 否则「旅行→交通」这类同名二级分类会被重新解析到根「交通」。
+    return targetCategoryIdByQianjiId[categoryId] ??
+        idMapper.find('category', '$categoryId') ??
         _fallbackCategory(ctx, type);
   }
 
@@ -205,6 +281,11 @@ MappedImport mapQianjiToXuPurse(
     final billId = asIdString(qianjiBill['billid']);
     if (billId.isEmpty || billId == '0') continue;
     final type = asInt(qianjiBill['type']) ?? 0;
+    if (type == 20) {
+      // 退款侧记录要在所有原单映射建立之后再处理（见下方退款段）。
+      refundBills.add(qianjiBill);
+      continue;
+    }
     final sourceId = billId;
     final billExists = idMapper.find('bill', sourceId) != null;
     final id = idMapper.getOrCreateSync('bill', sourceId, genId);
@@ -366,14 +447,69 @@ MappedImport mapQianjiToXuPurse(
     warnings.add('$billsWithoutAccount 条支出/收入账单在钱迹中未指定账户，已按无账户账单导入');
   }
 
+  // ---------- 退款（TYPE=20） ----------
+  // 钱迹的退款是独立 TYPE=20 账单：本行 EXTRA.refundsid 是原单 billid
+  // （19 位大整数），原单 EXTRA.rfds 反向记录 {退款 billid: 金额}。
+  // XuPurse 的模型是 refunds 子表（独立记录、绝不改写原账单 amount，读取时
+  // 按净额冲抵），所以这里只落 refunds 表，不把 TYPE=20 当普通账单导入。
+  for (final refundBill in refundBills) {
+    final refundBillId = asIdString(refundBill['billid']);
+    final originalBillSourceId = _rawRefundSourceId(refundBill['extra']);
+    final originalBillId = originalBillSourceId == null
+        ? null
+        : idMapper.find('bill', originalBillSourceId);
+    if (originalBillId == null) {
+      warnings.add('退款账单 $refundBillId 找不到原账单，已跳过');
+      stats.addCreated('skipped');
+      continue;
+    }
+    final id = idMapper.getOrCreateSync('refund', refundBillId, genId);
+    final isNew = idMapper.wasCreated('refund', refundBillId);
+    final refundTime = _billTimeMs(refundBill, ctx.now);
+    final comment = _billComment(refundBill);
+    refunds.add(
+      RefundsCompanion(
+        id: Value(id),
+        billId: Value(originalBillId),
+        amount: Value(_billBaseAmount(refundBill)),
+        time: Value(refundTime),
+        comment: Value(comment.isEmpty ? null : comment),
+        yimuRefundId: const Value(null),
+        createdAt: Value(refundTime),
+        updatedAt: Value(ctx.now),
+      ),
+    );
+    if (isNew) {
+      stats.addCreated('refund');
+    } else {
+      stats.addUpdated('refund');
+    }
+  }
+
   return MappedImport(
     stats: stats,
     warnings: warnings,
     accounts: accounts,
     categories: categories,
     bills: bills,
+    refunds: refunds,
     billTagIds: billTagIds,
   );
+}
+
+/// 从钱迹账单 EXTRA 原文精确取 `refundsid`（原单 billid，JSON 大整数）。
+///
+/// 不能走 `jsonDecode`：Web 端 JSON 数字是 JS double，超过 2^53 会舍入，
+/// 导致退款对不上原单。这里直接截取十进制原文（兼容数字与带引号形式）；
+/// 缺失或哨兵值（-1/0）返回 null。
+String? _rawRefundSourceId(Object? extra) {
+  final raw = asString(extra);
+  if (raw.isEmpty) return null;
+  final match = RegExp(r'"refundsid"\s*:\s*"?(-?\d+)"?').firstMatch(raw);
+  if (match == null) return null;
+  final value = match.group(1)!;
+  if (value == '-1' || value == '0') return null;
+  return value;
 }
 
 /// 钱迹支出分类名 → XuPurse 种子 key
