@@ -41,10 +41,18 @@ class XpFeatureGrid extends StatelessWidget {
   /// 一屏最多展示的格子数（2 行 × 4 列）。
   static const int maxTiles = 8;
 
+  /// 宫格实际展示的入口：不满 9 个全展示；超过时留最后一格给「更多」。
+  static List<XpFeatureItem> visibleItems(List<XpFeatureItem> items) =>
+      items.length > maxTiles ? items.take(maxTiles - 1).toList() : items;
+
+  /// 宫格装不下、只在「更多功能」页出现的入口。
+  static List<XpFeatureItem> overflowItems(List<XpFeatureItem> items) =>
+      items.length > maxTiles ? items.skip(maxTiles - 1).toList() : const [];
+
   @override
   Widget build(BuildContext context) {
     final overflow = items.length > maxTiles;
-    final shown = overflow ? items.take(maxTiles - 1).toList() : items;
+    final shown = visibleItems(items);
     final tiles = <Widget>[
       for (final item in shown) _FeatureTile(item: item),
       if (overflow)

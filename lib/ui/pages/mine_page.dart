@@ -110,7 +110,11 @@ class _MinePageState extends ConsumerState<MinePage>
             clipBehavior: Clip.antiAlias,
             child: XpFeatureGrid(
               items: features,
-              onMore: () => _push(AllFeaturesPage(items: features)),
+              onMore: () => _push(
+                AllFeaturesPage(
+                  items: XpFeatureGrid.overflowItems(features),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: XpSpacing.l),
@@ -159,7 +163,7 @@ class _MinePageState extends ConsumerState<MinePage>
     );
   }
 
-  /// 功能区（与「全部功能」页共用同一份数据）。
+  /// 功能区（与「更多功能」页共用同一份数据）。
   ///
   /// 宫格一屏最多 8 格，超过 8 个时第 8 格换成「更多」（见 XpFeatureGrid），
   /// 因此**前 7 个是高优先级入口**，其余的自动落到「更多功能」页。

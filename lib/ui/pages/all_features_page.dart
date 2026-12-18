@@ -6,7 +6,7 @@ import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_list.dart';
 
-/// 全部功能页：功能项超过宫格容量（8 格）后，从「更多」进入的全量列表。
+/// 更多功能页：只展示宫格（前 7 格）装不下、未在我的页展示的入口。
 ///
 /// 与我的页宫格共用同一份 [XpFeatureItem] 数据，不另写一份功能清单。
 class AllFeaturesPage extends StatefulWidget {
@@ -23,7 +23,7 @@ class _AllFeaturesPageState extends State<AllFeaturesPage>
   @override
   Widget build(BuildContext context) {
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('全部功能')),
+      appBar: AppBar(title: const Text('更多功能')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           XpSpacing.l,
