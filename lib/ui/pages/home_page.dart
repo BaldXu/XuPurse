@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
+import '../../state/date_header_tap_provider.dart';
+import '../../state/date_header_tint_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -187,6 +189,9 @@ class _HomePageState extends ConsumerState<HomePage>
     // 逐月收支柱（红绿条数据源；刻意不受类型筛选影响）
     final summaries = ref.watch(monthlySummariesProvider).value ?? const {};
     final sections = ref.watch(homeDaySectionsProvider);
+    final tintSetting = ref.watch(dateHeaderTintProvider);
+    final tapAddEnabled = ref.watch(dateHeaderTapAddProvider);
+    final themePrimary = Theme.of(context).colorScheme.primary;
 
     // 扁平化列表条目：跨月插月分组卡；跨年在其上再插主题色年分组卡。
     // 折叠（方案 A：重建 entries + 状态集合）：
@@ -231,12 +236,21 @@ class _HomePageState extends ConsumerState<HomePage>
     final entries = <_BillListEntry>[];
     String? prevMonthKey;
     int? prevYear;
+    Color? prevTint;
     for (final section in sections) {
       final y = section.day.year;
       final m = section.day.month;
       final monthKey = '$y-$m';
       final yearCollapsed = _collapsedYears.contains(y);
       final monthCollapsed = _collapsedMonths.contains(monthKey);
+      // 日期条底色：按全局设置解析；随机多彩模式用 prevTint 保证相邻两天不同色。
+      final tint = resolveDateHeaderTint(
+        tintSetting,
+        day: section.day,
+        themePrimary: themePrimary,
+        previous: prevTint,
+      );
+      prevTint = tint;
       if (prevYear != null && y != prevYear) {
         entries.add(
           _YearHeaderEntry(
@@ -263,6 +277,7 @@ class _HomePageState extends ConsumerState<HomePage>
               section,
               stableIndex[section.dayStart]!,
               animateIn: _expandAnimate.contains(monthKey),
+              tint: tint,
             ),
           );
         }
@@ -296,7 +311,7 @@ class _HomePageState extends ConsumerState<HomePage>
               collapsed: entry.collapsed,
               onTap: () => toggleMonth('${entry.year}-${entry.month}'),
             ),
-            _DayEntry() => _buildDayCard(context, ref, entry),
+            _DayEntry() => _buildDayCard(context, ref, entry, tapAddEnabled),
           };
         },
       ),
@@ -304,9 +319,21 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   /// 日组卡：展开动画（_FadeIn）优先，其次维持 stagger 试点（仅前 12 组）。
-  Widget _buildDayCard(BuildContext context, WidgetRef ref, _DayEntry entry) {
+  Widget _buildDayCard(
+    BuildContext context,
+    WidgetRef ref,
+    _DayEntry entry,
+    bool tapAddEnabled,
+  ) {
     final card = _DayGroupCard(
       section: entry.section,
+      tint: entry.tint,
+      onTapDate: tapAddEnabled
+          ? () => BookkeepingPage.push(
+              context,
+              prefill: BookkeepingPrefill(amount: 0, date: entry.section.day),
+            )
+          : null,
       onTapBill: (bill) => BookkeepingPage.push(context, bill: bill),
       onLongPressBill: (bill) => _confirmDelete(context, ref, bill),
     );
@@ -673,13 +700,21 @@ class _YearHeaderEntry extends _BillListEntry {
 
 /// 日组卡条目（dayIndex 供 stagger 差分延迟；animateIn 供展开淡入）。
 class _DayEntry extends _BillListEntry {
-  const _DayEntry(this.section, this.dayIndex, {required this.animateIn});
+  const _DayEntry(
+    this.section,
+    this.dayIndex, {
+    required this.animateIn,
+    this.tint,
+  });
 
   final HomeDaySection section;
   final int dayIndex;
 
   /// 是否本次展开动画目标（包 _FadeIn 淡入一次）。
   final bool animateIn;
+
+  /// 日期条叠加底色；null = 透明（直接用卡片底色）。
+  final Color? tint;
 }
 
 /// 单日账单分组数据（分组遍历时顺带累计当日小计）。
@@ -916,11 +951,19 @@ class _FadeInState extends State<_FadeIn> with SingleTickerProviderStateMixin {
 class _DayGroupCard extends StatelessWidget {
   const _DayGroupCard({
     required this.section,
+    this.tint,
+    required this.onTapDate,
     required this.onTapBill,
     required this.onLongPressBill,
   });
 
   final HomeDaySection section;
+
+  /// 日期条叠加底色；null = 透明（直接用卡片底色）。
+  final Color? tint;
+
+  /// 点击日期条：跳转记账页并预填当天日期；null = 点击不响应。
+  final VoidCallback? onTapDate;
   final void Function(Bill bill) onTapBill;
   final void Function(Bill bill) onLongPressBill;
 
@@ -945,34 +988,43 @@ class _DayGroupCard extends StatelessWidget {
 
     return XpCard(
       padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              XpSpacing.l,
-              XpSpacing.m,
-              XpSpacing.l,
-              XpSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+          Material(
+            // 日期条底色由「日期条背景色」设置解析；透明时用 transparent
+            // Material 垫底，卡片底色照常透出，InkWell 仍可正常响应。
+            color: tint ?? Colors.transparent,
+            child: InkWell(
+              onTap: onTapDate,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  XpSpacing.l,
+                  XpSpacing.m,
+                  XpSpacing.l,
+                  XpSpacing.xs,
                 ),
-                if (parts.isNotEmpty)
-                  Text(
-                    parts.join(' · '),
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant)
-                        .tabular,
-                  ),
-              ],
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (parts.isNotEmpty)
+                      Text(
+                        parts.join(' · '),
+                        style: textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant)
+                            .tabular,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
           for (var i = 0; i < section.bills.length; i++) ...[

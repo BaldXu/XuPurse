@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/date_header_tint_provider.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../tokens/xp_accents.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/color_picker_dialog.dart';
-import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_sheet.dart';
@@ -15,6 +15,7 @@ import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_slider.dart';
 import '../widgets/xp_snack.dart';
+import 'date_header_tint_page.dart';
 import 'icon_settings_page.dart';
 import 'liquid_glass_settings_page.dart';
 
@@ -278,6 +279,8 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
             _buildLiquidGlassSection(),
             const SizedBox(height: XpSpacing.m),
             _buildIconSection(),
+            const SizedBox(height: XpSpacing.m),
+            _buildDateHeaderTintSection(),
           ],
         ),
       ),
@@ -1002,30 +1005,46 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage>
 
   Widget _buildIconSection() {
     final pack = ref.watch(iconPackProvider);
+    // 与液态玻璃入口同款布局（独立卡片 + XpParamRow），不再套分区标题。
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          _sectionTitle('图标'),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            leading: const XpAccentIcon(
-              accent: XpAccent.iconStyle,
-              icon: Icons.emoji_emotions_outlined,
-              tileSize: 36,
-              iconSize: 20,
-            ),
-            title: const Text('图标风格'),
-            // 默认主题与自定义主题都允许更换图标风格（默认主题改的是全局
-            // 兜底图标包；自定义主题写进主题自己的配置）。
-            subtitle: Text('当前：${pack.label}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(XpRoute<void>(builder: (_) => const IconSettingsPage())),
-          ),
-        ],
+      child: XpParamRow(
+        leadingIcon: Icons.emoji_emotions_outlined,
+        accent: XpAccent.iconStyle,
+        label: '图标风格',
+        // 默认主题与自定义主题都允许更换图标风格（默认主题改的是全局
+        // 兜底图标包；自定义主题写进主题自己的配置）。
+        subtitle: '当前：${pack.label}',
+        onTap: () => Navigator.of(
+          context,
+        ).push(XpRoute<void>(builder: (_) => const IconSettingsPage())),
+      ),
+    );
+  }
+
+  // ── 日期条背景色（进入独立设置页） ─────────────────────────────
+
+  Widget _buildDateHeaderTintSection() {
+    final setting = ref.watch(dateHeaderTintProvider);
+    final subtitle = switch (setting.mode) {
+      DateHeaderTintMode.custom =>
+        setting.customColor == null
+            ? '自定义色'
+            : '自定义色 ${_hexOf(setting.customColor!)}',
+      _ => setting.mode.label,
+    };
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: XpParamRow(
+        leadingIcon: Icons.view_day_outlined,
+        accent: XpAccent.dateBar,
+        label: '日期条背景色',
+        subtitle: subtitle,
+        onTap: () => Navigator.of(
+          context,
+        ).push(XpRoute<void>(builder: (_) => const DateHeaderTintPage())),
       ),
     );
   }

@@ -107,6 +107,7 @@ class BookkeepingPage extends ConsumerStatefulWidget {
     BuildContext context, {
     Bill? bill,
     String? listId,
+    BookkeepingPrefill? prefill,
     bool autoOpenKeyboard = false,
   }) {
     return Navigator.of(context).push(
@@ -114,6 +115,7 @@ class BookkeepingPage extends ConsumerStatefulWidget {
         builder: (_) => BookkeepingPage(
           initialBill: bill,
           listId: listId,
+          prefill: prefill,
           autoOpenKeyboard: autoOpenKeyboard,
         ),
       ),

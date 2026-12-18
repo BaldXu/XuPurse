@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/bookkeeping_simple_mode_provider.dart';
+import '../../state/date_header_tap_provider.dart';
 import '../../state/instant_open_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
 import '../../state/location_precision_provider.dart';
@@ -32,6 +33,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
   Widget build(BuildContext context) {
     final instantOpen = ref.watch(instantOpenProvider);
     final simpleDetail = ref.watch(bookkeepingSimpleModeProvider);
+    final headerTapAdd = ref.watch(dateHeaderTapAddProvider);
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
@@ -95,6 +97,23 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                     value: simpleDetail,
                     onChanged: (v) =>
                         ref.read(bookkeepingSimpleModeProvider.notifier).set(v),
+                  ),
+                ),
+                const XpParamDivider(),
+                // 点击日期条新增当天明细：关闭后日期条仅展示、不响应点击。
+                XpParamRow(
+                  leadingIcon: Icons.touch_app_outlined,
+                  accent: XpAccent.dateBar,
+                  label: '点击日期条新增明细',
+                  subtitle: '首页点日期条直接记一笔并自动带上该日期；关闭后日期条不可点击',
+                  showChevron: false,
+                  onTap: () => ref
+                      .read(dateHeaderTapAddProvider.notifier)
+                      .set(!headerTapAdd),
+                  valueWidget: XpSwitch(
+                    value: headerTapAdd,
+                    onChanged: (v) =>
+                        ref.read(dateHeaderTapAddProvider.notifier).set(v),
                   ),
                 ),
                 const XpParamDivider(),

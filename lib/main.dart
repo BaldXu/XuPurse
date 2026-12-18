@@ -19,6 +19,8 @@ import 'state/amount_privacy_provider.dart';
 import 'state/backup_reminder_provider.dart';
 import 'state/bookkeeping_simple_mode_provider.dart';
 import 'state/default_account_provider.dart';
+import 'state/date_header_tap_provider.dart';
+import 'state/date_header_tint_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
 import 'state/icon_pack_provider.dart';
@@ -60,6 +62,8 @@ Future<void> main() async {
   await TransitionBlurNotifier.init();
   await IconPackNotifier.init();
   await IconAccentModeNotifier.init();
+  await DateHeaderTintNotifier.init();
+  await DateHeaderTapAddNotifier.init();
   await KeyboardHapticNotifier.init();
   await InstantOpenNotifier.init();
   await BookkeepingSimpleModeNotifier.init();
