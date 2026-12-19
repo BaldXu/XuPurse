@@ -128,6 +128,52 @@ Future<PickerChoice?> showCurrencyPickerSheet({
   );
 }
 
+/// 分类单选面板（预算限定分类等）。
+///
+/// [allLabel] 非空时首项为「全部」，回传 [PickerChoice] 的 value 为 null；
+/// 关闭（点遮罩 / 下拉）返回 null，调用方应视为「未更改」。
+Future<PickerChoice?> showCategoryPickerSheet({
+  required BuildContext context,
+  required List<Category> categories,
+  required String? selectedId,
+  String title = '选择分类',
+  String? allLabel,
+}) {
+  final byId = {for (final c in categories) c.id: c};
+  final rows = categories.length + (allLabel == null ? 0 : 1);
+  return showXpSheet<PickerChoice>(
+    context: context,
+    heightFactor: _pickerHeightFactor(context, rows: rows),
+    builder: (sheetContext) => _PickerShell(
+      title: title,
+      children: [
+        if (allLabel != null) ...[
+          _PickerOption(
+            leading: const _CategoryAvatar(icon: Icons.all_inclusive),
+            title: allLabel,
+            selected: selectedId == null,
+            onTap: () => Navigator.pop(sheetContext, const PickerChoice(null)),
+          ),
+          if (categories.isNotEmpty) const XpParamDivider(),
+        ],
+        for (var i = 0; i < categories.length; i++) ...[
+          if (i > 0) const XpParamDivider(),
+          _PickerOption(
+            leading: _CategoryAvatar(category: categories[i]),
+            title: categories[i].name,
+            subtitle: categories[i].parentId == null
+                ? null
+                : byId[categories[i].parentId]?.name,
+            selected: selectedId == categories[i].id,
+            onTap: () =>
+                Navigator.pop(sheetContext, PickerChoice(categories[i].id)),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
 /// 标签选择面板（多选）：点「完成」回传选中的标签 id 集合。
 ///
 /// 关闭返回 null，调用方应视为「未更改」。
@@ -409,6 +455,28 @@ class _TagPickerBodyState extends State<_TagPickerBody> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 分类头像（按分类色着色；[category] 为 null 表示「全部」）。
+class _CategoryAvatar extends StatelessWidget {
+  const _CategoryAvatar({this.category, this.icon});
+
+  final Category? category;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final color = category == null
+        ? colorScheme.primary
+        : hexToColor(category!.color);
+    return CircleAvatar(
+      radius: 18,
+      backgroundColor: color.withValues(alpha: 0.15),
+      foregroundColor: color,
+      child: AppIcon(name: category?.icon, icon: icon, size: 20),
     );
   }
 }
