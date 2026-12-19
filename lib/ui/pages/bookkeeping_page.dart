@@ -45,6 +45,10 @@ const double _inlineFieldWidth = 160;
 /// 分类选中态的描边宽度。
 const double _cellBorderWidth = 1.5;
 
+/// 简约模式键盘可用高度下限：低于此值（横屏 / web 矮窗口等过扁界面）
+/// 按键会被压得过扁，自动退回标准模式，由悬浮计算器占满可用高度。
+const double _simpleKeypadMinHeight = 200.0;
+
 /// 记账页的预填值（新建账单时使用）。
 ///
 /// 供「自动记账结果页」这类入口把识别结果直接带进标准记账页，
@@ -578,9 +582,13 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 不弹 Modal sheet / 路由：面板直接盖在记账页 body 的 Stack 上，
   /// 因此切换全屏/缩小时不需要 push/pop 路由，也不会创建第二个计算器。
   void _openKeyboard() {
-    // 简约模式键盘常驻页面底部，不再打开悬浮计算器。
-    if (ref.read(bookkeepingSimpleModeProvider)) return;
     if (_calculatorOpen || !mounted) return;
+    // 简约模式键盘常驻页面底部，不打开悬浮计算器；但界面过扁时简约布局
+    // 已自动退回标准模式，这里也必须按实际布局放行悬浮计算器。
+    if (ref.read(bookkeepingSimpleModeProvider) &&
+        _simpleKeypadFitsViewport(context)) {
+      return;
+    }
     // 先收起系统软键盘（例如备注/手续费输入框刚获得焦点），避免双键盘叠加。
     FocusManager.instance.primaryFocus?.unfocus();
     // 按当前偏好快照震动开关；每次重新打开默认回到悬浮态。
@@ -963,7 +971,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final simple = ref.watch(bookkeepingSimpleModeProvider);
+    // 偏好开启简约模式，但当前视口过扁导致键盘高度不足时自动走标准模式。
+    final simple =
+        ref.watch(bookkeepingSimpleModeProvider) &&
+        _simpleKeypadFitsViewport(context);
     return PopScope(
       // 面板打开时拦截返回：全屏→悬浮→关闭面板，均由 _handleBack 处理。
       // 简约模式没有悬浮计算器，返回直接交给路由。
@@ -1095,6 +1106,13 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
         ),
       ],
     );
+  }
+
+  /// 当前视口下简约模式键盘是否仍有足够高度；不足则自动切换标准模式。
+  bool _simpleKeypadFitsViewport(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return _simpleKeypadHeight(size.width, size.height) >=
+        _simpleKeypadMinHeight;
   }
 
   /// 简约模式键盘区高度：按内容宽度推出按键高度，再按屏幕高度封顶，
