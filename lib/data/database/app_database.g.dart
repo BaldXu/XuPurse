@@ -15195,6 +15195,1856 @@ class RecurringExecutionsCompanion extends UpdateCompanion<RecurringExecution> {
   }
 }
 
+class $WishesTable extends Wishes with TableInfo<$WishesTable, Wish> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('CNY'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<int> completedAt = GeneratedColumn<int>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _viewCountMeta = const VerificationMeta(
+    'viewCount',
+  );
+  @override
+  late final GeneratedColumn<int> viewCount = GeneratedColumn<int>(
+    'view_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastViewedAtMeta = const VerificationMeta(
+    'lastViewedAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastViewedAt = GeneratedColumn<int>(
+    'last_viewed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reportJsonMeta = const VerificationMeta(
+    'reportJson',
+  );
+  @override
+  late final GeneratedColumn<String> reportJson = GeneratedColumn<String>(
+    'report_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    imagePath,
+    note,
+    currencyCode,
+    status,
+    createdAt,
+    updatedAt,
+    completedAt,
+    viewCount,
+    lastViewedAt,
+    reportJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wishes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Wish> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('view_count')) {
+      context.handle(
+        _viewCountMeta,
+        viewCount.isAcceptableOrUnknown(data['view_count']!, _viewCountMeta),
+      );
+    }
+    if (data.containsKey('last_viewed_at')) {
+      context.handle(
+        _lastViewedAtMeta,
+        lastViewedAt.isAcceptableOrUnknown(
+          data['last_viewed_at']!,
+          _lastViewedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('report_json')) {
+      context.handle(
+        _reportJsonMeta,
+        reportJson.isAcceptableOrUnknown(data['report_json']!, _reportJsonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Wish map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Wish(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}completed_at'],
+      ),
+      viewCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}view_count'],
+      )!,
+      lastViewedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_viewed_at'],
+      ),
+      reportJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_json'],
+      ),
+    );
+  }
+
+  @override
+  $WishesTable createAlias(String alias) {
+    return $WishesTable(attachedDatabase, alias);
+  }
+}
+
+class Wish extends DataClass implements Insertable<Wish> {
+  final String id;
+  final String title;
+  final String? imagePath;
+  final String? note;
+
+  /// 愿望金额使用的币种（创建时取当前账本本位币；金额仍存万分之元整数）。
+  final String currencyCode;
+
+  /// active / completed / archived
+  final String status;
+  final int createdAt;
+  final int updatedAt;
+  final int? completedAt;
+
+  /// 主动打开详情页的次数与最近一次时间（不记录后台/重建等技术行为）。
+  final int viewCount;
+  final int? lastViewedAt;
+
+  /// 标记已实现时生成的报告快照 JSON；完成后不随历史记录修改而变化。
+  final String? reportJson;
+  const Wish({
+    required this.id,
+    required this.title,
+    this.imagePath,
+    this.note,
+    required this.currencyCode,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.completedAt,
+    required this.viewCount,
+    this.lastViewedAt,
+    this.reportJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || imagePath != null) {
+      map['image_path'] = Variable<String>(imagePath);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<int>(completedAt);
+    }
+    map['view_count'] = Variable<int>(viewCount);
+    if (!nullToAbsent || lastViewedAt != null) {
+      map['last_viewed_at'] = Variable<int>(lastViewedAt);
+    }
+    if (!nullToAbsent || reportJson != null) {
+      map['report_json'] = Variable<String>(reportJson);
+    }
+    return map;
+  }
+
+  WishesCompanion toCompanion(bool nullToAbsent) {
+    return WishesCompanion(
+      id: Value(id),
+      title: Value(title),
+      imagePath: imagePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagePath),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      currencyCode: Value(currencyCode),
+      status: Value(status),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      viewCount: Value(viewCount),
+      lastViewedAt: lastViewedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastViewedAt),
+      reportJson: reportJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reportJson),
+    );
+  }
+
+  factory Wish.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Wish(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      imagePath: serializer.fromJson<String?>(json['imagePath']),
+      note: serializer.fromJson<String?>(json['note']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      completedAt: serializer.fromJson<int?>(json['completedAt']),
+      viewCount: serializer.fromJson<int>(json['viewCount']),
+      lastViewedAt: serializer.fromJson<int?>(json['lastViewedAt']),
+      reportJson: serializer.fromJson<String?>(json['reportJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'imagePath': serializer.toJson<String?>(imagePath),
+      'note': serializer.toJson<String?>(note),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'completedAt': serializer.toJson<int?>(completedAt),
+      'viewCount': serializer.toJson<int>(viewCount),
+      'lastViewedAt': serializer.toJson<int?>(lastViewedAt),
+      'reportJson': serializer.toJson<String?>(reportJson),
+    };
+  }
+
+  Wish copyWith({
+    String? id,
+    String? title,
+    Value<String?> imagePath = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    String? currencyCode,
+    String? status,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> completedAt = const Value.absent(),
+    int? viewCount,
+    Value<int?> lastViewedAt = const Value.absent(),
+    Value<String?> reportJson = const Value.absent(),
+  }) => Wish(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    imagePath: imagePath.present ? imagePath.value : this.imagePath,
+    note: note.present ? note.value : this.note,
+    currencyCode: currencyCode ?? this.currencyCode,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    viewCount: viewCount ?? this.viewCount,
+    lastViewedAt: lastViewedAt.present ? lastViewedAt.value : this.lastViewedAt,
+    reportJson: reportJson.present ? reportJson.value : this.reportJson,
+  );
+  Wish copyWithCompanion(WishesCompanion data) {
+    return Wish(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
+      note: data.note.present ? data.note.value : this.note,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      viewCount: data.viewCount.present ? data.viewCount.value : this.viewCount,
+      lastViewedAt: data.lastViewedAt.present
+          ? data.lastViewedAt.value
+          : this.lastViewedAt,
+      reportJson: data.reportJson.present
+          ? data.reportJson.value
+          : this.reportJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Wish(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('note: $note, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('viewCount: $viewCount, ')
+          ..write('lastViewedAt: $lastViewedAt, ')
+          ..write('reportJson: $reportJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    imagePath,
+    note,
+    currencyCode,
+    status,
+    createdAt,
+    updatedAt,
+    completedAt,
+    viewCount,
+    lastViewedAt,
+    reportJson,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Wish &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.imagePath == this.imagePath &&
+          other.note == this.note &&
+          other.currencyCode == this.currencyCode &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.completedAt == this.completedAt &&
+          other.viewCount == this.viewCount &&
+          other.lastViewedAt == this.lastViewedAt &&
+          other.reportJson == this.reportJson);
+}
+
+class WishesCompanion extends UpdateCompanion<Wish> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String?> imagePath;
+  final Value<String?> note;
+  final Value<String> currencyCode;
+  final Value<String> status;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> completedAt;
+  final Value<int> viewCount;
+  final Value<int?> lastViewedAt;
+  final Value<String?> reportJson;
+  final Value<int> rowid;
+  const WishesCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.note = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.viewCount = const Value.absent(),
+    this.lastViewedAt = const Value.absent(),
+    this.reportJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishesCompanion.insert({
+    required String id,
+    required String title,
+    this.imagePath = const Value.absent(),
+    this.note = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.status = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.completedAt = const Value.absent(),
+    this.viewCount = const Value.absent(),
+    this.lastViewedAt = const Value.absent(),
+    this.reportJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<Wish> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? imagePath,
+    Expression<String>? note,
+    Expression<String>? currencyCode,
+    Expression<String>? status,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? completedAt,
+    Expression<int>? viewCount,
+    Expression<int>? lastViewedAt,
+    Expression<String>? reportJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (imagePath != null) 'image_path': imagePath,
+      if (note != null) 'note': note,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (viewCount != null) 'view_count': viewCount,
+      if (lastViewedAt != null) 'last_viewed_at': lastViewedAt,
+      if (reportJson != null) 'report_json': reportJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String?>? imagePath,
+    Value<String?>? note,
+    Value<String>? currencyCode,
+    Value<String>? status,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? completedAt,
+    Value<int>? viewCount,
+    Value<int?>? lastViewedAt,
+    Value<String?>? reportJson,
+    Value<int>? rowid,
+  }) {
+    return WishesCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      imagePath: imagePath ?? this.imagePath,
+      note: note ?? this.note,
+      currencyCode: currencyCode ?? this.currencyCode,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      completedAt: completedAt ?? this.completedAt,
+      viewCount: viewCount ?? this.viewCount,
+      lastViewedAt: lastViewedAt ?? this.lastViewedAt,
+      reportJson: reportJson ?? this.reportJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<int>(completedAt.value);
+    }
+    if (viewCount.present) {
+      map['view_count'] = Variable<int>(viewCount.value);
+    }
+    if (lastViewedAt.present) {
+      map['last_viewed_at'] = Variable<int>(lastViewedAt.value);
+    }
+    if (reportJson.present) {
+      map['report_json'] = Variable<String>(reportJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishesCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('note: $note, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('viewCount: $viewCount, ')
+          ..write('lastViewedAt: $lastViewedAt, ')
+          ..write('reportJson: $reportJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishSavingsTable extends WishSavings
+    with TableInfo<$WishSavingsTable, WishSavingRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishSavingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES wishes (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkedBillIdMeta = const VerificationMeta(
+    'linkedBillId',
+  );
+  @override
+  late final GeneratedColumn<String> linkedBillId = GeneratedColumn<String>(
+    'linked_bill_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    wishId,
+    amount,
+    createdAt,
+    updatedAt,
+    note,
+    linkedBillId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_savings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishSavingRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('linked_bill_id')) {
+      context.handle(
+        _linkedBillIdMeta,
+        linkedBillId.isAcceptableOrUnknown(
+          data['linked_bill_id']!,
+          _linkedBillIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WishSavingRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishSavingRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      linkedBillId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_bill_id'],
+      ),
+    );
+  }
+
+  @override
+  $WishSavingsTable createAlias(String alias) {
+    return $WishSavingsTable(attachedDatabase, alias);
+  }
+}
+
+class WishSavingRecord extends DataClass
+    implements Insertable<WishSavingRecord> {
+  final String id;
+  final String wishId;
+  final int amount;
+  final int createdAt;
+  final int updatedAt;
+  final String? note;
+  final String? linkedBillId;
+  const WishSavingRecord({
+    required this.id,
+    required this.wishId,
+    required this.amount,
+    required this.createdAt,
+    required this.updatedAt,
+    this.note,
+    this.linkedBillId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['wish_id'] = Variable<String>(wishId);
+    map['amount'] = Variable<int>(amount);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || linkedBillId != null) {
+      map['linked_bill_id'] = Variable<String>(linkedBillId);
+    }
+    return map;
+  }
+
+  WishSavingsCompanion toCompanion(bool nullToAbsent) {
+    return WishSavingsCompanion(
+      id: Value(id),
+      wishId: Value(wishId),
+      amount: Value(amount),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      linkedBillId: linkedBillId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedBillId),
+    );
+  }
+
+  factory WishSavingRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishSavingRecord(
+      id: serializer.fromJson<String>(json['id']),
+      wishId: serializer.fromJson<String>(json['wishId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      note: serializer.fromJson<String?>(json['note']),
+      linkedBillId: serializer.fromJson<String?>(json['linkedBillId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'wishId': serializer.toJson<String>(wishId),
+      'amount': serializer.toJson<int>(amount),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'note': serializer.toJson<String?>(note),
+      'linkedBillId': serializer.toJson<String?>(linkedBillId),
+    };
+  }
+
+  WishSavingRecord copyWith({
+    String? id,
+    String? wishId,
+    int? amount,
+    int? createdAt,
+    int? updatedAt,
+    Value<String?> note = const Value.absent(),
+    Value<String?> linkedBillId = const Value.absent(),
+  }) => WishSavingRecord(
+    id: id ?? this.id,
+    wishId: wishId ?? this.wishId,
+    amount: amount ?? this.amount,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    note: note.present ? note.value : this.note,
+    linkedBillId: linkedBillId.present ? linkedBillId.value : this.linkedBillId,
+  );
+  WishSavingRecord copyWithCompanion(WishSavingsCompanion data) {
+    return WishSavingRecord(
+      id: data.id.present ? data.id.value : this.id,
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      note: data.note.present ? data.note.value : this.note,
+      linkedBillId: data.linkedBillId.present
+          ? data.linkedBillId.value
+          : this.linkedBillId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishSavingRecord(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('amount: $amount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('note: $note, ')
+          ..write('linkedBillId: $linkedBillId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, wishId, amount, createdAt, updatedAt, note, linkedBillId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishSavingRecord &&
+          other.id == this.id &&
+          other.wishId == this.wishId &&
+          other.amount == this.amount &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.note == this.note &&
+          other.linkedBillId == this.linkedBillId);
+}
+
+class WishSavingsCompanion extends UpdateCompanion<WishSavingRecord> {
+  final Value<String> id;
+  final Value<String> wishId;
+  final Value<int> amount;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<String?> note;
+  final Value<String?> linkedBillId;
+  final Value<int> rowid;
+  const WishSavingsCompanion({
+    this.id = const Value.absent(),
+    this.wishId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.linkedBillId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishSavingsCompanion.insert({
+    required String id,
+    required String wishId,
+    required int amount,
+    required int createdAt,
+    required int updatedAt,
+    this.note = const Value.absent(),
+    this.linkedBillId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       wishId = Value(wishId),
+       amount = Value(amount),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<WishSavingRecord> custom({
+    Expression<String>? id,
+    Expression<String>? wishId,
+    Expression<int>? amount,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<String>? note,
+    Expression<String>? linkedBillId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (wishId != null) 'wish_id': wishId,
+      if (amount != null) 'amount': amount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (note != null) 'note': note,
+      if (linkedBillId != null) 'linked_bill_id': linkedBillId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishSavingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? wishId,
+    Value<int>? amount,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<String?>? note,
+    Value<String?>? linkedBillId,
+    Value<int>? rowid,
+  }) {
+    return WishSavingsCompanion(
+      id: id ?? this.id,
+      wishId: wishId ?? this.wishId,
+      amount: amount ?? this.amount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      note: note ?? this.note,
+      linkedBillId: linkedBillId ?? this.linkedBillId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (linkedBillId.present) {
+      map['linked_bill_id'] = Variable<String>(linkedBillId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishSavingsCompanion(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('amount: $amount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('note: $note, ')
+          ..write('linkedBillId: $linkedBillId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishPricesTable extends WishPrices
+    with TableInfo<$WishPricesTable, WishPriceRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishPricesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES wishes (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<int> price = GeneratedColumn<int>(
+    'price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    wishId,
+    price,
+    createdAt,
+    note,
+    source,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_prices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishPriceRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_priceMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WishPriceRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishPriceRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      ),
+    );
+  }
+
+  @override
+  $WishPricesTable createAlias(String alias) {
+    return $WishPricesTable(attachedDatabase, alias);
+  }
+}
+
+class WishPriceRecord extends DataClass implements Insertable<WishPriceRecord> {
+  final String id;
+  final String wishId;
+  final int price;
+  final int createdAt;
+  final String? note;
+  final String? source;
+  const WishPriceRecord({
+    required this.id,
+    required this.wishId,
+    required this.price,
+    required this.createdAt,
+    this.note,
+    this.source,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['wish_id'] = Variable<String>(wishId);
+    map['price'] = Variable<int>(price);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
+    }
+    return map;
+  }
+
+  WishPricesCompanion toCompanion(bool nullToAbsent) {
+    return WishPricesCompanion(
+      id: Value(id),
+      wishId: Value(wishId),
+      price: Value(price),
+      createdAt: Value(createdAt),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      source: source == null && nullToAbsent
+          ? const Value.absent()
+          : Value(source),
+    );
+  }
+
+  factory WishPriceRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishPriceRecord(
+      id: serializer.fromJson<String>(json['id']),
+      wishId: serializer.fromJson<String>(json['wishId']),
+      price: serializer.fromJson<int>(json['price']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      note: serializer.fromJson<String?>(json['note']),
+      source: serializer.fromJson<String?>(json['source']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'wishId': serializer.toJson<String>(wishId),
+      'price': serializer.toJson<int>(price),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'note': serializer.toJson<String?>(note),
+      'source': serializer.toJson<String?>(source),
+    };
+  }
+
+  WishPriceRecord copyWith({
+    String? id,
+    String? wishId,
+    int? price,
+    int? createdAt,
+    Value<String?> note = const Value.absent(),
+    Value<String?> source = const Value.absent(),
+  }) => WishPriceRecord(
+    id: id ?? this.id,
+    wishId: wishId ?? this.wishId,
+    price: price ?? this.price,
+    createdAt: createdAt ?? this.createdAt,
+    note: note.present ? note.value : this.note,
+    source: source.present ? source.value : this.source,
+  );
+  WishPriceRecord copyWithCompanion(WishPricesCompanion data) {
+    return WishPriceRecord(
+      id: data.id.present ? data.id.value : this.id,
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      price: data.price.present ? data.price.value : this.price,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      note: data.note.present ? data.note.value : this.note,
+      source: data.source.present ? data.source.value : this.source,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishPriceRecord(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('price: $price, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('note: $note, ')
+          ..write('source: $source')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, wishId, price, createdAt, note, source);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishPriceRecord &&
+          other.id == this.id &&
+          other.wishId == this.wishId &&
+          other.price == this.price &&
+          other.createdAt == this.createdAt &&
+          other.note == this.note &&
+          other.source == this.source);
+}
+
+class WishPricesCompanion extends UpdateCompanion<WishPriceRecord> {
+  final Value<String> id;
+  final Value<String> wishId;
+  final Value<int> price;
+  final Value<int> createdAt;
+  final Value<String?> note;
+  final Value<String?> source;
+  final Value<int> rowid;
+  const WishPricesCompanion({
+    this.id = const Value.absent(),
+    this.wishId = const Value.absent(),
+    this.price = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishPricesCompanion.insert({
+    required String id,
+    required String wishId,
+    required int price,
+    required int createdAt,
+    this.note = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       wishId = Value(wishId),
+       price = Value(price),
+       createdAt = Value(createdAt);
+  static Insertable<WishPriceRecord> custom({
+    Expression<String>? id,
+    Expression<String>? wishId,
+    Expression<int>? price,
+    Expression<int>? createdAt,
+    Expression<String>? note,
+    Expression<String>? source,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (wishId != null) 'wish_id': wishId,
+      if (price != null) 'price': price,
+      if (createdAt != null) 'created_at': createdAt,
+      if (note != null) 'note': note,
+      if (source != null) 'source': source,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishPricesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? wishId,
+    Value<int>? price,
+    Value<int>? createdAt,
+    Value<String?>? note,
+    Value<String?>? source,
+    Value<int>? rowid,
+  }) {
+    return WishPricesCompanion(
+      id: id ?? this.id,
+      wishId: wishId ?? this.wishId,
+      price: price ?? this.price,
+      createdAt: createdAt ?? this.createdAt,
+      note: note ?? this.note,
+      source: source ?? this.source,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<int>(price.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishPricesCompanion(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('price: $price, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('note: $note, ')
+          ..write('source: $source, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishMilestonesTable extends WishMilestones
+    with TableInfo<$WishMilestonesTable, WishMilestone> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishMilestonesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES wishes (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _thresholdMeta = const VerificationMeta(
+    'threshold',
+  );
+  @override
+  late final GeneratedColumn<int> threshold = GeneratedColumn<int>(
+    'threshold',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reachedAtMeta = const VerificationMeta(
+    'reachedAt',
+  );
+  @override
+  late final GeneratedColumn<int> reachedAt = GeneratedColumn<int>(
+    'reached_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [wishId, threshold, reachedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_milestones';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishMilestone> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('threshold')) {
+      context.handle(
+        _thresholdMeta,
+        threshold.isAcceptableOrUnknown(data['threshold']!, _thresholdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_thresholdMeta);
+    }
+    if (data.containsKey('reached_at')) {
+      context.handle(
+        _reachedAtMeta,
+        reachedAt.isAcceptableOrUnknown(data['reached_at']!, _reachedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reachedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {wishId, threshold};
+  @override
+  WishMilestone map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishMilestone(
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      threshold: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}threshold'],
+      )!,
+      reachedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reached_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WishMilestonesTable createAlias(String alias) {
+    return $WishMilestonesTable(attachedDatabase, alias);
+  }
+}
+
+class WishMilestone extends DataClass implements Insertable<WishMilestone> {
+  final String wishId;
+  final int threshold;
+  final int reachedAt;
+  const WishMilestone({
+    required this.wishId,
+    required this.threshold,
+    required this.reachedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wish_id'] = Variable<String>(wishId);
+    map['threshold'] = Variable<int>(threshold);
+    map['reached_at'] = Variable<int>(reachedAt);
+    return map;
+  }
+
+  WishMilestonesCompanion toCompanion(bool nullToAbsent) {
+    return WishMilestonesCompanion(
+      wishId: Value(wishId),
+      threshold: Value(threshold),
+      reachedAt: Value(reachedAt),
+    );
+  }
+
+  factory WishMilestone.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishMilestone(
+      wishId: serializer.fromJson<String>(json['wishId']),
+      threshold: serializer.fromJson<int>(json['threshold']),
+      reachedAt: serializer.fromJson<int>(json['reachedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'wishId': serializer.toJson<String>(wishId),
+      'threshold': serializer.toJson<int>(threshold),
+      'reachedAt': serializer.toJson<int>(reachedAt),
+    };
+  }
+
+  WishMilestone copyWith({String? wishId, int? threshold, int? reachedAt}) =>
+      WishMilestone(
+        wishId: wishId ?? this.wishId,
+        threshold: threshold ?? this.threshold,
+        reachedAt: reachedAt ?? this.reachedAt,
+      );
+  WishMilestone copyWithCompanion(WishMilestonesCompanion data) {
+    return WishMilestone(
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      threshold: data.threshold.present ? data.threshold.value : this.threshold,
+      reachedAt: data.reachedAt.present ? data.reachedAt.value : this.reachedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishMilestone(')
+          ..write('wishId: $wishId, ')
+          ..write('threshold: $threshold, ')
+          ..write('reachedAt: $reachedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(wishId, threshold, reachedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishMilestone &&
+          other.wishId == this.wishId &&
+          other.threshold == this.threshold &&
+          other.reachedAt == this.reachedAt);
+}
+
+class WishMilestonesCompanion extends UpdateCompanion<WishMilestone> {
+  final Value<String> wishId;
+  final Value<int> threshold;
+  final Value<int> reachedAt;
+  final Value<int> rowid;
+  const WishMilestonesCompanion({
+    this.wishId = const Value.absent(),
+    this.threshold = const Value.absent(),
+    this.reachedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishMilestonesCompanion.insert({
+    required String wishId,
+    required int threshold,
+    required int reachedAt,
+    this.rowid = const Value.absent(),
+  }) : wishId = Value(wishId),
+       threshold = Value(threshold),
+       reachedAt = Value(reachedAt);
+  static Insertable<WishMilestone> custom({
+    Expression<String>? wishId,
+    Expression<int>? threshold,
+    Expression<int>? reachedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (wishId != null) 'wish_id': wishId,
+      if (threshold != null) 'threshold': threshold,
+      if (reachedAt != null) 'reached_at': reachedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishMilestonesCompanion copyWith({
+    Value<String>? wishId,
+    Value<int>? threshold,
+    Value<int>? reachedAt,
+    Value<int>? rowid,
+  }) {
+    return WishMilestonesCompanion(
+      wishId: wishId ?? this.wishId,
+      threshold: threshold ?? this.threshold,
+      reachedAt: reachedAt ?? this.reachedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (threshold.present) {
+      map['threshold'] = Variable<int>(threshold.value);
+    }
+    if (reachedAt.present) {
+      map['reached_at'] = Variable<int>(reachedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishMilestonesCompanion(')
+          ..write('wishId: $wishId, ')
+          ..write('threshold: $threshold, ')
+          ..write('reachedAt: $reachedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15226,6 +17076,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $RecurringExecutionsTable recurringExecutions =
       $RecurringExecutionsTable(this);
+  late final $WishesTable wishes = $WishesTable(this);
+  late final $WishSavingsTable wishSavings = $WishSavingsTable(this);
+  late final $WishPricesTable wishPrices = $WishPricesTable(this);
+  late final $WishMilestonesTable wishMilestones = $WishMilestonesTable(this);
   late final Index idxAccountsCategory = Index(
     'idx_accounts_category',
     'CREATE INDEX idx_accounts_category ON accounts (category, enabled)',
@@ -15286,6 +17140,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_recurring_rules_next',
     'CREATE INDEX idx_recurring_rules_next ON recurring_rules (status, next_run_at)',
   );
+  late final Index idxWishSavingsWish = Index(
+    'idx_wish_savings_wish',
+    'CREATE INDEX idx_wish_savings_wish ON wish_savings (wish_id, created_at)',
+  );
+  late final Index idxWishPricesWish = Index(
+    'idx_wish_prices_wish',
+    'CREATE INDEX idx_wish_prices_wish ON wish_prices (wish_id, created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15313,6 +17175,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     autoCaptureDrafts,
     recurringRules,
     recurringExecutions,
+    wishes,
+    wishSavings,
+    wishPrices,
+    wishMilestones,
     idxAccountsCategory,
     idxCategoriesParent,
     idxBillsTime,
@@ -15328,6 +17194,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxTransfersBill,
     idxMappingsProvider,
     idxRecurringRulesNext,
+    idxWishSavingsWish,
+    idxWishPricesWish,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -15358,6 +17226,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('bill_list_sections', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_savings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_prices', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_milestones', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -23415,6 +25304,1625 @@ typedef $$RecurringExecutionsTableProcessedTableManager =
       RecurringExecution,
       PrefetchHooks Function()
     >;
+typedef $$WishesTableCreateCompanionBuilder =
+    WishesCompanion Function({
+      required String id,
+      required String title,
+      Value<String?> imagePath,
+      Value<String?> note,
+      Value<String> currencyCode,
+      Value<String> status,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> completedAt,
+      Value<int> viewCount,
+      Value<int?> lastViewedAt,
+      Value<String?> reportJson,
+      Value<int> rowid,
+    });
+typedef $$WishesTableUpdateCompanionBuilder =
+    WishesCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String?> imagePath,
+      Value<String?> note,
+      Value<String> currencyCode,
+      Value<String> status,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> completedAt,
+      Value<int> viewCount,
+      Value<int?> lastViewedAt,
+      Value<String?> reportJson,
+      Value<int> rowid,
+    });
+
+final class $$WishesTableReferences
+    extends BaseReferences<_$AppDatabase, $WishesTable, Wish> {
+  $$WishesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$WishSavingsTable, List<WishSavingRecord>>
+  _wishSavingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishSavings,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishSavings.wishId),
+  );
+
+  $$WishSavingsTableProcessedTableManager get wishSavingsRefs {
+    final manager = $$WishSavingsTableTableManager(
+      $_db,
+      $_db.wishSavings,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishSavingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WishPricesTable, List<WishPriceRecord>>
+  _wishPricesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishPrices,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishPrices.wishId),
+  );
+
+  $$WishPricesTableProcessedTableManager get wishPricesRefs {
+    final manager = $$WishPricesTableTableManager(
+      $_db,
+      $_db.wishPrices,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishPricesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WishMilestonesTable, List<WishMilestone>>
+  _wishMilestonesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishMilestones,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishMilestones.wishId),
+  );
+
+  $$WishMilestonesTableProcessedTableManager get wishMilestonesRefs {
+    final manager = $$WishMilestonesTableTableManager(
+      $_db,
+      $_db.wishMilestones,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishMilestonesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WishesTableFilterComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get viewCount => $composableBuilder(
+    column: $table.viewCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastViewedAt => $composableBuilder(
+    column: $table.lastViewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reportJson => $composableBuilder(
+    column: $table.reportJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> wishSavingsRefs(
+    Expression<bool> Function($$WishSavingsTableFilterComposer f) f,
+  ) {
+    final $$WishSavingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishSavings,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishSavingsTableFilterComposer(
+            $db: $db,
+            $table: $db.wishSavings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishPricesRefs(
+    Expression<bool> Function($$WishPricesTableFilterComposer f) f,
+  ) {
+    final $$WishPricesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishPrices,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishPricesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishPrices,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishMilestonesRefs(
+    Expression<bool> Function($$WishMilestonesTableFilterComposer f) f,
+  ) {
+    final $$WishMilestonesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishMilestones,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishMilestonesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishMilestones,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get viewCount => $composableBuilder(
+    column: $table.viewCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastViewedAt => $composableBuilder(
+    column: $table.lastViewedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reportJson => $composableBuilder(
+    column: $table.reportJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WishesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get viewCount =>
+      $composableBuilder(column: $table.viewCount, builder: (column) => column);
+
+  GeneratedColumn<int> get lastViewedAt => $composableBuilder(
+    column: $table.lastViewedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reportJson => $composableBuilder(
+    column: $table.reportJson,
+    builder: (column) => column,
+  );
+
+  Expression<T> wishSavingsRefs<T extends Object>(
+    Expression<T> Function($$WishSavingsTableAnnotationComposer a) f,
+  ) {
+    final $$WishSavingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishSavings,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishSavingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishSavings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> wishPricesRefs<T extends Object>(
+    Expression<T> Function($$WishPricesTableAnnotationComposer a) f,
+  ) {
+    final $$WishPricesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishPrices,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishPricesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishPrices,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> wishMilestonesRefs<T extends Object>(
+    Expression<T> Function($$WishMilestonesTableAnnotationComposer a) f,
+  ) {
+    final $$WishMilestonesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishMilestones,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishMilestonesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishMilestones,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishesTable,
+          Wish,
+          $$WishesTableFilterComposer,
+          $$WishesTableOrderingComposer,
+          $$WishesTableAnnotationComposer,
+          $$WishesTableCreateCompanionBuilder,
+          $$WishesTableUpdateCompanionBuilder,
+          (Wish, $$WishesTableReferences),
+          Wish,
+          PrefetchHooks Function({
+            bool wishSavingsRefs,
+            bool wishPricesRefs,
+            bool wishMilestonesRefs,
+          })
+        > {
+  $$WishesTableTableManager(_$AppDatabase db, $WishesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> completedAt = const Value.absent(),
+                Value<int> viewCount = const Value.absent(),
+                Value<int?> lastViewedAt = const Value.absent(),
+                Value<String?> reportJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion(
+                id: id,
+                title: title,
+                imagePath: imagePath,
+                note: note,
+                currencyCode: currencyCode,
+                status: status,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                viewCount: viewCount,
+                lastViewedAt: lastViewedAt,
+                reportJson: reportJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<String?> imagePath = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> completedAt = const Value.absent(),
+                Value<int> viewCount = const Value.absent(),
+                Value<int?> lastViewedAt = const Value.absent(),
+                Value<String?> reportJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion.insert(
+                id: id,
+                title: title,
+                imagePath: imagePath,
+                note: note,
+                currencyCode: currencyCode,
+                status: status,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                completedAt: completedAt,
+                viewCount: viewCount,
+                lastViewedAt: lastViewedAt,
+                reportJson: reportJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$WishesTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                wishSavingsRefs = false,
+                wishPricesRefs = false,
+                wishMilestonesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (wishSavingsRefs) db.wishSavings,
+                    if (wishPricesRefs) db.wishPrices,
+                    if (wishMilestonesRefs) db.wishMilestones,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (wishSavingsRefs)
+                        await $_getPrefetchedData<
+                          Wish,
+                          $WishesTable,
+                          WishSavingRecord
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishSavingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishSavingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (wishPricesRefs)
+                        await $_getPrefetchedData<
+                          Wish,
+                          $WishesTable,
+                          WishPriceRecord
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishPricesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishPricesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (wishMilestonesRefs)
+                        await $_getPrefetchedData<
+                          Wish,
+                          $WishesTable,
+                          WishMilestone
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishMilestonesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishMilestonesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$WishesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishesTable,
+      Wish,
+      $$WishesTableFilterComposer,
+      $$WishesTableOrderingComposer,
+      $$WishesTableAnnotationComposer,
+      $$WishesTableCreateCompanionBuilder,
+      $$WishesTableUpdateCompanionBuilder,
+      (Wish, $$WishesTableReferences),
+      Wish,
+      PrefetchHooks Function({
+        bool wishSavingsRefs,
+        bool wishPricesRefs,
+        bool wishMilestonesRefs,
+      })
+    >;
+typedef $$WishSavingsTableCreateCompanionBuilder =
+    WishSavingsCompanion Function({
+      required String id,
+      required String wishId,
+      required int amount,
+      required int createdAt,
+      required int updatedAt,
+      Value<String?> note,
+      Value<String?> linkedBillId,
+      Value<int> rowid,
+    });
+typedef $$WishSavingsTableUpdateCompanionBuilder =
+    WishSavingsCompanion Function({
+      Value<String> id,
+      Value<String> wishId,
+      Value<int> amount,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<String?> note,
+      Value<String?> linkedBillId,
+      Value<int> rowid,
+    });
+
+final class $$WishSavingsTableReferences
+    extends BaseReferences<_$AppDatabase, $WishSavingsTable, WishSavingRecord> {
+  $$WishSavingsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishSavings.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishSavingsTableFilterComposer
+    extends Composer<_$AppDatabase, $WishSavingsTable> {
+  $$WishSavingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get linkedBillId => $composableBuilder(
+    column: $table.linkedBillId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishSavingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishSavingsTable> {
+  $$WishSavingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get linkedBillId => $composableBuilder(
+    column: $table.linkedBillId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishSavingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishSavingsTable> {
+  $$WishSavingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get linkedBillId => $composableBuilder(
+    column: $table.linkedBillId,
+    builder: (column) => column,
+  );
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishSavingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishSavingsTable,
+          WishSavingRecord,
+          $$WishSavingsTableFilterComposer,
+          $$WishSavingsTableOrderingComposer,
+          $$WishSavingsTableAnnotationComposer,
+          $$WishSavingsTableCreateCompanionBuilder,
+          $$WishSavingsTableUpdateCompanionBuilder,
+          (WishSavingRecord, $$WishSavingsTableReferences),
+          WishSavingRecord,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishSavingsTableTableManager(_$AppDatabase db, $WishSavingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishSavingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishSavingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishSavingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> wishId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> linkedBillId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishSavingsCompanion(
+                id: id,
+                wishId: wishId,
+                amount: amount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                note: note,
+                linkedBillId: linkedBillId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String wishId,
+                required int amount,
+                required int createdAt,
+                required int updatedAt,
+                Value<String?> note = const Value.absent(),
+                Value<String?> linkedBillId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishSavingsCompanion.insert(
+                id: id,
+                wishId: wishId,
+                amount: amount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                note: note,
+                linkedBillId: linkedBillId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishSavingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishSavingsTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn: $$WishSavingsTableReferences
+                                    ._wishIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishSavingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishSavingsTable,
+      WishSavingRecord,
+      $$WishSavingsTableFilterComposer,
+      $$WishSavingsTableOrderingComposer,
+      $$WishSavingsTableAnnotationComposer,
+      $$WishSavingsTableCreateCompanionBuilder,
+      $$WishSavingsTableUpdateCompanionBuilder,
+      (WishSavingRecord, $$WishSavingsTableReferences),
+      WishSavingRecord,
+      PrefetchHooks Function({bool wishId})
+    >;
+typedef $$WishPricesTableCreateCompanionBuilder =
+    WishPricesCompanion Function({
+      required String id,
+      required String wishId,
+      required int price,
+      required int createdAt,
+      Value<String?> note,
+      Value<String?> source,
+      Value<int> rowid,
+    });
+typedef $$WishPricesTableUpdateCompanionBuilder =
+    WishPricesCompanion Function({
+      Value<String> id,
+      Value<String> wishId,
+      Value<int> price,
+      Value<int> createdAt,
+      Value<String?> note,
+      Value<String?> source,
+      Value<int> rowid,
+    });
+
+final class $$WishPricesTableReferences
+    extends BaseReferences<_$AppDatabase, $WishPricesTable, WishPriceRecord> {
+  $$WishPricesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishPrices.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishPricesTableFilterComposer
+    extends Composer<_$AppDatabase, $WishPricesTable> {
+  $$WishPricesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPricesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishPricesTable> {
+  $$WishPricesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPricesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishPricesTable> {
+  $$WishPricesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPricesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishPricesTable,
+          WishPriceRecord,
+          $$WishPricesTableFilterComposer,
+          $$WishPricesTableOrderingComposer,
+          $$WishPricesTableAnnotationComposer,
+          $$WishPricesTableCreateCompanionBuilder,
+          $$WishPricesTableUpdateCompanionBuilder,
+          (WishPriceRecord, $$WishPricesTableReferences),
+          WishPriceRecord,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishPricesTableTableManager(_$AppDatabase db, $WishPricesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishPricesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishPricesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishPricesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> wishId = const Value.absent(),
+                Value<int> price = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishPricesCompanion(
+                id: id,
+                wishId: wishId,
+                price: price,
+                createdAt: createdAt,
+                note: note,
+                source: source,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String wishId,
+                required int price,
+                required int createdAt,
+                Value<String?> note = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishPricesCompanion.insert(
+                id: id,
+                wishId: wishId,
+                price: price,
+                createdAt: createdAt,
+                note: note,
+                source: source,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishPricesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishPricesTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn: $$WishPricesTableReferences
+                                    ._wishIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishPricesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishPricesTable,
+      WishPriceRecord,
+      $$WishPricesTableFilterComposer,
+      $$WishPricesTableOrderingComposer,
+      $$WishPricesTableAnnotationComposer,
+      $$WishPricesTableCreateCompanionBuilder,
+      $$WishPricesTableUpdateCompanionBuilder,
+      (WishPriceRecord, $$WishPricesTableReferences),
+      WishPriceRecord,
+      PrefetchHooks Function({bool wishId})
+    >;
+typedef $$WishMilestonesTableCreateCompanionBuilder =
+    WishMilestonesCompanion Function({
+      required String wishId,
+      required int threshold,
+      required int reachedAt,
+      Value<int> rowid,
+    });
+typedef $$WishMilestonesTableUpdateCompanionBuilder =
+    WishMilestonesCompanion Function({
+      Value<String> wishId,
+      Value<int> threshold,
+      Value<int> reachedAt,
+      Value<int> rowid,
+    });
+
+final class $$WishMilestonesTableReferences
+    extends BaseReferences<_$AppDatabase, $WishMilestonesTable, WishMilestone> {
+  $$WishMilestonesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishMilestones.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishMilestonesTableFilterComposer
+    extends Composer<_$AppDatabase, $WishMilestonesTable> {
+  $$WishMilestonesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get threshold => $composableBuilder(
+    column: $table.threshold,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reachedAt => $composableBuilder(
+    column: $table.reachedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishMilestonesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishMilestonesTable> {
+  $$WishMilestonesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get threshold => $composableBuilder(
+    column: $table.threshold,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reachedAt => $composableBuilder(
+    column: $table.reachedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishMilestonesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishMilestonesTable> {
+  $$WishMilestonesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get threshold =>
+      $composableBuilder(column: $table.threshold, builder: (column) => column);
+
+  GeneratedColumn<int> get reachedAt =>
+      $composableBuilder(column: $table.reachedAt, builder: (column) => column);
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishMilestonesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishMilestonesTable,
+          WishMilestone,
+          $$WishMilestonesTableFilterComposer,
+          $$WishMilestonesTableOrderingComposer,
+          $$WishMilestonesTableAnnotationComposer,
+          $$WishMilestonesTableCreateCompanionBuilder,
+          $$WishMilestonesTableUpdateCompanionBuilder,
+          (WishMilestone, $$WishMilestonesTableReferences),
+          WishMilestone,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishMilestonesTableTableManager(
+    _$AppDatabase db,
+    $WishMilestonesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishMilestonesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishMilestonesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishMilestonesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> wishId = const Value.absent(),
+                Value<int> threshold = const Value.absent(),
+                Value<int> reachedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishMilestonesCompanion(
+                wishId: wishId,
+                threshold: threshold,
+                reachedAt: reachedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String wishId,
+                required int threshold,
+                required int reachedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WishMilestonesCompanion.insert(
+                wishId: wishId,
+                threshold: threshold,
+                reachedAt: reachedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishMilestonesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishMilestonesTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn:
+                                    $$WishMilestonesTableReferences
+                                        ._wishIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishMilestonesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishMilestonesTable,
+      WishMilestone,
+      $$WishMilestonesTableFilterComposer,
+      $$WishMilestonesTableOrderingComposer,
+      $$WishMilestonesTableAnnotationComposer,
+      $$WishMilestonesTableCreateCompanionBuilder,
+      $$WishMilestonesTableUpdateCompanionBuilder,
+      (WishMilestone, $$WishMilestonesTableReferences),
+      WishMilestone,
+      PrefetchHooks Function({bool wishId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -23462,4 +26970,12 @@ class $AppDatabaseManager {
       $$RecurringRulesTableTableManager(_db, _db.recurringRules);
   $$RecurringExecutionsTableTableManager get recurringExecutions =>
       $$RecurringExecutionsTableTableManager(_db, _db.recurringExecutions);
+  $$WishesTableTableManager get wishes =>
+      $$WishesTableTableManager(_db, _db.wishes);
+  $$WishSavingsTableTableManager get wishSavings =>
+      $$WishSavingsTableTableManager(_db, _db.wishSavings);
+  $$WishPricesTableTableManager get wishPrices =>
+      $$WishPricesTableTableManager(_db, _db.wishPrices);
+  $$WishMilestonesTableTableManager get wishMilestones =>
+      $$WishMilestonesTableTableManager(_db, _db.wishMilestones);
 }

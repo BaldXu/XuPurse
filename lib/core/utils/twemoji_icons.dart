@@ -247,6 +247,7 @@ final Map<IconData, String> materialEmojiNames = {
 
   // 年度报告
   Icons.insights_outlined: 'chart_increasing',
+  Icons.auto_awesome_outlined: 'sparkles',
   Icons.summarize_outlined: 'spiral_notepad',
 
   // 周期记账 / 动态中心（2026-12-10 补登记：切 twemoji 包时跟随切换）

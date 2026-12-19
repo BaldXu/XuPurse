@@ -34,6 +34,10 @@ part 'app_database.g.dart';
     AutoCaptureDrafts,
     RecurringRules,
     RecurringExecutions,
+    Wishes,
+    WishSavings,
+    WishPrices,
+    WishMilestones,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -54,7 +58,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 13;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -198,6 +202,23 @@ WHERE NOT EXISTS (
         final existing = {for (final row in columns) row.read<String>('name')};
         if (!existing.contains('payment_hint')) {
           await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.paymentHint);
+        }
+      }
+      if (from < 12) {
+        // v12：愿望单。图片文件不进入数据库和备份，表里只存相对路径。
+        await m.createTable(wishes);
+        await m.createTable(wishSavings);
+        await m.createTable(wishPrices);
+        await m.createTable(wishMilestones);
+      }
+      if (from < 13) {
+        // v13：愿望金额币种（创建时取账本本位币）。开发期 v12 草稿库可能已
+        // 建过不含 currency_code 的 wishes 表，先查列再补；从更早版本直达时
+        // v12 分支已建好当前结构，这里会自然跳过。
+        final columns = await customSelect('PRAGMA table_info(wishes)').get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (existing.isNotEmpty && !existing.contains('currency_code')) {
+          await m.addColumn(wishes, wishes.currencyCode);
         }
       }
     },

@@ -317,6 +317,32 @@ class RestoreService {
         (m) => RecurringExecution.fromJson(m).toCompanion(true),
         data['recurring_executions'],
       );
+      // 愿望单：先愿望再子表（子表外键引用 wishes）。旧备份没有这些段时
+      // _batchInsert 自动跳过；图片文件不在备份里，恢复后由 UI 占位兜底。
+      _batchInsert(
+        batch,
+        db.wishes,
+        (m) => Wish.fromJson(m).toCompanion(true),
+        data['wishes'],
+      );
+      _batchInsert(
+        batch,
+        db.wishSavings,
+        (m) => WishSavingRecord.fromJson(m).toCompanion(true),
+        data['wish_savings'],
+      );
+      _batchInsert(
+        batch,
+        db.wishPrices,
+        (m) => WishPriceRecord.fromJson(m).toCompanion(true),
+        data['wish_prices'],
+      );
+      _batchInsert(
+        batch,
+        db.wishMilestones,
+        (m) => WishMilestone.fromJson(m).toCompanion(true),
+        data['wish_milestones'],
+      );
     });
     // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
     try {

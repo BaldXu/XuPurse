@@ -10,6 +10,7 @@ import '../../data/auto_capture/auto_capture_platform.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
+import '../../domain/wish/wish_models.dart';
 import '../../state/activity_provider.dart';
 import '../../state/auto_capture_provider.dart';
 import '../../state/backup_reminder_provider.dart';
@@ -21,6 +22,7 @@ import '../widgets/activity_message_tile.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auto_capture_todo_card.dart';
 import '../widgets/backup_reminder_actions.dart';
+import '../widgets/wish_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
@@ -33,6 +35,8 @@ import 'bookkeeping_page.dart';
 import 'import_page.dart';
 import 'notification_settings_page.dart';
 import 'recurring/recurring_detail_page.dart';
+import 'wishlist/wish_detail_page.dart';
+import 'wishlist/wish_list_page.dart';
 
 /// 动态中心：消息通知、待处理事项与数据动态的统一入口。
 ///
@@ -201,6 +205,63 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     await Navigator.of(context).push(XpRoute<void>(builder: (_) => page));
     if (!mounted) return;
     setState(() {});
+  }
+
+  /// 「正在期待」只选一个最近仍有记录变化的进行中愿望，不做催促。
+  WishSummary? _expectationWish(List<WishSummary>? all) {
+    if (all == null) return null;
+    WishSummary? latest;
+    for (final s in all) {
+      if (!s.isActive) continue;
+      if (latest == null || s.lastActivityAt > latest.lastActivityAt) {
+        latest = s;
+      }
+    }
+    return latest;
+  }
+
+  Future<void> _openWishList() async {
+    await Navigator.of(
+      context,
+    ).push(XpRoute<void>(builder: (_) => const WishListPage()));
+    if (mounted) setState(() {});
+  }
+
+  List<Widget> _wishSection(WishSummary summary) => [
+    _SectionLabel(
+      '正在期待',
+      trailingWidget: TextButton(
+        onPressed: _openWishList,
+        child: const Text('全部愿望'),
+      ),
+    ),
+    WishExpectationCard(
+      summary: summary,
+      onTap: () => WishDetailPage.push(context, summary.wish.id),
+    ),
+  ];
+
+  Widget _wishOnlyList(WishSummary summary) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        0,
+        XpSpacing.l,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        ..._wishSection(summary),
+        const SizedBox(height: XpSpacing.xl),
+        Text(
+          '暂时没有新的动态',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _openBill(String? billId) async {
@@ -682,15 +743,22 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
   }
 
   Widget _body(List<ActivityEntry> all) {
+    final activeWish = _expectationWish(
+      ref.watch(wishSummariesProvider).valueOrNull,
+    );
     if (all.isEmpty) {
-      return const XpEmptyState(
-        icon: Icons.inbox_outlined,
-        title: '暂无动态',
-        message: '备份、导入与新版本等消息会出现在这里',
-      );
+      if (activeWish == null) {
+        return const XpEmptyState(
+          icon: Icons.inbox_outlined,
+          title: '暂无动态',
+          message: '备份、导入与新版本等消息会出现在这里',
+        );
+      }
+      return _wishOnlyList(activeWish);
     }
 
     final queryActive = _searching || _unreadOnly;
+    final visibleWish = queryActive ? null : activeWish;
     if (queryActive) {
       final results = _applyQuery(_byTab(all, _tab));
       if (results.isEmpty) {
@@ -755,6 +823,10 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
                 }
               },
             ),
+          const SizedBox(height: XpSpacing.xl),
+        ],
+        if (visibleWish != null) ...[
+          ..._wishSection(visibleWish),
           const SizedBox(height: XpSpacing.xl),
         ],
         if (timeline.isNotEmpty) ...[

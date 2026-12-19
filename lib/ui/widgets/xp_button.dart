@@ -11,13 +11,18 @@ enum XpButtonVariant {
 
   /// 危险操作：固定「红底白字」（删除、清空、覆盖恢复等不可恢复操作）。
   danger,
+
+  /// 正向确认（如存钱）：沿用语义绿，白字，只给明确的确认动作使用。
+  positive,
 }
 
-/// 统一按钮组件（普通/危险两类操作的唯一入口）。
+/// 统一按钮组件（普通/危险/正向确认三类操作的唯一入口）。
 ///
 /// - 普通按钮（[XpButtonVariant.card]，默认）使用「卡片色」实底：
 ///   浅色 = 卡片白底 + 主文字；暗色 = 不透明近黑底 + 白字，替代透明底按钮。
 /// - 危险按钮（[XpButtonVariant.danger]）固定红底白字，警示样式全站唯一。
+/// - 正向确认按钮（[XpButtonVariant.positive]）固定语义绿底白字，用于
+///   「存钱」这类明确的积极动作。
 /// - 圆角走 Control 档（[XpRadius.c]=12），与输入框等控件对齐；
 ///   需要卡片级大圆角（m20）时传 [borderRadius]。
 class XpButton extends StatelessWidget {
@@ -74,10 +79,12 @@ class XpButton extends StatelessWidget {
             ? scheme.surface
             : cardColor,
       XpButtonVariant.danger => XpSemanticColors.danger,
+      XpButtonVariant.positive => XpSemanticColors.income,
     };
     final Color fg = switch (variant) {
       XpButtonVariant.card => scheme.onSurface,
       XpButtonVariant.danger => Colors.white,
+      XpButtonVariant.positive => Colors.white,
     };
     final style = FilledButton.styleFrom(
       backgroundColor: bg,

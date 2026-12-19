@@ -38,6 +38,7 @@ import 'report/report_providers.dart';
 import 'tag_manage_page.dart';
 import 'theme_settings_page.dart';
 import 'user_profile_page.dart';
+import 'wishlist/wish_list_page.dart';
 
 /// 我的页，四个区域：
 ///
@@ -205,6 +206,12 @@ class _MinePageState extends ConsumerState<MinePage>
       icon: Icons.receipt_long_outlined,
       accent: XpAccent.billLists,
       onTap: () => _push(const BillListsPage()),
+    ),
+    XpFeatureItem(
+      title: '愿望单',
+      icon: Icons.auto_awesome_outlined,
+      accent: XpAccent.wish,
+      onTap: () => _push(const WishListPage()),
     ),
     XpFeatureItem(
       title: '年度报告',

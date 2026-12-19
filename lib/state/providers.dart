@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/enums.dart';
@@ -21,7 +23,11 @@ import '../domain/services/account_service.dart';
 import '../domain/services/bill_service.dart';
 import '../domain/services/category_service.dart';
 import '../domain/services/currency_service.dart';
+import '../data/wish/wish_image_service.dart';
+import '../data/wish/wish_repository.dart';
 import '../domain/services/refund_service.dart';
+import '../domain/services/wish_service.dart';
+import '../domain/wish/wish_models.dart';
 
 /// 数据库管理器（main 中完成账本初始化后 override 注入）。
 final databaseManagerProvider = Provider<DatabaseManager>(
@@ -66,6 +72,105 @@ final reportRepoProvider = Provider(
 );
 final refundRepoProvider = Provider(
   (ref) => RefundRepository(ref.watch(dbProvider)),
+);
+
+// ── 愿望单 ──────────────────────────────────────────────────────────────
+
+final wishRepoProvider = Provider(
+  (ref) => WishRepository(ref.watch(dbProvider)),
+);
+
+final wishImageServiceProvider = Provider(
+  (ref) => const WishImageService(),
+);
+
+final wishServiceProvider = Provider(
+  (ref) => WishService(
+    ref.watch(dbProvider),
+    repo: ref.watch(wishRepoProvider),
+    images: ref.watch(wishImageServiceProvider),
+    manager: ref.watch(databaseManagerProvider),
+  ),
+);
+
+final wishListProvider = StreamProvider.autoDispose<List<Wish>>(
+  (ref) => ref.watch(wishRepoProvider).watchWishes(),
+);
+
+final wishAllSavingsProvider =
+    StreamProvider.autoDispose<List<WishSavingRecord>>(
+      (ref) => ref.watch(wishRepoProvider).watchAllSavings(),
+    );
+
+final wishAllPricesProvider =
+    StreamProvider.autoDispose<List<WishPriceRecord>>(
+      (ref) => ref.watch(wishRepoProvider).watchAllPrices(),
+    );
+
+/// 愿望列表聚合：名称/价格/已攒金额/进度全部由记录实时算出。
+final wishSummariesProvider =
+    Provider.autoDispose<AsyncValue<List<WishSummary>>>((ref) {
+  final wishes = ref.watch(wishListProvider);
+  final savings = ref.watch(wishAllSavingsProvider);
+  final prices = ref.watch(wishAllPricesProvider);
+  if (wishes.hasError) {
+    return AsyncError(wishes.error!, wishes.stackTrace ?? StackTrace.current);
+  }
+  if (savings.hasError) {
+    return AsyncError(savings.error!, savings.stackTrace ?? StackTrace.current);
+  }
+  if (prices.hasError) {
+    return AsyncError(prices.error!, prices.stackTrace ?? StackTrace.current);
+  }
+  if (!wishes.hasValue || !savings.hasValue || !prices.hasValue) {
+    return const AsyncLoading();
+  }
+  final savingByWish = <String, List<WishSavingRecord>>{};
+  for (final s in savings.requireValue) {
+    (savingByWish[s.wishId] ??= []).add(s);
+  }
+  final priceByWish = <String, List<WishPriceRecord>>{};
+  for (final p in prices.requireValue) {
+    (priceByWish[p.wishId] ??= []).add(p);
+  }
+  return AsyncData([
+    for (final wish in wishes.requireValue)
+      buildWishSummary(
+        wish,
+        savingByWish[wish.id] ?? const [],
+        priceByWish[wish.id] ?? const [],
+      ),
+  ]);
+});
+
+final wishProvider = StreamProvider.autoDispose.family<Wish?, String>(
+  (ref, id) => ref.watch(wishRepoProvider).watchWish(id),
+);
+
+final wishSavingsProvider =
+    StreamProvider.autoDispose.family<List<WishSavingRecord>, String>(
+      (ref, id) => ref.watch(wishRepoProvider).watchSavings(id),
+    );
+
+final wishPricesProvider =
+    StreamProvider.autoDispose.family<List<WishPriceRecord>, String>(
+      (ref, id) => ref.watch(wishRepoProvider).watchPrices(id),
+    );
+
+final wishMilestonesProvider =
+    StreamProvider.autoDispose.family<List<WishMilestone>, String>(
+      (ref, id) => ref.watch(wishRepoProvider).watchMilestones(id),
+    );
+
+/// 本地图片字节；文件缺失（例如换机恢复后）返回 null，不抛异常。
+final wishImageBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>(
+      (ref, path) => ref.watch(wishImageServiceProvider).read(path),
+    );
+
+/// 储蓄记录「关联已有交易」选择器用：最近 100 条账单（只读引用）。
+final wishRecentBillsProvider = StreamProvider.autoDispose<List<Bill>>(
+  (ref) => ref.watch(billRepoProvider).watchPage(limit: 100),
 );
 
 /// 每账本账单统计仓库（全局库 book_stats）。

@@ -516,6 +516,86 @@ class YearReports extends Table {
   Set<Column> get primaryKey => {year};
 }
 
+/// 愿望。金额不直接存在本表：价格看 wish_prices 最新一条，已攒金额由
+/// wish_savings 汇总（均为万分之元整数），避免冗余字段与记录不一致。
+///
+/// 图片只保存本地相对路径，文件本体在应用私有目录，不进入备份。
+@DataClassName('Wish')
+class Wishes extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get imagePath => text().nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// 愿望金额使用的币种（创建时取当前账本本位币；金额仍存万分之元整数）。
+  TextColumn get currencyCode => text().withDefault(const Constant('CNY'))();
+
+  /// active / completed / archived
+  TextColumn get status => text().withDefault(const Constant('active'))();
+
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get completedAt => integer().nullable()();
+
+  /// 主动打开详情页的次数与最近一次时间（不记录后台/重建等技术行为）。
+  IntColumn get viewCount => integer().withDefault(const Constant(0))();
+  IntColumn get lastViewedAt => integer().nullable()();
+
+  /// 标记已实现时生成的报告快照 JSON；完成后不随历史记录修改而变化。
+  TextColumn get reportJson => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 愿望储蓄记录。与 bills 完全分离：储蓄不是消费，不改账户余额、不进收支
+/// 统计；linkedBillId 只是可选的已有交易引用，不产生新的账单。
+@DataClassName('WishSavingRecord')
+@TableIndex(name: 'idx_wish_savings_wish', columns: {#wishId, #createdAt})
+class WishSavings extends Table {
+  TextColumn get id => text()();
+  TextColumn get wishId =>
+      text().references(Wishes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  TextColumn get note => text().nullable()();
+  TextColumn get linkedBillId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 商品价格记录。每次记录都新增一条，不覆盖历史；当前价 = createdAt 最新
+/// 一条，我的记录史低 = 全部有效记录最小值。
+@DataClassName('WishPriceRecord')
+@TableIndex(name: 'idx_wish_prices_wish', columns: {#wishId, #createdAt})
+class WishPrices extends Table {
+  TextColumn get id => text()();
+  TextColumn get wishId =>
+      text().references(Wishes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get price => integer()();
+  IntColumn get createdAt => integer()();
+  TextColumn get note => text().nullable()();
+  TextColumn get source => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 愿望阶段达成时间（25/50/75），用于完成报告时间线。每个愿望每个阶段
+/// 只记录第一次达到的时间；之后进度回落也不撤销（历史确实到达过）。
+@DataClassName('WishMilestone')
+class WishMilestones extends Table {
+  TextColumn get wishId =>
+      text().references(Wishes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get threshold => integer()();
+  IntColumn get reachedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {wishId, threshold};
+}
+
 /// 周期记账规则（账本库）。
 ///
 /// 规则只描述「未来怎么生成」；已经生成的普通账单与执行记录不随规则编辑/删除

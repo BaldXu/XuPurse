@@ -79,10 +79,12 @@ class BackupService {
     };
   }
 
-  /// 单账本全量业务数据（22 张业务表，snake_case 表名）。
+  /// 单账本全量业务数据（snake_case 表名）。
   ///
   /// **新增表必须同步这里 + restore_service._restoreBookData**，否则备份会
   /// 悄悄丢数据（自动记账草稿 auto_capture_drafts 就曾漏过）。
+  /// 愿望图片文件不随备份导出：这里只导出引用路径，恢复后文件不存在时由
+  /// UI 退化为占位图。
   Future<Map<String, List<Map<String, Object?>>>> _exportBookTables(
     String bookId,
   ) async {
@@ -113,6 +115,11 @@ class BackupService {
       // 游标可能落在过去，下次启动会对同一天重复生成账单。
       'recurring_rules': await _rows(db.select(db.recurringRules)),
       'recurring_executions': await _rows(db.select(db.recurringExecutions)),
+      // 愿望单：只导出数据与图片相对路径，图片文件本体不进入备份。
+      'wishes': await _rows(db.select(db.wishes)),
+      'wish_savings': await _rows(db.select(db.wishSavings)),
+      'wish_prices': await _rows(db.select(db.wishPrices)),
+      'wish_milestones': await _rows(db.select(db.wishMilestones)),
     };
   }
 
