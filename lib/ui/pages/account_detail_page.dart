@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/enums.dart';
 import '../../core/utils/amount.dart';
 import '../../core/utils/app_colors.dart';
 import '../../data/database/app_database.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../widgets/account_bill_filter.dart';
 import '../widgets/adjust_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart';
 import '../widgets/historical_snapshot_sheet.dart';
+import '../widgets/snapshot_tile.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
@@ -20,7 +21,9 @@ import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_snack.dart';
+import 'account_bills_page.dart';
 import 'account_form_page.dart';
+import 'account_snapshots_page.dart';
 import 'bookkeeping_page.dart';
 
 /// 账户详情：顶部账户 Hero（余额大金额 tabular）→ 调账/快照入口 →
@@ -36,6 +39,16 @@ class AccountDetailPage extends ConsumerStatefulWidget {
 
 class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     with XpPageScaffold<AccountDetailPage> {
+  final TextEditingController _billSearchCtrl = TextEditingController();
+  String _billQuery = '';
+  String? _billCategoryId;
+
+  @override
+  void dispose() {
+    _billSearchCtrl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     // 响应式取最新账户状态（调账后自动刷新）
@@ -44,11 +57,15 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         accounts.where((a) => a.id == widget.account.id).firstOrNull ??
         widget.account;
     final snapshots = ref.watch(snapshotsProvider).value ?? const [];
-    final accountSnaps = snapshots
-        .where((s) => s.accountId == current.id)
-        .toList();
+    // 最近的在前：默认预览只取前 10 条，完整页也按时间倒序展示。
+    final accountSnaps = [
+      for (final s in snapshots)
+        if (s.accountId == current.id) s,
+    ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     // 该账户流水（时间倒序；含转账双账户侧；watch 响应式）
     final billsAsync = ref.watch(accountBillsProvider(current.id));
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final color = hexToColor(current.color);
@@ -80,6 +97,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         color: color,
         billsAsync: billsAsync,
         accountSnaps: accountSnaps,
+        categories: categories,
       ),
     );
   }
@@ -96,10 +114,15 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
     required Color color,
     required AsyncValue<List<Bill>> billsAsync,
     required List<BalanceSnapshot> accountSnaps,
+    required List<Category> categories,
   }) {
     final balanceStyle = textTheme.headlineSmall
         ?.copyWith(fontWeight: FontWeight.w700)
         .tabular;
+    final previewSnaps = accountSnaps.length > 10
+        ? accountSnaps.sublist(0, 10)
+        : accountSnaps;
+    final snapshotShowMore = accountSnaps.length > 10;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         XpSpacing.l,
@@ -202,24 +225,72 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                 ),
               );
             }
-            return XpCard(
-              padding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: bills.length,
-                itemBuilder: (context, i) => Column(
-                  children: [
-                    if (i > 0) const XpRowDivider(),
-                    BillTile(
-                      bill: bills[i],
-                      onTap: () => _editBill(bills[i]),
-                      onLongPress: () => _deleteBill(bills[i]),
-                    ),
-                  ],
+            final topCategories = accountBillTopCategories(bills, categories);
+            final filtered = filterAccountBills(
+              bills,
+              query: _billQuery,
+              categoryId: _billCategoryId,
+              categories: categories,
+            );
+            final preview = filtered.length > 10
+                ? filtered.sublist(0, 10)
+                : filtered;
+            // 只要账户总流水超过 10 条，就保留完整流水页入口；当前筛选后
+            // 不足 10 条时用户仍可进完整页调整条件或看全部结果。
+            final showMore = bills.length > 10;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AccountBillFilterBar(
+                  searchController: _billSearchCtrl,
+                  categories: topCategories,
+                  selectedCategoryId: _billCategoryId,
+                  onQueryChanged: (value) => setState(() => _billQuery = value),
+                  onCategoryChanged: (value) =>
+                      setState(() => _billCategoryId = value),
                 ),
-              ),
+                const SizedBox(height: XpSpacing.s),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: XpSpacing.l),
+                    child: XpEmptyState(
+                      icon: Icons.search_off,
+                      title: '没有符合条件的流水',
+                      message: '换个关键词，或试试其他分类',
+                      actionLabel: '清除筛选',
+                      onAction: _clearBillFilters,
+                    ),
+                  )
+                else
+                  XpCard(
+                    padding: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: preview.length + (showMore ? 1 : 0),
+                      itemBuilder: (context, i) {
+                        final isMore = showMore && i == preview.length;
+                        return Column(
+                          children: [
+                            if (i > 0) const XpRowDivider(),
+                            if (isMore)
+                              _ViewMoreRow(
+                                label: '查看更多（共 ${bills.length} 笔）',
+                                onTap: () => _openBills(current),
+                              )
+                            else
+                              BillTile(
+                                bill: preview[i],
+                                onTap: () => _editBill(preview[i]),
+                                onLongPress: () => _deleteBill(preview[i]),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -246,13 +317,22 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
             child: ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: accountSnaps.length,
-              itemBuilder: (context, i) => Column(
-                children: [
-                  if (i > 0) const XpRowDivider(),
-                  _SnapTile(snap: accountSnaps[i]),
-                ],
-              ),
+              itemCount: previewSnaps.length + (snapshotShowMore ? 1 : 0),
+              itemBuilder: (context, i) {
+                final isMore = snapshotShowMore && i == previewSnaps.length;
+                return Column(
+                  children: [
+                    if (i > 0) const XpRowDivider(),
+                    if (isMore)
+                      _ViewMoreRow(
+                        label: '查看更多（共 ${accountSnaps.length} 条）',
+                        onTap: () => _openSnapshots(current),
+                      )
+                    else
+                      SnapshotTile(snap: previewSnaps[i]),
+                  ],
+                );
+              },
             ),
           ),
       ],
@@ -260,6 +340,32 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
   }
 
   void _editBill(Bill bill) => BookkeepingPage.push(context, bill: bill);
+
+  void _clearBillFilters() {
+    _billSearchCtrl.clear();
+    setState(() {
+      _billQuery = '';
+      _billCategoryId = null;
+    });
+  }
+
+  Future<void> _openBills(Account account) async {
+    await Navigator.of(context).push(
+      XpRoute(
+        builder: (_) => AccountBillsPage(
+          account: account,
+          initialQuery: _billQuery,
+          initialCategoryId: _billCategoryId,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSnapshots(Account account) async {
+    await Navigator.of(
+      context,
+    ).push(XpRoute(builder: (_) => AccountSnapshotsPage(account: account)));
+  }
 
   Future<void> _deleteBill(Bill bill) async {
     final ok = await confirmXpDialog(
@@ -305,60 +411,35 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
   };
 }
 
-/// 快照行：类型图标 + 备注/类型 + 时间 + 余额。
-class _SnapTile extends StatelessWidget {
-  const _SnapTile({required this.snap});
+/// 列表卡末尾的「查看更多」行：居中主色文字 + 右箭头。
+class _ViewMoreRow extends StatelessWidget {
+  const _ViewMoreRow({required this.label, required this.onTap});
 
-  final BalanceSnapshot snap;
-
-  static String _snapLabel(int type) => switch (type) {
-    SnapshotType.expense => '支出',
-    SnapshotType.income => '收入',
-    SnapshotType.transferOut => '转出',
-    SnapshotType.transferIn => '转入',
-    SnapshotType.manual => '手动调账',
-    SnapshotType.historical => '历史快照',
-    _ => '快照',
-  };
-
-  static IconData _snapIcon(int type) => switch (type) {
-    SnapshotType.expense => Icons.south_west,
-    SnapshotType.income => Icons.north_east,
-    SnapshotType.transferOut => Icons.call_made,
-    SnapshotType.transferIn => Icons.call_received,
-    SnapshotType.manual => Icons.tune,
-    SnapshotType.historical => Icons.history,
-    _ => Icons.bookmark_outline,
-  };
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-    final dt = DateTime.fromMillisecondsSinceEpoch(snap.timestamp);
-    return ListTile(
-      dense: true,
-      leading: AppIcon(
-        icon: _snapIcon(snap.type),
-        size: 20,
-        color: colorScheme.onSurfaceVariant,
-      ),
-      title: Text(
-        '${snap.note?.isEmpty == false ? '${snap.note} · ' : ''}'
-        '${_snapLabel(snap.type)}',
-        style: textTheme.bodyMedium,
-      ),
-      subtitle: Text(
-        '${dt.year}-${dt.month.toString().padLeft(2, '0')}-'
-        '${dt.day.toString().padLeft(2, '0')} '
-        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}',
-        style: textTheme.labelSmall,
-      ),
-      trailing: Text(
-        formatYuan(snap.balance),
-        style: textTheme.bodyMedium
-            ?.copyWith(fontWeight: FontWeight.w600)
-            .tabular,
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.chevron_right, size: 18, color: primary),
+          ],
+        ),
       ),
     );
   }
