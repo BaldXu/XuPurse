@@ -12,7 +12,7 @@ import 'xp_snack.dart';
 /// 悬浮高度按可用宽度反推，保证 4 列 × 5 行按键落在合适比例；
 /// 容器和视图共用同一套常量，避免两边各自估算导致布局跳动。
 abstract final class CalculatorLayout {
-  /// 顶部控制栏高度（左上角缩放/全屏按钮 + 中间拖动手柄）。
+  /// 顶部控制栏高度（左上角缩放/全屏按钮 + 中间拖动手柄 + 右上角关闭按钮）。
   static const double headerHeight = 46;
 
   /// 面板左右内边距。
@@ -59,6 +59,7 @@ class CalculatorView extends StatelessWidget {
     required this.haptic,
     required this.onConfirm,
     required this.onToggleFullscreen,
+    required this.onClose,
     this.onDragStart,
     this.onDragUpdate,
     this.onDragEnd,
@@ -79,6 +80,9 @@ class CalculatorView extends StatelessWidget {
 
   final VoidCallback onConfirm;
   final VoidCallback onToggleFullscreen;
+
+  /// 顶部右侧关闭按钮：收起计算器面板，保留金额表达式。
+  final VoidCallback onClose;
 
   /// 仅悬浮态提供；非空时顶部中间区域可拖动面板。
   final GestureDragStartCallback? onDragStart;
@@ -205,8 +209,11 @@ class CalculatorView extends StatelessWidget {
                           : ExcludeSemantics(child: grip),
                     ),
             ),
-            // 当前记账业务没有金额历史入口，按要求只保留位置、不放假按钮。
-            const SizedBox(width: 38),
+            _HeaderIconButton(
+              icon: Icons.close_rounded,
+              tooltip: '关闭',
+              onPressed: onClose,
+            ),
           ],
         ),
       ),

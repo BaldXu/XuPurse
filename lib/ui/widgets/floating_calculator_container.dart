@@ -372,6 +372,7 @@ class _FloatingCalculatorContainerState
                   haptic: widget.haptic,
                   onConfirm: widget.onConfirm,
                   onToggleFullscreen: widget.controller.toggleFullscreen,
+                  onClose: widget.onDismiss,
                   onDragStart: fullscreen ? null : _onDragStart,
                   onDragUpdate: fullscreen ? null : _onDragUpdate,
                   onDragEnd: fullscreen ? null : _onDragEnd,
