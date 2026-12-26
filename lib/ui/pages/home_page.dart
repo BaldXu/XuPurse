@@ -73,8 +73,8 @@ class _HomePageState extends ConsumerState<HomePage>
       title: const Text('XuPurse'),
       actions: [
         IconButton(
-          tooltip: '搜索',
           icon: const AppIcon(icon: Icons.search),
+          tooltip: '搜索',
           onPressed: () => Navigator.of(
             context,
           ).push(XpRoute(builder: (_) => const SearchPage())),

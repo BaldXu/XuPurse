@@ -15,6 +15,8 @@ class XpSearchField extends StatelessWidget {
     required this.onChanged,
     this.onSubmitted,
     this.autofocus = false,
+    this.fillColor,
+    this.borderColor,
   });
 
   final TextEditingController controller;
@@ -23,12 +25,20 @@ class XpSearchField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
 
+  /// 可选填充色；默认仍是原来的半透明表面色。
+  final Color? fillColor;
+
+  /// 可选描边色；传入后启用常驻描边与主题色聚焦描边。
+  final Color? borderColor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shape = OutlineInputBorder(
       borderRadius: BorderRadius.circular(XpRadius.s),
-      borderSide: BorderSide.none,
+      borderSide: borderColor == null
+          ? BorderSide.none
+          : BorderSide(color: borderColor!, width: 1.2),
     );
     return TextField(
       controller: controller,
@@ -52,11 +62,15 @@ class XpSearchField extends StatelessWidget {
               ),
         isDense: true,
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        fillColor:
+            fillColor ?? scheme.surfaceContainerHighest.withValues(alpha: 0.55),
         border: shape,
         enabledBorder: shape,
         focusedBorder: shape.copyWith(
-          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+          borderSide: BorderSide(
+            color: borderColor ?? scheme.primary,
+            width: 1.5,
+          ),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: XpSpacing.l,

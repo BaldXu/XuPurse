@@ -16,6 +16,8 @@ class XpFilterButton extends StatelessWidget {
     this.iconName,
     this.selected = false,
     this.height = 36,
+    this.backgroundColor,
+    this.foregroundColor,
   });
 
   /// 单行文案，超宽时省略号。
@@ -36,12 +38,21 @@ class XpFilterButton extends StatelessWidget {
   /// 按钮高度，默认 36（与 XpSlidingSegmented 默认高度一致）。
   final double height;
 
+  /// 可选自定义背景；传入后覆盖默认选中/未选中配色。
+  final Color? backgroundColor;
+
+  /// 可选自定义前景色（文字与图标同色）。
+  final Color? foregroundColor;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final fg = selected ? scheme.onPrimary : scheme.onSurface;
-    final iconFg = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    final fg =
+        foregroundColor ?? (selected ? scheme.onPrimary : scheme.onSurface);
+    final iconFg =
+        foregroundColor ??
+        (selected ? scheme.onPrimary : scheme.onSurfaceVariant);
     final shape = XpShape.smooth(
       borderRadius: BorderRadius.circular(XpRadius.pill),
     );
@@ -60,7 +71,9 @@ class XpFilterButton extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? scheme.primary : scheme.surfaceContainerHighest,
+        color:
+            backgroundColor ??
+            (selected ? scheme.primary : scheme.surfaceContainerHighest),
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(

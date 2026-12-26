@@ -331,7 +331,7 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     icon: Icons.search,
     accent: XpAccent.dataManage,
     group: XpPageGroup.asset,
-    keywords: const ['sszd', '搜索明细', '找账单', 'search bills'],
+    keywords: const ['sszd', '搜索明细', '找账单', '搜索账单', 'search bills'],
     buildPage: () => const SearchPage(),
   ),
   XpPageEntry(

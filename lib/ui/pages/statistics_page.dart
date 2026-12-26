@@ -10,6 +10,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
+import 'search_page.dart';
 import 'statistics/stats_budget_section.dart';
 import 'statistics/stats_category_section.dart';
 import 'statistics/stats_overview_section.dart';
@@ -220,6 +221,15 @@ class StatisticsPageState extends ConsumerState<StatisticsPage>
     return buildXpScaffold(
       appBar: AppBar(
         title: const Text('统计'),
+        actions: [
+          IconButton(
+            tooltip: '搜索',
+            icon: const AppIcon(icon: Icons.search),
+            onPressed: () => Navigator.of(
+              context,
+            ).push<void>(XpRoute<void>(builder: (_) => const SearchPage())),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(120),
           child: Column(
