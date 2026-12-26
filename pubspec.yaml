@@ -57,6 +57,8 @@ dependencies:
   animations: ^2.2.0
   graphic: ^2.7.0
   liquid_glass_widgets: ^1.28.0
+  image_picker: ^1.2.4
+  crop_your_image: ^2.0.1
 
 dev_dependencies:
   flutter_test:

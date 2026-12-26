@@ -49,5 +49,9 @@
 	     没有 UIBackgroundModes=location，也不会申请常驻定位权限。 -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于在记账时记录这笔消费发生的位置（只在前台使用，不做后台定位）</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从相册选择图片并裁剪成自定义分类图标（图片只保存在本机）</string>
+	<key>NSCameraUsageDescription</key>
+	<string>用于拍照并裁剪成自定义分类图标（图片只保存在本机）</string>
 </dict>
 </plist>

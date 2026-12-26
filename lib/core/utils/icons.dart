@@ -118,3 +118,13 @@ IconData resolveIcon(String? name) =>
 /// 分类默认图标：分类未配置图标（icon 为空）时的保底值，
 /// 避免渲染层拿到 null 图标（记账面板分类格会整块变灰且不可点）。
 const String kDefaultCategoryIcon = 'bookmark';
+
+/// 用户自定义图标的存库前缀：`custom:<id>`。
+const String kCustomIconPrefix = 'custom:';
+
+String customIconRef(String id) => '$kCustomIconPrefix$id';
+
+String? customIconIdOf(String? name) {
+  if (name == null || !name.startsWith(kCustomIconPrefix)) return null;
+  return name.substring(kCustomIconPrefix.length);
+}

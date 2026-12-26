@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../tokens/xp_accents.dart';
 import 'ai_help_page.dart';
 import 'auto_capture_help_page.dart';
+import 'backup_help_page.dart';
 import 'budget_help_page.dart';
 import 'location_help_page.dart';
 
@@ -78,6 +79,14 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
     title: '预算管理说明',
     subtitle: '月度预算、周/年推算、历史与提醒规则',
     buildPage: () => const BudgetHelpPage(),
+  ),
+  HelpTopic(
+    id: 'backup',
+    icon: Icons.backup_outlined,
+    accent: XpAccent.backup,
+    title: '备份说明',
+    subtitle: '会备份什么、哪些不备份，以及恢复注意事项',
+    buildPage: () => const BackupHelpPage(),
   ),
 ];
 

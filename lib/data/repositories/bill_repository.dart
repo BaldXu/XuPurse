@@ -112,6 +112,15 @@ class BillRepository {
     return row.data['c'] as int;
   }
 
+  /// 多个分类（含级联删除的子分类）关联的全部账单。
+  Future<List<Bill>> listByCategoryIds(Iterable<String> categoryIds) async {
+    final ids = categoryIds.toSet().toList();
+    if (ids.isEmpty) return const [];
+    return (_db.select(
+      _db.bills,
+    )..where((t) => t.categoryId.isIn(ids))).get();
+  }
+
   /// 时间段内按类型汇总金额（万分之元；转账单条同时计入转出/转入不在此统计）。
   /// 支出按**净额**（扣退款）计，收入不参与退款扣减。
   Future<int> sumByType(int start, int end, BillType type) async {

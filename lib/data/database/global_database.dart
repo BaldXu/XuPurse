@@ -9,7 +9,7 @@ import 'tables.dart';
 part 'global_database.g.dart';
 
 /// 全局库 `xupurse.db`：账本列表、每账本账单统计缓存与应用级数据。
-@DriftDatabase(tables: [Books, BookStats])
+@DriftDatabase(tables: [Books, BookStats, CustomIcons])
 class GlobalDatabase extends _$GlobalDatabase {
   GlobalDatabase(super.e);
 
@@ -26,7 +26,7 @@ class GlobalDatabase extends _$GlobalDatabase {
   factory GlobalDatabase.memory() => GlobalDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -36,6 +36,10 @@ class GlobalDatabase extends _$GlobalDatabase {
       if (from < 2) {
         // v2：每账本账单统计缓存（纯派生数据，可随时整算重填）。
         await m.createTable(bookStats);
+      }
+      if (from < 3) {
+        // v3：用户自定义分类图标（图片仅存本机，不进入备份）。
+        await m.createTable(customIcons);
       }
     },
   );

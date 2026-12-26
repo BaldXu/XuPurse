@@ -1,22 +1,19 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/enums.dart';
-import '../../core/utils/icons.dart';
-import '../../core/utils/ids.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/services/category_service.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
-import '../widgets/xp_sheet.dart';
-import '../widgets/app_icon.dart';
-import '../widgets/category_icon_picker.dart';
+import '../widgets/category_icon_badge.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_fab.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_snack.dart';
 import '../../state/providers.dart';
 import '../tokens/design_tokens.dart';
+import 'category_delete_flow.dart';
+import 'category_form_page.dart';
 import 'category_merge_page.dart';
 
 /// 分类管理页（两级树；支出/收入/转账 三 tab）。
@@ -62,13 +59,39 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
             for (final type in BillType.values) _CategoryList(type: type),
           ],
         ),
-        floatingActionButton: XpFab(
-          onPressed: () => showXpSheet<void>(
-            context: context,
-            builder: (_) => const CategoryFormSheet(),
+        floatingActionButton: Builder(
+          builder: (fabContext) => XpFab(
+            onPressed: () async {
+              final tabController = DefaultTabController.of(fabContext);
+              final initialType = BillType.values[tabController.index];
+              final createdId = await Navigator.of(context).push<String>(
+                XpRoute<String>(
+                  builder: (_) =>
+                      CategoryFormPage(initialType: initialType),
+                ),
+              );
+              if (!mounted || createdId == null) return;
+              final all =
+                  ref.read(categoriesProvider).valueOrNull ??
+                  const <Category>[];
+              String? createdType;
+              for (final c in all) {
+                if (c.id == createdId) {
+                  createdType = c.type;
+                  break;
+                }
+              }
+              if (createdType != null) {
+                final index = BillType.values.indexWhere(
+                  (t) => t.name == createdType,
+                );
+                if (index >= 0) tabController.animateTo(index);
+              }
+              if (context.mounted) showXpSnack(context, '分类已创建');
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('新增分类'),
           ),
-          icon: const Icon(Icons.add),
-          label: const Text('新增分类'),
         ),
       ),
     );
@@ -285,330 +308,29 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
     });
   }
 
-  Future<void> _edit(Category c) {
-    return showXpSheet<void>(
-      context: context,
-      builder: (_) => CategoryFormSheet(category: c),
+  Future<void> _edit(Category c) async {
+    final savedId = await Navigator.of(context).push<String>(
+      XpRoute<String>(builder: (_) => CategoryFormPage(category: c)),
     );
+    if (savedId != null && mounted) showXpSnack(context, '分类已保存');
   }
 
   Future<void> _delete(Category c) async {
-    // 1) 有子分类不允许直接删（父分类须先处理子分类）
-    final childrenCount = c.parentId == null
-        ? await ref.read(categoryRepoProvider).countChildren(c.id)
-        : 0;
-    if (!mounted) return;
-    if (childrenCount > 0) {
-      showXpSnack(context, '请先删除该分类下的子分类', error: true);
-      return;
-    }
-    final billCount = await ref.read(billRepoProvider).countByCategoryId(c.id);
-    if (!mounted) return;
-
-    // 2) 确认删除
-    final confirmed = await confirmXpDialog(
-      context,
-      title: '删除分类',
-      content: billCount > 0
-          ? '「${c.name}」下还有 $billCount 笔明细，删除前需要先为这些明细指定新的分类。确定继续？'
-          : '确定删除「${c.name}」？',
-      confirmLabel: '删除',
-      danger: true,
-    );
-    if (!confirmed || !mounted) return;
-
-    // 3) 无明细：直接删除
-    if (billCount == 0) {
-      await ref.read(categoryRepoProvider).delete(c.id);
-      if (mounted) showXpSnack(context, '已删除「${c.name}」');
-      return;
-    }
-
-    // 4) 有明细：先选定/新建目标分类，明细迁移完成后才删除
-    final type = EnumDbName.fromDbName(
-      BillType.values,
-      c.type,
-      BillType.expense,
-    );
-    final options = _reassignOptions(
-      ref.read(categoriesProvider).valueOrNull ?? [],
-      type,
-      c,
-    );
-    final choice = await showXpSheet<String>(
+    await deleteCategoryFlow(
       context: context,
-      heightFactor: 0.6,
-      builder: (_) =>
-          _ReassignTargetSheet(billCount: billCount, options: options),
-    );
-    if (choice == null || !mounted) return;
-
-    final String targetId;
-    if (choice == _kCreateNewCategory) {
-      final created = await showXpSheet<String>(
-        context: context,
-        builder: (_) => _NewCategorySheet(type: type, parentId: c.parentId),
-      );
-      if (created == null || !mounted) return;
-      targetId = created;
-    } else {
-      targetId = choice;
-    }
-
-    try {
-      await ref
-          .read(categoryServiceProvider)
-          .deleteWithReassign(categoryId: c.id, targetCategoryId: targetId);
-      if (mounted) showXpSnack(context, '已删除「${c.name}」，明细已迁移');
-    } catch (e) {
-      if (mounted) showXpSnack(context, '删除失败：$e', error: true);
-    }
-  }
-}
-
-/// 目标分类候选（父分类在前、其子分类紧随，标签带父级前缀）。
-List<_ReassignOption> _reassignOptions(
-  List<Category> all,
-  BillType type,
-  Category exclude,
-) {
-  final typed = all
-      .where((c) => c.type == type.name && c.id != exclude.id)
-      .toList();
-  final byId = {for (final c in typed) c.id: c};
-  final parents = typed.where((c) => c.parentId == null).toList();
-  final childrenByParent = <String, List<Category>>{};
-  for (final c in typed) {
-    if (c.parentId != null) {
-      (childrenByParent[c.parentId!] ??= []).add(c);
-    }
-  }
-  String label(Category c) {
-    final parentId = c.parentId;
-    if (parentId == null) return c.name;
-    final parent = byId[parentId];
-    return parent == null ? c.name : '${parent.name} / ${c.name}';
-  }
-
-  final out = <_ReassignOption>[];
-  for (final p in parents) {
-    out.add(
-      _ReassignOption(id: p.id, label: label(p), icon: p.icon, color: p.color),
-    );
-    for (final child in childrenByParent[p.id] ?? const []) {
-      out.add(
-        _ReassignOption(
-          id: child.id,
-          label: label(child),
-          icon: child.icon,
-          color: child.color,
-        ),
-      );
-    }
-  }
-  return out;
-}
-
-/// 迁移目标选项。
-class _ReassignOption {
-  const _ReassignOption({
-    required this.id,
-    required this.label,
-    this.icon,
-    this.color,
-  });
-
-  final String id;
-  final String label;
-  final String? icon;
-  final String? color;
-}
-
-/// 「新建分类」哨兵值（与真实分类 id 不冲突）。
-const String _kCreateNewCategory = '__create_new_category__';
-
-/// 选择迁移目标：列出同类型分类 + 「新建分类」入口。
-class _ReassignTargetSheet extends StatelessWidget {
-  const _ReassignTargetSheet({required this.billCount, required this.options});
-
-  final int billCount;
-  final List<_ReassignOption> options;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            XpSpacing.l,
-            0,
-            XpSpacing.l,
-            XpSpacing.xs,
+      ref: ref,
+      category: c,
+      createCategory: (type, parentId) => Navigator.of(context).push<String>(
+        XpRoute<String>(
+          builder: (_) => CategoryFormPage(
+            initialType: type,
+            parentId: parentId,
           ),
-          child: Text(
-            '把 $billCount 笔明细移动到：',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-          child: Text(
-            '删除分类前必须为这些明细指定新分类，不能让其失去归属。',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
-        const SizedBox(height: XpSpacing.s),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView(
-            children: [
-              ListTile(
-                leading: CircleAvatar(
-                  radius: 16,
-                  backgroundColor: scheme.primary.withValues(alpha: 0.15),
-                  child: Icon(Icons.add, size: 18, color: scheme.primary),
-                ),
-                title: const Text('新建分类'),
-                subtitle: const Text('当场创建一个新分类并迁入'),
-                onTap: () => Navigator.pop(context, _kCreateNewCategory),
-              ),
-              const Divider(height: 1),
-              if (options.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(XpSpacing.l),
-                  child: Text(
-                    '该类型下暂无其它分类，请选择「新建分类」。',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-              for (final o in options)
-                ListTile(
-                  leading: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: _parseColor(
-                      o.color ?? '#4D3C77',
-                    ).withValues(alpha: 0.15),
-                    child: AppIcon(
-                      name: o.icon,
-                      size: 16,
-                      color: _parseColor(o.color ?? '#4D3C77'),
-                    ),
-                  ),
-                  title: Text(o.label),
-                  onTap: () => Navigator.pop(context, o.id),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 删除含明细分类时「当场新建」的目标分类表单（名称 + 图标）。
-class _NewCategorySheet extends ConsumerStatefulWidget {
-  const _NewCategorySheet({required this.type, this.parentId});
-
-  final BillType type;
-  final String? parentId;
-
-  @override
-  ConsumerState<_NewCategorySheet> createState() => _NewCategorySheetState();
-}
-
-class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
-  final _nameCtrl = TextEditingController();
-  String _icon = kDefaultCategoryIcon;
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: XpSpacing.l,
-        right: XpSpacing.l,
-        top: XpSpacing.l,
-        bottom: MediaQuery.of(context).viewInsets.bottom + XpSpacing.l,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('新建分类', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: XpSpacing.xs),
-            Text(
-              '新建后，原分类下的明细会全部转移到它名下。',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: XpSpacing.l),
-            TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: '分类名称',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            Text('图标', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: XpSpacing.s),
-            CategoryIconPicker(
-              selected: _icon,
-              onChanged: _saving ? null : (v) => setState(() => _icon = v),
-            ),
-            const SizedBox(height: XpSpacing.l),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? '保存中…' : '创建并迁移'),
-              ),
-            ),
-          ],
         ),
       ),
     );
   }
-
-  Future<void> _save() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      showXpSnack(context, '分类名称不能为空', error: true);
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      final id = await ref
-          .read(categoryServiceProvider)
-          .createCategory(
-            type: widget.type,
-            name: name,
-            icon: _icon,
-            parentId: widget.parentId,
-          );
-      if (mounted) Navigator.pop(context, id);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showXpSnack(context, '创建失败：$e', error: true);
-    }
-  }
 }
-
 /// 分类行：分类自身图标 + 名称 + 展开箭头（一级分类且有子分类时）。
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({
@@ -647,17 +369,11 @@ class _CategoryTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: ShapeDecoration(
-                color: color.withValues(alpha: 0.12),
-                shape: XpShape.smooth(
-                  borderRadius: BorderRadius.circular(XpRadius.s),
-                ),
-              ),
-              // 用分类自己配置的图标（未配置时由 AppIcon 兜底默认图标）。
-              child: AppIcon(name: category.icon, size: 20, color: color),
+            CategoryIconBadge(
+              icon: category.icon,
+              color: color,
+              size: 36,
+              iconSize: 20,
             ),
             const SizedBox(width: XpSpacing.m),
             Expanded(
@@ -852,229 +568,4 @@ Color _parseColor(String color) {
   final hex = color.replaceFirst('#', '');
   final value = int.tryParse(hex, radix: 16) ?? 0x4D3C77;
   return Color(0xFF000000 | value);
-}
-
-/// 分类表单（新增/编辑）。
-class CategoryFormSheet extends ConsumerStatefulWidget {
-  const CategoryFormSheet({super.key, this.category});
-
-  final Category? category;
-
-  @override
-  ConsumerState<CategoryFormSheet> createState() => _CategoryFormSheetState();
-}
-
-class _CategoryFormSheetState extends ConsumerState<CategoryFormSheet> {
-  late final TextEditingController _nameCtrl;
-  BillType _type = BillType.expense;
-  String? _parentId;
-  String _color = '#4D3C77';
-  String _icon = kDefaultCategoryIcon;
-  bool _saving = false;
-
-  static const _palette = [
-    '#5470C6',
-    '#91CC75',
-    '#FAC858',
-    '#EE6666',
-    '#73C0DE',
-    '#3BA272',
-    '#EA7CCC',
-    '#9A60B4',
-    '#FC8452',
-    '#F472B6',
-    '#4D3C77',
-    '#FF0000',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    final c = widget.category;
-    _nameCtrl = TextEditingController(text: c?.name ?? '');
-    _type = EnumDbName.fromDbName(BillType.values, c?.type, BillType.expense);
-    _parentId = c?.parentId;
-    _color = c?.color ?? '#4D3C77';
-    _icon = c?.icon ?? kDefaultCategoryIcon;
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final parents = (ref.watch(categoriesProvider).valueOrNull ?? [])
-        .where((c) => c.type == _type.name && c.parentId == null)
-        .toList();
-
-    return Padding(
-      padding: EdgeInsets.only(
-        left: XpSpacing.l,
-        right: XpSpacing.l,
-        top: XpSpacing.l,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.category == null ? '新增分类' : '编辑分类',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: XpSpacing.l),
-            SegmentedButton<BillType>(
-              segments: const [
-                ButtonSegment(value: BillType.expense, label: Text('支出')),
-                ButtonSegment(value: BillType.income, label: Text('收入')),
-                ButtonSegment(value: BillType.transfer, label: Text('转账')),
-              ],
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() {
-                _type = s.first;
-                _parentId = null;
-              }),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            TextField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: '分类名称',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            DropdownButtonFormField<String?>(
-              initialValue: _parentId,
-              decoration: const InputDecoration(
-                labelText: '父分类（可选）',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('（无，作为一级分类）'),
-                ),
-                for (final p in parents)
-                  DropdownMenuItem<String?>(value: p.id, child: Text(p.name)),
-              ],
-              onChanged: (v) => setState(() => _parentId = v),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            Text('图标', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: XpSpacing.s),
-            CategoryIconPicker(
-              selected: _icon,
-              onChanged: _saving ? null : (v) => setState(() => _icon = v),
-            ),
-            const SizedBox(height: XpSpacing.m),
-            Text('颜色', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: XpSpacing.s),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final hex in _palette)
-                  GestureDetector(
-                    onTap: () => setState(() => _color = hex),
-                    child: CircleAvatar(
-                      radius: 14,
-                      backgroundColor: _parseColor(hex),
-                      child: _color == hex
-                          ? const Icon(
-                              Icons.check,
-                              size: 16,
-                              color: Colors.white,
-                            )
-                          : null,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: XpSpacing.m),
-            Text(
-              '排序请直接在分类列表里长按拖动调整',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? '保存中…' : '保存'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _save() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      showXpSnack(context, '分类名称不能为空', error: true);
-      return;
-    }
-    setState(() => _saving = true);
-    final repo = ref.read(categoryRepoProvider);
-    final now = DateTime.now().millisecondsSinceEpoch;
-    try {
-      if (widget.category == null) {
-        // 新分类排在目标层级末尾（一级分类步长 100、子分类步长 1），
-        // 之后在列表里长按拖动就能调位置。
-        final sort = await ref
-            .read(categoryServiceProvider)
-            .nextSort(type: _type, parentId: _parentId);
-        await repo.insert(
-          CategoriesCompanion.insert(
-            id: genId(),
-            type: _type.name,
-            name: name,
-            icon: Value(_icon),
-            color: Value(_color),
-            parentId: Value(_parentId),
-            customName: Value(true),
-            defaultSelect: const Value(false),
-            sort: Value(sort),
-            seedKey: const Value(null),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-      } else {
-        final old = widget.category!;
-        // 只有「换了父分类」（层级变了）才重算排序值，落到新层级末尾；
-        // 平时编辑不写 sort —— 顺序一律交给分类列表长按拖动，避免手填序号撞号。
-        final newSort = old.parentId == _parentId
-            ? null
-            : await ref
-                  .read(categoryServiceProvider)
-                  .nextSort(type: _type, parentId: _parentId);
-        await repo.update(
-          old.id,
-          CategoriesCompanion(
-            type: Value(_type.name),
-            name: Value(name),
-            icon: Value(_icon),
-            color: Value(_color),
-            parentId: Value(_parentId),
-            customName: Value(true),
-            sort: newSort == null ? const Value.absent() : Value(newSort),
-            updatedAt: Value(now),
-          ),
-        );
-      }
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showXpSnack(context, '保存失败：$e', error: true);
-    }
-  }
 }

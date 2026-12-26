@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/brand/brand_registry.dart';
 import '../../core/utils/icons.dart';
 import '../../core/utils/twemoji_icons.dart';
+import '../../state/custom_icon_providers.dart';
 import '../../state/icon_pack_provider.dart';
 import '../../state/theme_provider.dart';
 import 'brand_icon_view.dart';
@@ -76,6 +77,22 @@ class AppIcon extends ConsumerWidget {
     // 切换简约/twemoji 时真实品牌仍必须保持自己的颜色。
     final brand = brandIconOf(name);
     if (brand != null) return BrandIconView(icon: brand, size: size);
+    final customId = customIconIdOf(name);
+    if (customId != null) {
+      final bytes = ref.watch(customIconBytesProvider(customId));
+      if (bytes != null) {
+        return Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+        );
+      }
+      // 换机恢复后图片不在本机：保留分类上的 custom 引用，只做占位渲染。
+      return Icon(Icons.image_outlined, size: size * 0.58, color: color);
+    }
     final p = pack ?? ref.watch(iconPackProvider);
     final iconData = icon;
     if (name == null &&

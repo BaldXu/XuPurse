@@ -736,16 +736,336 @@ class BookStatsCompanion extends UpdateCompanion<BookStat> {
   }
 }
 
+class $CustomIconsTable extends CustomIcons
+    with TableInfo<$CustomIconsTable, CustomIcon> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomIconsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _imageBase64Meta = const VerificationMeta(
+    'imageBase64',
+  );
+  @override
+  late final GeneratedColumn<String> imageBase64 = GeneratedColumn<String>(
+    'image_base64',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, imageBase64, createdAt, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_icons';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomIcon> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('image_base64')) {
+      context.handle(
+        _imageBase64Meta,
+        imageBase64.isAcceptableOrUnknown(
+          data['image_base64']!,
+          _imageBase64Meta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_imageBase64Meta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomIcon map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomIcon(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      imageBase64: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_base64'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomIconsTable createAlias(String alias) {
+    return $CustomIconsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomIcon extends DataClass implements Insertable<CustomIcon> {
+  final String id;
+  final String imageBase64;
+  final int createdAt;
+  final int updatedAt;
+  const CustomIcon({
+    required this.id,
+    required this.imageBase64,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['image_base64'] = Variable<String>(imageBase64);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  CustomIconsCompanion toCompanion(bool nullToAbsent) {
+    return CustomIconsCompanion(
+      id: Value(id),
+      imageBase64: Value(imageBase64),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CustomIcon.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomIcon(
+      id: serializer.fromJson<String>(json['id']),
+      imageBase64: serializer.fromJson<String>(json['imageBase64']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'imageBase64': serializer.toJson<String>(imageBase64),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  CustomIcon copyWith({
+    String? id,
+    String? imageBase64,
+    int? createdAt,
+    int? updatedAt,
+  }) => CustomIcon(
+    id: id ?? this.id,
+    imageBase64: imageBase64 ?? this.imageBase64,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CustomIcon copyWithCompanion(CustomIconsCompanion data) {
+    return CustomIcon(
+      id: data.id.present ? data.id.value : this.id,
+      imageBase64: data.imageBase64.present
+          ? data.imageBase64.value
+          : this.imageBase64,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomIcon(')
+          ..write('id: $id, ')
+          ..write('imageBase64: $imageBase64, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, imageBase64, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomIcon &&
+          other.id == this.id &&
+          other.imageBase64 == this.imageBase64 &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CustomIconsCompanion extends UpdateCompanion<CustomIcon> {
+  final Value<String> id;
+  final Value<String> imageBase64;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const CustomIconsCompanion({
+    this.id = const Value.absent(),
+    this.imageBase64 = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomIconsCompanion.insert({
+    required String id,
+    required String imageBase64,
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       imageBase64 = Value(imageBase64),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CustomIcon> custom({
+    Expression<String>? id,
+    Expression<String>? imageBase64,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (imageBase64 != null) 'image_base64': imageBase64,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomIconsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? imageBase64,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CustomIconsCompanion(
+      id: id ?? this.id,
+      imageBase64: imageBase64 ?? this.imageBase64,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (imageBase64.present) {
+      map['image_base64'] = Variable<String>(imageBase64.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomIconsCompanion(')
+          ..write('id: $id, ')
+          ..write('imageBase64: $imageBase64, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$GlobalDatabase extends GeneratedDatabase {
   _$GlobalDatabase(QueryExecutor e) : super(e);
   $GlobalDatabaseManager get managers => $GlobalDatabaseManager(this);
   late final $BooksTable books = $BooksTable(this);
   late final $BookStatsTable bookStats = $BookStatsTable(this);
+  late final $CustomIconsTable customIcons = $CustomIconsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [books, bookStats];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    books,
+    bookStats,
+    customIcons,
+  ];
 }
 
 typedef $$BooksTableCreateCompanionBuilder =
@@ -1143,6 +1463,189 @@ typedef $$BookStatsTableProcessedTableManager =
       BookStat,
       PrefetchHooks Function()
     >;
+typedef $$CustomIconsTableCreateCompanionBuilder =
+    CustomIconsCompanion Function({
+      required String id,
+      required String imageBase64,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CustomIconsTableUpdateCompanionBuilder =
+    CustomIconsCompanion Function({
+      Value<String> id,
+      Value<String> imageBase64,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CustomIconsTableFilterComposer
+    extends Composer<_$GlobalDatabase, $CustomIconsTable> {
+  $$CustomIconsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageBase64 => $composableBuilder(
+    column: $table.imageBase64,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomIconsTableOrderingComposer
+    extends Composer<_$GlobalDatabase, $CustomIconsTable> {
+  $$CustomIconsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imageBase64 => $composableBuilder(
+    column: $table.imageBase64,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomIconsTableAnnotationComposer
+    extends Composer<_$GlobalDatabase, $CustomIconsTable> {
+  $$CustomIconsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get imageBase64 => $composableBuilder(
+    column: $table.imageBase64,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CustomIconsTableTableManager
+    extends
+        RootTableManager<
+          _$GlobalDatabase,
+          $CustomIconsTable,
+          CustomIcon,
+          $$CustomIconsTableFilterComposer,
+          $$CustomIconsTableOrderingComposer,
+          $$CustomIconsTableAnnotationComposer,
+          $$CustomIconsTableCreateCompanionBuilder,
+          $$CustomIconsTableUpdateCompanionBuilder,
+          (
+            CustomIcon,
+            BaseReferences<_$GlobalDatabase, $CustomIconsTable, CustomIcon>,
+          ),
+          CustomIcon,
+          PrefetchHooks Function()
+        > {
+  $$CustomIconsTableTableManager(_$GlobalDatabase db, $CustomIconsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomIconsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomIconsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomIconsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> imageBase64 = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomIconsCompanion(
+                id: id,
+                imageBase64: imageBase64,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String imageBase64,
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomIconsCompanion.insert(
+                id: id,
+                imageBase64: imageBase64,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomIconsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$GlobalDatabase,
+      $CustomIconsTable,
+      CustomIcon,
+      $$CustomIconsTableFilterComposer,
+      $$CustomIconsTableOrderingComposer,
+      $$CustomIconsTableAnnotationComposer,
+      $$CustomIconsTableCreateCompanionBuilder,
+      $$CustomIconsTableUpdateCompanionBuilder,
+      (
+        CustomIcon,
+        BaseReferences<_$GlobalDatabase, $CustomIconsTable, CustomIcon>,
+      ),
+      CustomIcon,
+      PrefetchHooks Function()
+    >;
 
 class $GlobalDatabaseManager {
   final _$GlobalDatabase _db;
@@ -1151,4 +1654,6 @@ class $GlobalDatabaseManager {
       $$BooksTableTableManager(_db, _db.books);
   $$BookStatsTableTableManager get bookStats =>
       $$BookStatsTableTableManager(_db, _db.bookStats);
+  $$CustomIconsTableTableManager get customIcons =>
+      $$CustomIconsTableTableManager(_db, _db.customIcons);
 }

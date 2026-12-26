@@ -262,51 +262,74 @@ class CategoryService {
     required String categoryId,
     required String targetCategoryId,
   }) async {
-    if (categoryId == targetCategoryId) {
-      throw const ValidationException('新分类不能与原分类相同');
-    }
-    final source = await _categories.getById(categoryId);
-    if (source == null) throw NotFoundException('分类不存在: $categoryId');
-    final target = await _categories.getById(targetCategoryId);
-    if (target == null) throw NotFoundException('目标分类不存在: $targetCategoryId');
-    if (target.type != source.type) {
-      throw const ValidationException('只能移动到同类型分类');
-    }
-    if (target.parentId == categoryId) {
-      throw const ValidationException('不能移动到原分类的子分类');
-    }
     if (await _categories.countChildren(categoryId) > 0) {
       throw const ValidationException('请先处理该分类下的子分类');
     }
+    return deleteCategoriesWithReassign(
+      sourceIds: {categoryId},
+      targetCategoryId: targetCategoryId,
+    );
+  }
 
+  /// 批量迁移并删除分类（删除一级分类时连同子分类一起处理）。
+  ///
+  /// 所有 sourceIds 的账单、预算分配、周期规则、导入映射都迁到目标分类，
+  /// 然后在一个事务里删除这些分类。目标分类不能在 sourceIds 内，也不能
+  /// 是其中某个被删分类的子分类。
+  Future<void> deleteCategoriesWithReassign({
+    required Set<String> sourceIds,
+    required String targetCategoryId,
+  }) async {
+    if (sourceIds.isEmpty) return;
+    if (sourceIds.contains(targetCategoryId)) {
+      throw const ValidationException('新分类不能与原分类相同');
+    }
+    final target = await _categories.getById(targetCategoryId);
+    if (target == null) throw NotFoundException('目标分类不存在: $targetCategoryId');
+    if (target.parentId != null && sourceIds.contains(target.parentId)) {
+      throw const ValidationException('不能移动到原分类的子分类');
+    }
+    for (final id in sourceIds) {
+      final source = await _categories.getById(id);
+      if (source == null) throw NotFoundException('分类不存在: $id');
+      if (target.type != source.type) {
+        throw const ValidationException('只能移动到同类型分类');
+      }
+    }
+
+    final placeholders = List.filled(sourceIds.length, '?').join(',');
+    final sourceVars = [for (final id in sourceIds) Variable(id)];
     await _db.transaction(() async {
       await _db.customUpdate(
-        'UPDATE bills SET category_id = ? WHERE category_id = ?',
-        variables: [Variable(targetCategoryId), Variable(categoryId)],
+        'UPDATE bills SET category_id = ? WHERE category_id IN ($placeholders)',
+        variables: [Variable(targetCategoryId), ...sourceVars],
         updates: {_db.bills},
         updateKind: UpdateKind.update,
       );
       await _db.customUpdate(
-        'UPDATE budgets SET category_id = ? WHERE category_id = ?',
-        variables: [Variable(targetCategoryId), Variable(categoryId)],
+        'UPDATE budgets SET category_id = ? WHERE category_id IN ($placeholders)',
+        variables: [Variable(targetCategoryId), ...sourceVars],
         updates: {_db.budgets},
         updateKind: UpdateKind.update,
       );
-      await _migrateBudgetAllocations({categoryId}, targetCategoryId, nowMs());
+      await _migrateBudgetAllocations(sourceIds, targetCategoryId, nowMs());
       await _db.customUpdate(
-        'UPDATE recurring_rules SET category_id = ? WHERE category_id = ?',
-        variables: [Variable(targetCategoryId), Variable(categoryId)],
+        'UPDATE recurring_rules SET category_id = ? '
+        'WHERE category_id IN ($placeholders)',
+        variables: [Variable(targetCategoryId), ...sourceVars],
         updates: {_db.recurringRules},
         updateKind: UpdateKind.update,
       );
       await _db.customUpdate(
         'UPDATE import_mappings SET target_id = ? '
-        "WHERE target_id = ? AND entity_type = 'category'",
-        variables: [Variable(targetCategoryId), Variable(categoryId)],
+        "WHERE target_id IN ($placeholders) AND entity_type = 'category'",
+        variables: [Variable(targetCategoryId), ...sourceVars],
         updates: {_db.importMappings},
         updateKind: UpdateKind.update,
       );
-      await _categories.delete(categoryId);
+      await (_db.delete(
+        _db.categories,
+      )..where((t) => t.id.isIn(sourceIds))).go();
     });
   }
 

@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 import '../../core/constants/enums.dart';
 import '../../core/utils/amount.dart';
 import '../../core/utils/amount_expression.dart';
+import '../../core/utils/app_colors.dart';
 import '../../core/utils/bill_extra.dart';
+import '../../core/utils/icons.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/location/geo_fix.dart';
 import '../../domain/services/currency_service.dart';
@@ -23,7 +25,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/amount_keyboard_controller.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/calculator_view.dart';
-import '../widgets/category_icon_picker.dart';
+import '../widgets/category_icon_field.dart';
 import '../widgets/floating_calculator_container.dart';
 import '../widgets/xp_capsule_chip.dart';
 import '../widgets/xp_card.dart';
@@ -1905,10 +1907,12 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
                   ),
                 ),
                 const SizedBox(height: XpSpacing.s),
-                Text('图标', style: Theme.of(dialogContext).textTheme.titleSmall),
-                const SizedBox(height: XpSpacing.s),
-                CategoryIconPicker(
+                CategoryIconField(
                   selected: selectedIcon,
+                  color: hexToColor(
+                    parent.color,
+                    fallback: Theme.of(dialogContext).colorScheme.primary,
+                  ),
                   onChanged: (v) => setDialogState(() => selectedIcon = v),
                 ),
               ],
@@ -2469,13 +2473,48 @@ class _CategoryCellView extends StatelessWidget {
     // 选中态统一跟随主题色（不再用收支语义色，否则看起来像固定红/绿）。
     final selectedColor = scheme.primary;
     final color = selected ? selectedColor : scheme.onSurfaceVariant;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(XpRadius.c),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
+    final isCustom =
+        iconName != null && iconName!.startsWith(kCustomIconPrefix);
+    // 自定义图标：等比铺满圆角矩形并用 G2 连续圆角（贝塞尔）裁切；
+    // 内置字体图标仍保持原来的圆形图标格。
+    final iconWidget = isCustom
+        ? SizedBox(
+            width: 40,
+            height: 40,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipPath(
+                  clipper: ShapeBorderClipper(
+                    shape: XpShape.smooth(
+                      borderRadius: BorderRadius.circular(XpRadius.c),
+                    ),
+                  ),
+                  child: ColoredBox(
+                    color: selected
+                        ? selectedColor.withValues(alpha: 0.18)
+                        : Colors.transparent,
+                    child: AppIcon(name: iconName, size: 40, color: color),
+                  ),
+                ),
+                if (selected)
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: XpShape.smooth(
+                          borderRadius: BorderRadius.circular(XpRadius.c),
+                          side: BorderSide(
+                            color: selectedColor,
+                            width: _cellBorderWidth,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          )
+        : Container(
             padding: const EdgeInsets.all(XpSpacing.s),
             decoration: BoxDecoration(
               color: selected ? selectedColor.withValues(alpha: 0.18) : null,
@@ -2493,7 +2532,14 @@ class _CategoryCellView extends StatelessWidget {
               size: 24,
               color: color,
             ),
-          ),
+          );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(XpRadius.c),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          iconWidget,
           const SizedBox(height: XpSpacing.xs),
           Text(
             label,

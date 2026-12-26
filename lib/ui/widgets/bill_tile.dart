@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/enums.dart';
 import '../../core/utils/amount.dart';
 import '../../core/utils/app_colors.dart';
+import '../../core/utils/icons.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/services/refund_service.dart';
 import '../../state/providers.dart';
@@ -43,6 +44,9 @@ class BillTile extends ConsumerWidget {
     final type = BillType.values.byName(bill.type);
 
     final iconColor = hexToColor(catById[bill.categoryId]?.color);
+    final categoryIcon = catById[bill.categoryId]?.icon;
+    final isCustomIcon =
+        categoryIcon != null && categoryIcon.startsWith(kCustomIconPrefix);
     final title = bill.comment?.isNotEmpty == true
         ? bill.comment!
         : (catById[bill.categoryId]?.name ?? '未知分类');
@@ -70,11 +74,26 @@ class BillTile extends ConsumerWidget {
     return ListTile(
       onTap: onTap,
       onLongPress: onLongPress,
-      leading: CircleAvatar(
-        backgroundColor: iconColor.withValues(alpha: 0.15),
-        foregroundColor: iconColor,
-        child: AppIcon(name: catById[bill.categoryId]?.icon, size: 20),
-      ),
+      leading: isCustomIcon
+          ? SizedBox(
+              width: 40,
+              height: 40,
+              child: ClipOval(
+                child: ColoredBox(
+                  color: iconColor.withValues(alpha: 0.15),
+                  child: AppIcon(
+                    name: categoryIcon,
+                    size: 40,
+                    color: iconColor,
+                  ),
+                ),
+              ),
+            )
+          : CircleAvatar(
+              backgroundColor: iconColor.withValues(alpha: 0.15),
+              foregroundColor: iconColor,
+              child: AppIcon(name: categoryIcon, size: 20),
+            ),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle.isEmpty
           ? null

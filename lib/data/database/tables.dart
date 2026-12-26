@@ -29,6 +29,21 @@ class BookStats extends Table {
   Set<Column> get primaryKey => {bookId};
 }
 
+/// 用户自定义分类图标（全局库，图片只保存在本机，不随备份导出）。
+///
+/// 分类表只存 `custom:<id>` 引用；图标图片放全局库，覆盖/追加恢复或恢复
+/// 旧备份时账本库被清空也不会把本机图片一起带走。换机后若没有图片，
+/// `AppIcon` 会回退到占位图标，分类上的引用仍保留。
+class CustomIcons extends Table {
+  TextColumn get id => text()();
+  TextColumn get imageBase64 => text()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 账户（三类：fund/record/debt）
 @TableIndex(name: 'idx_accounts_category', columns: {#category, #enabled})
 class Accounts extends Table {

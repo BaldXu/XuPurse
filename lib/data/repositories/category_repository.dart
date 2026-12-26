@@ -110,12 +110,21 @@ class CategoryRepository {
   }
 
   Future<void> delete(String id) async {
+    await deleteMany([id]);
+  }
+
+  /// 批量删除分类（一级分类连同其子分类）并清理月度预算分配。
+  Future<void> deleteMany(Iterable<String> ids) async {
+    final idList = ids.toSet().toList();
+    if (idList.isEmpty) return;
     await _db.transaction(() async {
       // 分类删除后清理月度预算里的分类分配，避免留下悬空引用。
       await (_db.delete(
         _db.budgetAllocations,
-      )..where((t) => t.categoryId.equals(id))).go();
-      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+      )..where((t) => t.categoryId.isIn(idList))).go();
+      await (_db.delete(
+        _db.categories,
+      )..where((t) => t.id.isIn(idList))).go();
     });
   }
 }
