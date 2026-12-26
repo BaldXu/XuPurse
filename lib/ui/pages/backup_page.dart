@@ -20,6 +20,7 @@ import '../../state/auto_backup_provider.dart';
 import '../../state/backup_reminder_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/icon_pack_provider.dart';
+import '../../state/mine_feature_order_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -884,6 +885,7 @@ class _BackupPageState extends ConsumerState<BackupPage>
       ref.invalidate(aiScopeProvider);
       ref.invalidate(aiChatProvider);
       ref.invalidate(currencyServiceProvider);
+      ref.invalidate(mineFeatureOrderProvider);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/book_stats_repository.dart';
 import '../../state/activity_provider.dart';
+import '../../state/mine_feature_order_provider.dart';
 import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../../state/update_provider.dart';
@@ -65,7 +66,7 @@ class _MinePageState extends ConsumerState<MinePage>
     final bleedTop = ref.watch(frostedGlassProvider).barsOn
         ? xpFrostedBleedTop(context, appBar)
         : 0.0;
-    final features = _features();
+    final features = _features(ref.watch(mineFeatureEntriesProvider));
 
     return buildXpScaffold(
       appBar: appBar,
@@ -98,9 +99,7 @@ class _MinePageState extends ConsumerState<MinePage>
             clipBehavior: Clip.antiAlias,
             child: XpFeatureGrid(
               items: features,
-              onMore: () => _push(
-                AllFeaturesPage(items: XpFeatureGrid.overflowItems(features)),
-              ),
+              onMore: () => _push(const AllFeaturesPage()),
             ),
           ),
           const SizedBox(height: XpSpacing.l),
@@ -151,13 +150,14 @@ class _MinePageState extends ConsumerState<MinePage>
 
   /// 功能区（与「更多功能」页共用同一份数据）。
   ///
-  /// 页面元数据和宫格顺序统一来自 `page_registry.dart`（[XpPageEntry.mineOrder]），
-  /// 本页不再单独写一份入口清单。宫格一屏最多 8 格，超过 8 个时第 8 格换成
-  /// 「更多」（见 XpFeatureGrid），因此 **mineOrder 靠前的 7 个是高优先级入口**。
+  /// 页面元数据来自 `page_registry.dart`（[XpPageEntry.mineOrder]），顺序取自
+  /// [mineFeatureEntriesProvider]（用户在「调整功能顺序」页保存的顺序优先，
+  /// 没保存过 / 新加的功能按默认顺序补位）。宫格一屏最多 8 格，超过 8 个时
+  /// 第 8 格换成「更多」（见 XpFeatureGrid），因此 **前 7 个是高优先级入口**。
   /// 年度报告不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
-  List<XpFeatureItem> _features() {
+  List<XpFeatureItem> _features(List<XpPageEntry> entries) {
     return [
-      for (final entry in xpMineFeaturePages)
+      for (final entry in entries)
         _featureItem(entry, unlocked: entry.isUnlocked?.call(ref) ?? true),
     ];
   }

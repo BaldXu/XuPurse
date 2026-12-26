@@ -1,29 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/mine_feature_order_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_accent_icon.dart';
 import '../widgets/xp_feature_grid.dart';
 import '../widgets/xp_list.dart';
+import '../widgets/xp_snack.dart';
+import 'feature_order_page.dart';
+import 'page_registry.dart';
 
 /// 更多功能页：只展示宫格（前 7 格）装不下、未在我的页展示的入口。
 ///
-/// 与我的页宫格共用同一份 [XpFeatureItem] 数据，不另写一份功能清单。
-class AllFeaturesPage extends StatefulWidget {
-  const AllFeaturesPage({super.key, required this.items});
-
-  final List<XpFeatureItem> items;
+/// 数据来自 [mineFeatureEntriesProvider]，与「我的」页宫格共用同一份顺序；
+/// 标题栏右侧的设置按钮进入「调整功能顺序」页。
+class AllFeaturesPage extends ConsumerStatefulWidget {
+  const AllFeaturesPage({super.key});
 
   @override
-  State<AllFeaturesPage> createState() => _AllFeaturesPageState();
+  ConsumerState<AllFeaturesPage> createState() => _AllFeaturesPageState();
 }
 
-class _AllFeaturesPageState extends State<AllFeaturesPage>
+class _AllFeaturesPageState extends ConsumerState<AllFeaturesPage>
     with XpPageScaffold<AllFeaturesPage> {
   @override
   Widget build(BuildContext context) {
+    final ordered = ref.watch(mineFeatureEntriesProvider);
+    final overflowStart = XpFeatureGrid.overflowStart(ordered.length);
+    final overflow = overflowStart == null
+        ? const <XpPageEntry>[]
+        : ordered.sublist(overflowStart);
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('更多功能')),
+      appBar: AppBar(
+        title: const Text('更多功能'),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(XpRoute(builder: (_) => const FeatureOrderPage())),
+            tooltip: '调整功能顺序',
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           XpSpacing.l,
@@ -33,20 +53,39 @@ class _AllFeaturesPageState extends State<AllFeaturesPage>
         ),
         children: [
           XpListCard(
-            children: [
-              for (final item in widget.items) _FeatureRow(item: item),
-            ],
+            children: [for (final entry in overflow) _buildRow(entry)],
           ),
         ],
       ),
     );
   }
+
+  Widget _buildRow(XpPageEntry entry) {
+    final unlocked = entry.isUnlocked?.call(ref) ?? true;
+    return _FeatureRow(
+      entry: entry,
+      enabled: unlocked,
+      onTap: () {
+        if (!unlocked) {
+          showXpSnack(context, entry.lockedMessage);
+          return;
+        }
+        Navigator.of(context).push(XpRoute(builder: (_) => entry.buildPage()));
+      },
+    );
+  }
 }
 
 class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({required this.item});
+  const _FeatureRow({
+    required this.entry,
+    required this.enabled,
+    required this.onTap,
+  });
 
-  final XpFeatureItem item;
+  final XpPageEntry entry;
+  final bool enabled;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +93,7 @@ class _FeatureRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
-      onTap: item.onTap,
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: XpSpacing.l,
@@ -63,18 +102,18 @@ class _FeatureRow extends StatelessWidget {
         child: Row(
           children: [
             XpAccentIcon(
-              accent: item.accent,
-              icon: item.icon,
+              accent: entry.accent,
+              icon: entry.icon,
               tileSize: 36,
               iconSize: 20,
-              enabled: item.enabled,
+              enabled: enabled,
             ),
             const SizedBox(width: XpSpacing.m),
             Expanded(
               child: Text(
-                item.title,
+                entry.title,
                 style: textTheme.bodyLarge?.copyWith(
-                  color: item.enabled ? null : colorScheme.onSurfaceVariant,
+                  color: enabled ? null : colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

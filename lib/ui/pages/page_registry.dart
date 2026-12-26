@@ -25,6 +25,7 @@ import 'data_manage_page.dart';
 import 'date_header_tint_page.dart';
 import 'default_account_page.dart';
 import 'encryption_help_page.dart';
+import 'feature_order_page.dart';
 import 'help/help_index_page.dart';
 import 'help/help_topics.dart';
 import 'icon_settings_page.dart';
@@ -452,6 +453,15 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     buildPage: () => const PreferencePage(),
   ),
   XpPageEntry(
+    id: 'feature-order',
+    title: '调整功能顺序',
+    icon: Icons.swap_vert,
+    accent: XpAccent.preference,
+    group: XpPageGroup.settings,
+    keywords: const ['tzgnsx', 'sx', '功能排序', '功能顺序', '我的功能', 'feature order'],
+    buildPage: () => const FeatureOrderPage(),
+  ),
+  XpPageEntry(
     id: 'default-account',
     title: '默认账户',
     icon: Icons.account_balance_wallet_outlined,
@@ -580,6 +590,29 @@ List<XpPageEntry> get xpMineFeaturePages => <XpPageEntry>[
   for (final entry in xpPageEntries)
     if (entry.mineOrder != null && entry.visibleInCurrentBuild) entry,
 ]..sort((a, b) => a.mineOrder!.compareTo(b.mineOrder!));
+
+/// 按用户保存的顺序解析「我的-功能」入口。
+///
+/// - 保存过的 id 依次取出；找不到（页面已下线 / 改了 id）的直接忽略；
+/// - 未出现在保存列表里的新功能按默认 [XpPageEntry.mineOrder] 追加到末尾，
+///   不会打乱用户已经调好的前 7 个入口；
+/// - 重复 id 只取第一次。
+List<XpPageEntry> xpResolveMineFeatureOrder(Iterable<String> savedIds) {
+  final defaults = xpMineFeaturePages;
+  final byId = <String, XpPageEntry>{
+    for (final entry in defaults) entry.id: entry,
+  };
+  final seen = <String>{};
+  final ordered = <XpPageEntry>[];
+  for (final id in savedIds) {
+    final entry = byId[id];
+    if (entry != null && seen.add(id)) ordered.add(entry);
+  }
+  for (final entry in defaults) {
+    if (seen.add(entry.id)) ordered.add(entry);
+  }
+  return ordered;
+}
 
 /// 按 id 取页面条目（找不到返回 null；调用方自行处理旧 id）。
 XpPageEntry? xpPageById(String id) {
