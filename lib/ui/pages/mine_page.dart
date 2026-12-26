@@ -22,23 +22,12 @@ import 'about_page.dart';
 import 'activity_center_page.dart';
 import 'ai_settings_page.dart';
 import 'all_features_page.dart';
-import 'auto_capture_page.dart';
-import 'bill_lists_page.dart';
-import 'book_manage_page.dart';
-import 'budget/budget_home_page.dart';
-import 'category_manage_page.dart';
-import 'currency_settings_page.dart';
 import 'data_manage_page.dart';
 import 'help/help_index_page.dart';
-import 'ledger_manage_page.dart';
+import 'page_registry.dart';
 import 'preference_page.dart';
-import 'recurring/recurring_page.dart';
-import 'report/report_list_page.dart';
-import 'report/report_providers.dart';
-import 'tag_manage_page.dart';
 import 'theme_settings_page.dart';
 import 'user_profile_page.dart';
-import 'wishlist/wish_list_page.dart';
 
 /// 我的页，四个区域：
 ///
@@ -71,14 +60,12 @@ class _MinePageState extends ConsumerState<MinePage>
     }
     final stats = ref.watch(userStatsProvider).value ?? const UserStats.empty();
     final update = ref.watch(updateProvider);
-    final reportUnlocked =
-        ref.watch(reportGateProvider).value?.unlocked ?? false;
     final appBar = AppBar(title: const Text('我的'));
     // 磨砂穿透：滚动内容从磨砂栏后穿过，栏内模糊可见。
     final bleedTop = ref.watch(frostedGlassProvider).barsOn
         ? xpFrostedBleedTop(context, appBar)
         : 0.0;
-    final features = _features(reportUnlocked);
+    final features = _features();
 
     return buildXpScaffold(
       appBar: appBar,
@@ -112,9 +99,7 @@ class _MinePageState extends ConsumerState<MinePage>
             child: XpFeatureGrid(
               items: features,
               onMore: () => _push(
-                AllFeaturesPage(
-                  items: XpFeatureGrid.overflowItems(features),
-                ),
+                AllFeaturesPage(items: XpFeatureGrid.overflowItems(features)),
               ),
             ),
           ),
@@ -166,86 +151,32 @@ class _MinePageState extends ConsumerState<MinePage>
 
   /// 功能区（与「更多功能」页共用同一份数据）。
   ///
-  /// 宫格一屏最多 8 格，超过 8 个时第 8 格换成「更多」（见 XpFeatureGrid），
-  /// 因此**前 7 个是高优先级入口**，其余的自动落到「更多功能」页。
+  /// 页面元数据和宫格顺序统一来自 `page_registry.dart`（[XpPageEntry.mineOrder]），
+  /// 本页不再单独写一份入口清单。宫格一屏最多 8 格，超过 8 个时第 8 格换成
+  /// 「更多」（见 XpFeatureGrid），因此 **mineOrder 靠前的 7 个是高优先级入口**。
   /// 年度报告不满足门槛时也常驻（置灰），避免宫格格数随数据增长跳动。
-  List<XpFeatureItem> _features(bool reportUnlocked) => [
-    XpFeatureItem(
-      title: '账本管理',
-      icon: Icons.menu_book_outlined,
-      accent: XpAccent.bookManage,
-      onTap: () => _push(const BookManagePage()),
-    ),
-    XpFeatureItem(
-      title: '周期记账',
-      icon: Icons.event_repeat,
-      accent: XpAccent.recurring,
-      onTap: () => _push(const RecurringPage()),
-    ),
-    XpFeatureItem(
-      title: '分类管理',
-      icon: Icons.category_outlined,
-      accent: XpAccent.category,
-      onTap: () => _push(const CategoryManagePage()),
-    ),
-    XpFeatureItem(
-      title: '标签管理',
-      icon: Icons.label_outline,
-      accent: XpAccent.tag,
-      onTap: () => _push(const TagManagePage()),
-    ),
-    // 自动记账：2026-12-11 起 release 包也开放（入口在动态中心待办里配合使用）。
-    XpFeatureItem(
-      title: '自动记账',
-      icon: Icons.auto_mode,
-      accent: XpAccent.autoCapture,
-      onTap: () => _push(const AutoCapturePage()),
-    ),
-    XpFeatureItem(
-      title: '消费清单',
-      icon: Icons.receipt_long_outlined,
-      accent: XpAccent.billLists,
-      onTap: () => _push(const BillListsPage()),
-    ),
-    XpFeatureItem(
-      title: '愿望单',
-      icon: Icons.auto_awesome_outlined,
-      accent: XpAccent.wish,
-      onTap: () => _push(const WishListPage()),
-    ),
-    XpFeatureItem(
-      title: '年度报告',
-      icon: Icons.insights_outlined,
-      accent: XpAccent.annualReport,
-      enabled: reportUnlocked,
+  List<XpFeatureItem> _features() {
+    return [
+      for (final entry in xpMineFeaturePages)
+        _featureItem(entry, unlocked: entry.isUnlocked?.call(ref) ?? true),
+    ];
+  }
+
+  XpFeatureItem _featureItem(XpPageEntry entry, {required bool unlocked}) {
+    return XpFeatureItem(
+      title: entry.title,
+      icon: entry.icon,
+      accent: entry.accent,
+      enabled: unlocked,
       onTap: () {
-        if (!reportUnlocked) {
-          showXpSnack(context, '记账满 10 条、跨度超过一周后解锁');
+        if (!unlocked) {
+          showXpSnack(context, entry.lockedMessage);
           return;
         }
-        _push(const ReportListPage());
+        _push(entry.buildPage());
       },
-    ),
-    // 以下收进「更多功能」：功能会继续变多，低优先级入口往后放。
-    XpFeatureItem(
-      title: '汇率设置',
-      icon: Icons.currency_exchange,
-      accent: XpAccent.currency,
-      onTap: () => _push(const CurrencySettingsPage()),
-    ),
-    XpFeatureItem(
-      title: '预算管理',
-      icon: Icons.savings_outlined,
-      accent: XpAccent.budget,
-      onTap: () => _push(const BudgetHomePage()),
-    ),
-    XpFeatureItem(
-      title: '业务记录',
-      icon: Icons.handshake_outlined,
-      accent: XpAccent.business,
-      onTap: () => _push(const LedgerManagePage()),
-    ),
-  ];
+    );
+  }
 
   void _push(Widget page) {
     Navigator.of(context).push(XpRoute(builder: (_) => page));

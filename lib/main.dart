@@ -28,6 +28,7 @@ import 'state/instant_open_provider.dart';
 import 'state/keyboard_haptic_provider.dart';
 import 'state/liquid_glass_provider.dart';
 import 'state/location_precision_provider.dart';
+import 'state/page_search_provider.dart';
 import 'state/screen_orientation_provider.dart';
 import 'state/theme_provider.dart';
 import 'state/update_provider.dart';
@@ -79,6 +80,7 @@ Future<void> main() async {
   await AutoCaptureNotifier.init();
   await ActivityPrefs.init();
   await UserProfileNotifier.init();
+  await PageSearchNotifier.init();
 
   // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开**上次使用
   // 的账本**（记录为空或指向已删除账本时才退回最早创建的账本）。
