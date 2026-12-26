@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/theme_provider.dart';
 import '../tokens/design_tokens.dart';
 import 'xp_button.dart';
-import 'xp_date_range_picker.dart';
+import 'xp_date_picker.dart';
 
 /// 统一底部配置弹窗入口。
 ///
@@ -327,8 +327,10 @@ class _XpSheetState extends State<_XpSheet> with TickerProviderStateMixin {
   }
 }
 
-/// 日期选择弹窗：淡入 + 上移（XpMotion），进出场动画与页面转场一致，
-/// 替代裸 showDatePicker（默认对话框转场太弱 + 首帧构建重，观感像没动画）。
+/// 日期选择弹窗：淡入 + 上移（XpMotion），进出场动画与页面转场一致。
+/// 弹窗内容是自研 [XpDatePicker] 的单日模式（中文界面，与范围/月份选择器
+/// 同一套视觉），不再使用 Material 默认 `DatePickerDialog`（默认英文文案、
+/// 样式与项目其余选择器割裂）。
 Future<DateTime?> showXpDatePicker({
   required BuildContext context,
   required DateTime initialDate,
@@ -337,25 +339,30 @@ Future<DateTime?> showXpDatePicker({
   String? helpText,
   String? cancelText,
   String? confirmText,
-  DatePickerEntryMode initialEntryMode = DatePickerEntryMode.calendar,
-}) {
-  return showGeneralDialog<DateTime>(
+}) async {
+  final first = DateTime(firstDate.year, firstDate.month, firstDate.day);
+  final last = DateTime(lastDate.year, lastDate.month, lastDate.day);
+  var initial = DateTime(initialDate.year, initialDate.month, initialDate.day);
+  if (initial.isBefore(first)) initial = first;
+  if (initial.isAfter(last)) initial = last;
+  final range = await showGeneralDialog<DateTimeRange>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black54,
     transitionDuration: XpMotion.container,
     transitionBuilder: _xpDialogTransition,
-    pageBuilder: (ctx, _, __) => DatePickerDialog(
-      initialDate: initialDate,
-      firstDate: firstDate,
-      lastDate: lastDate,
+    pageBuilder: (ctx, _, __) => XpDatePicker(
+      firstDate: first,
+      lastDate: last,
+      initialDate: initial,
+      singleDay: true,
       helpText: helpText,
+      saveText: confirmText,
       cancelText: cancelText,
-      confirmText: confirmText,
-      initialEntryMode: initialEntryMode,
     ),
   );
+  return range?.start;
 }
 
 /// 日期范围选择弹窗（统计/趋势/首页自定义范围用），进出场动画同上。
@@ -376,7 +383,7 @@ Future<DateTimeRange?> showXpDateRangePicker({
     barrierColor: Colors.black54,
     transitionDuration: XpMotion.container,
     transitionBuilder: _xpDialogTransition,
-    pageBuilder: (ctx, _, __) => XpDateRangePicker(
+    pageBuilder: (ctx, _, __) => XpDatePicker(
       firstDate: firstDate,
       lastDate: lastDate,
       initialDateRange:
