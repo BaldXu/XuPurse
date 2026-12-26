@@ -108,6 +108,9 @@ class Tags extends Table {
   TextColumn get name => text()();
   TextColumn get color => text().nullable()();
   TextColumn get groupId => text().nullable()();
+
+  /// 自定义图片引用（`custom:<id>`，图片存全局库、不随备份导出）。
+  TextColumn get icon => text().nullable()();
   TextColumn get preferCurrency => text().nullable()();
   IntColumn get sort => integer().withDefault(const Constant(0))();
   IntColumn get createdAt => integer()();

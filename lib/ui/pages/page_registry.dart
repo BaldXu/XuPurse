@@ -43,6 +43,7 @@ import 'report/total_report_page.dart';
 import 'restore_page.dart';
 import 'search_page.dart';
 import 'tag_manage_page.dart';
+import 'tag_category_manage_page.dart';
 import 'theme_settings_page.dart';
 import 'trend_page.dart';
 import 'user_profile_page.dart';
@@ -207,6 +208,15 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 3,
     keywords: const ['bqgl', '标签', 'tags'],
     buildPage: () => const TagManagePage(),
+  ),
+  XpPageEntry(
+    id: 'tag-categories',
+    title: '标签分类',
+    icon: Icons.folder_outlined,
+    accent: XpAccent.tag,
+    group: XpPageGroup.feature,
+    keywords: const ['bqfl', '标签分类', 'tag categories'],
+    buildPage: () => const TagCategoryManagePage(),
   ),
   XpPageEntry(
     id: 'auto-capture',
@@ -720,6 +730,8 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'BudgetEditPage': '预算编辑表单，需要预算数据与请求类型',
   'CategoryIconPickerPage': '图标选择器，需要选中值与配色上下文',
   'CategoryIconCropPage': '图标裁剪页，需要已选图片字节',
+  'TagDetailPage': '需要已有标签（tagId）上下文',
+  'TagFormPage': '标签新增/编辑整页表单，需要可选标签上下文',
   // 预览 / 中间页 / 内部页。
   'AllFeaturesPage': '「更多功能」中间页，需要入口列表',
   'AiAnalysisPreviewPage': 'AI 发送内容预览，需要分析数据',

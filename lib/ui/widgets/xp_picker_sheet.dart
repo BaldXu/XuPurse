@@ -7,6 +7,7 @@ import '../../domain/services/currency_service.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'tag_avatar.dart';
 import 'xp_hidden_amount.dart';
 import 'xp_param_row.dart';
 import 'xp_sheet.dart';
@@ -481,7 +482,7 @@ class _CategoryAvatar extends StatelessWidget {
   }
 }
 
-/// 标签头像（按标签色着色）。
+/// 标签头像（自定义图片优先，否则标签色 + 图标）。
 class _TagAvatar extends StatelessWidget {
   const _TagAvatar({required this.tag});
 
@@ -489,12 +490,6 @@ class _TagAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = hexToColor(tag.color);
-    return CircleAvatar(
-      radius: 18,
-      backgroundColor: color.withValues(alpha: 0.15),
-      foregroundColor: color,
-      child: const AppIcon(icon: Icons.label_outline, size: 20),
-    );
+    return TagAvatar(icon: tag.icon, color: tag.color, size: 36);
   }
 }

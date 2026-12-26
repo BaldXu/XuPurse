@@ -171,10 +171,13 @@ class _CategoryIconPickerPageState
   }) async {
     final icon = customIconRef(custom.id);
     final categories = ref.read(categoriesProvider).valueOrNull ?? const [];
+    final tags = ref.read(tagsProvider).valueOrNull ?? const [];
     final inUse =
-        widget.selected == icon || categories.any((c) => c.icon == icon);
+        widget.selected == icon ||
+        categories.any((c) => c.icon == icon) ||
+        tags.any((t) => t.icon == icon);
     if (inUse) {
-      showXpSnack(context, '有分类正在使用这个图标，先更换后再删除', error: true);
+      showXpSnack(context, '有分类或标签正在使用这个图标，先更换后再删除', error: true);
       return;
     }
     final ok = await confirmXpDialog(

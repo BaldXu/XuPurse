@@ -64,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -246,6 +246,15 @@ WHERE NOT EXISTS (
         final existing = {for (final row in columns) row.read<String>('name')};
         if (existing.isNotEmpty && !existing.contains('near_threshold')) {
           await m.addColumn(budgetPlans, budgetPlans.nearThreshold);
+        }
+      }
+      if (from < 16) {
+        // v16：标签自定义图片引用（`custom:<id>`；图片本体在全局库，不随备份）。
+        // 先查列防重复（与 v5/v8/v10 同一个坑）。
+        final columns = await customSelect('PRAGMA table_info(tags)').get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (!existing.contains('icon')) {
+          await m.addColumn(tags, tags.icon);
         }
       }
     },

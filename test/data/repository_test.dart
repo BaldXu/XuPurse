@@ -367,6 +367,139 @@ void main() {
     });
   });
 
+  group('TagRepository', () {
+    Future<String> insertTag(String id, String name, {String? groupId}) async {
+      await tags.insert(
+        TagsCompanion.insert(
+          id: id,
+          name: name,
+          groupId: Value(groupId),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      return id;
+    }
+
+    Future<String> insertTagGroup(String id, String name) async {
+      await tags.insertGroup(
+        TagGroupsCompanion.insert(id: id, name: name, createdAt: now),
+      );
+      return id;
+    }
+
+    test('delete 标签同步清理 bill_tags，账单保留', () async {
+      final catId = await insertCategory('标签测试分类', BillType.expense);
+      final accountId = await insertAccount(name: '标签测试账户');
+      final billId = await insertBill(
+        type: BillType.expense,
+        categoryId: catId,
+        amount: 1000,
+        accountId: accountId,
+        time: now,
+      );
+      await insertTag('tag-1', '旅行');
+      await bills.setBillTags(billId, ['tag-1']);
+
+      await tags.delete('tag-1');
+
+      expect(await bills.tagIdsOf(billId), isEmpty);
+      expect(await bills.getById(billId), isNotNull);
+      expect(await tags.getById('tag-1'), isNull);
+    });
+
+    test('deleteGroup 将分类下标签归入未分类，不删除标签', () async {
+      await insertTagGroup('g-1', '手游');
+      await insertTag('tag-1', '碧蓝航线', groupId: 'g-1');
+      await insertTag('tag-2', '其他');
+
+      await tags.deleteGroup('g-1');
+
+      expect((await tags.getById('tag-1'))?.groupId, isNull);
+      expect((await tags.getById('tag-2'))?.groupId, isNull);
+      expect(await tags.watchGroups().first, isEmpty);
+    });
+
+    test('watchStats：次数含全部关联账单，收支按净额/排除口径', () async {
+      final expCat = await insertCategory('统计支出', BillType.expense);
+      final incCat = await insertCategory('统计收入', BillType.income);
+      final accountId = await insertAccount(name: '统计账户');
+
+      Future<void> insertBillWith({
+        required String id,
+        required BillType type,
+        required String categoryId,
+        required int amount,
+        String? extra,
+      }) async {
+        await bills.insert(
+          BillsCompanion.insert(
+            id: id,
+            type: type.name,
+            categoryId: categoryId,
+            amount: amount,
+            accountId: Value(accountId),
+            time: now,
+            extra: Value(extra),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
+
+      await insertBillWith(
+        id: 'b-exp',
+        type: BillType.expense,
+        categoryId: expCat,
+        amount: 10000,
+      );
+      await insertBillWith(
+        id: 'b-inc',
+        type: BillType.income,
+        categoryId: incCat,
+        amount: 5000,
+      );
+      // 不计入收支：只计入使用次数，不计入金额。
+      await insertBillWith(
+        id: 'b-excluded',
+        type: BillType.expense,
+        categoryId: expCat,
+        amount: 8000,
+        extra: '{"excludeFromStats":true}',
+      );
+      // 转账：只计入使用次数，不计入收支。
+      await insertBillWith(
+        id: 'b-transfer',
+        type: BillType.transfer,
+        categoryId: expCat,
+        amount: 2000,
+      );
+      // 退款 2000 冲减支出净额。
+      await db
+          .into(db.refunds)
+          .insert(
+            RefundsCompanion.insert(
+              id: 'r-1',
+              billId: 'b-exp',
+              amount: 2000,
+              time: now,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await insertTag('tag-1', '统计标签');
+      for (final id in ['b-exp', 'b-inc', 'b-excluded', 'b-transfer']) {
+        await bills.setBillTags(id, ['tag-1']);
+      }
+
+      final stat = (await tags.watchStats().first)['tag-1'];
+      expect(stat, isNotNull);
+      expect(stat!.count, 4);
+      expect(stat.expense, 8000);
+      expect(stat.income, 5000);
+    });
+  });
+
   group('SnapshotRepository', () {
     test('insert / latestByAccount / listByAccount', () async {
       final accId = await insertAccount(name: '快照账户');

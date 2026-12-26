@@ -1985,6 +1985,15 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _preferCurrencyMeta = const VerificationMeta(
     'preferCurrency',
   );
@@ -2034,6 +2043,7 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
     name,
     color,
     groupId,
+    icon,
     preferCurrency,
     sort,
     createdAt,
@@ -2074,6 +2084,12 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
       context.handle(
         _groupIdMeta,
         groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
       );
     }
     if (data.containsKey('prefer_currency')) {
@@ -2132,6 +2148,10 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
         DriftSqlType.string,
         data['${effectivePrefix}group_id'],
       ),
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      ),
       preferCurrency: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}prefer_currency'],
@@ -2162,6 +2182,9 @@ class Tag extends DataClass implements Insertable<Tag> {
   final String name;
   final String? color;
   final String? groupId;
+
+  /// 自定义图片引用（`custom:<id>`，图片存全局库、不随备份导出）。
+  final String? icon;
   final String? preferCurrency;
   final int sort;
   final int createdAt;
@@ -2171,6 +2194,7 @@ class Tag extends DataClass implements Insertable<Tag> {
     required this.name,
     this.color,
     this.groupId,
+    this.icon,
     this.preferCurrency,
     required this.sort,
     required this.createdAt,
@@ -2186,6 +2210,9 @@ class Tag extends DataClass implements Insertable<Tag> {
     }
     if (!nullToAbsent || groupId != null) {
       map['group_id'] = Variable<String>(groupId);
+    }
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
     }
     if (!nullToAbsent || preferCurrency != null) {
       map['prefer_currency'] = Variable<String>(preferCurrency);
@@ -2206,6 +2233,7 @@ class Tag extends DataClass implements Insertable<Tag> {
       groupId: groupId == null && nullToAbsent
           ? const Value.absent()
           : Value(groupId),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
       preferCurrency: preferCurrency == null && nullToAbsent
           ? const Value.absent()
           : Value(preferCurrency),
@@ -2225,6 +2253,7 @@ class Tag extends DataClass implements Insertable<Tag> {
       name: serializer.fromJson<String>(json['name']),
       color: serializer.fromJson<String?>(json['color']),
       groupId: serializer.fromJson<String?>(json['groupId']),
+      icon: serializer.fromJson<String?>(json['icon']),
       preferCurrency: serializer.fromJson<String?>(json['preferCurrency']),
       sort: serializer.fromJson<int>(json['sort']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -2239,6 +2268,7 @@ class Tag extends DataClass implements Insertable<Tag> {
       'name': serializer.toJson<String>(name),
       'color': serializer.toJson<String?>(color),
       'groupId': serializer.toJson<String?>(groupId),
+      'icon': serializer.toJson<String?>(icon),
       'preferCurrency': serializer.toJson<String?>(preferCurrency),
       'sort': serializer.toJson<int>(sort),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -2251,6 +2281,7 @@ class Tag extends DataClass implements Insertable<Tag> {
     String? name,
     Value<String?> color = const Value.absent(),
     Value<String?> groupId = const Value.absent(),
+    Value<String?> icon = const Value.absent(),
     Value<String?> preferCurrency = const Value.absent(),
     int? sort,
     int? createdAt,
@@ -2260,6 +2291,7 @@ class Tag extends DataClass implements Insertable<Tag> {
     name: name ?? this.name,
     color: color.present ? color.value : this.color,
     groupId: groupId.present ? groupId.value : this.groupId,
+    icon: icon.present ? icon.value : this.icon,
     preferCurrency: preferCurrency.present
         ? preferCurrency.value
         : this.preferCurrency,
@@ -2273,6 +2305,7 @@ class Tag extends DataClass implements Insertable<Tag> {
       name: data.name.present ? data.name.value : this.name,
       color: data.color.present ? data.color.value : this.color,
       groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      icon: data.icon.present ? data.icon.value : this.icon,
       preferCurrency: data.preferCurrency.present
           ? data.preferCurrency.value
           : this.preferCurrency,
@@ -2289,6 +2322,7 @@ class Tag extends DataClass implements Insertable<Tag> {
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('groupId: $groupId, ')
+          ..write('icon: $icon, ')
           ..write('preferCurrency: $preferCurrency, ')
           ..write('sort: $sort, ')
           ..write('createdAt: $createdAt, ')
@@ -2303,6 +2337,7 @@ class Tag extends DataClass implements Insertable<Tag> {
     name,
     color,
     groupId,
+    icon,
     preferCurrency,
     sort,
     createdAt,
@@ -2316,6 +2351,7 @@ class Tag extends DataClass implements Insertable<Tag> {
           other.name == this.name &&
           other.color == this.color &&
           other.groupId == this.groupId &&
+          other.icon == this.icon &&
           other.preferCurrency == this.preferCurrency &&
           other.sort == this.sort &&
           other.createdAt == this.createdAt &&
@@ -2327,6 +2363,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
   final Value<String> name;
   final Value<String?> color;
   final Value<String?> groupId;
+  final Value<String?> icon;
   final Value<String?> preferCurrency;
   final Value<int> sort;
   final Value<int> createdAt;
@@ -2337,6 +2374,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     this.name = const Value.absent(),
     this.color = const Value.absent(),
     this.groupId = const Value.absent(),
+    this.icon = const Value.absent(),
     this.preferCurrency = const Value.absent(),
     this.sort = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -2348,6 +2386,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     required String name,
     this.color = const Value.absent(),
     this.groupId = const Value.absent(),
+    this.icon = const Value.absent(),
     this.preferCurrency = const Value.absent(),
     this.sort = const Value.absent(),
     required int createdAt,
@@ -2362,6 +2401,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     Expression<String>? name,
     Expression<String>? color,
     Expression<String>? groupId,
+    Expression<String>? icon,
     Expression<String>? preferCurrency,
     Expression<int>? sort,
     Expression<int>? createdAt,
@@ -2373,6 +2413,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
       if (name != null) 'name': name,
       if (color != null) 'color': color,
       if (groupId != null) 'group_id': groupId,
+      if (icon != null) 'icon': icon,
       if (preferCurrency != null) 'prefer_currency': preferCurrency,
       if (sort != null) 'sort': sort,
       if (createdAt != null) 'created_at': createdAt,
@@ -2386,6 +2427,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     Value<String>? name,
     Value<String?>? color,
     Value<String?>? groupId,
+    Value<String?>? icon,
     Value<String?>? preferCurrency,
     Value<int>? sort,
     Value<int>? createdAt,
@@ -2397,6 +2439,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
       name: name ?? this.name,
       color: color ?? this.color,
       groupId: groupId ?? this.groupId,
+      icon: icon ?? this.icon,
       preferCurrency: preferCurrency ?? this.preferCurrency,
       sort: sort ?? this.sort,
       createdAt: createdAt ?? this.createdAt,
@@ -2419,6 +2462,9 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     }
     if (groupId.present) {
       map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
     }
     if (preferCurrency.present) {
       map['prefer_currency'] = Variable<String>(preferCurrency.value);
@@ -2445,6 +2491,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('groupId: $groupId, ')
+          ..write('icon: $icon, ')
           ..write('preferCurrency: $preferCurrency, ')
           ..write('sort: $sort, ')
           ..write('createdAt: $createdAt, ')
@@ -21314,6 +21361,7 @@ typedef $$TagsTableCreateCompanionBuilder =
       required String name,
       Value<String?> color,
       Value<String?> groupId,
+      Value<String?> icon,
       Value<String?> preferCurrency,
       Value<int> sort,
       required int createdAt,
@@ -21326,6 +21374,7 @@ typedef $$TagsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> color,
       Value<String?> groupId,
+      Value<String?> icon,
       Value<String?> preferCurrency,
       Value<int> sort,
       Value<int> createdAt,
@@ -21358,6 +21407,11 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
 
   ColumnFilters<String> get groupId => $composableBuilder(
     column: $table.groupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -21410,6 +21464,11 @@ class $$TagsTableOrderingComposer extends Composer<_$AppDatabase, $TagsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get preferCurrency => $composableBuilder(
     column: $table.preferCurrency,
     builder: (column) => ColumnOrderings(column),
@@ -21451,6 +21510,9 @@ class $$TagsTableAnnotationComposer
 
   GeneratedColumn<String> get groupId =>
       $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
 
   GeneratedColumn<String> get preferCurrency => $composableBuilder(
     column: $table.preferCurrency,
@@ -21499,6 +21561,7 @@ class $$TagsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> color = const Value.absent(),
                 Value<String?> groupId = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
                 Value<String?> preferCurrency = const Value.absent(),
                 Value<int> sort = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -21509,6 +21572,7 @@ class $$TagsTableTableManager
                 name: name,
                 color: color,
                 groupId: groupId,
+                icon: icon,
                 preferCurrency: preferCurrency,
                 sort: sort,
                 createdAt: createdAt,
@@ -21521,6 +21585,7 @@ class $$TagsTableTableManager
                 required String name,
                 Value<String?> color = const Value.absent(),
                 Value<String?> groupId = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
                 Value<String?> preferCurrency = const Value.absent(),
                 Value<int> sort = const Value.absent(),
                 required int createdAt,
@@ -21531,6 +21596,7 @@ class $$TagsTableTableManager
                 name: name,
                 color: color,
                 groupId: groupId,
+                icon: icon,
                 preferCurrency: preferCurrency,
                 sort: sort,
                 createdAt: createdAt,

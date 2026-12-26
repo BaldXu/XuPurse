@@ -397,6 +397,22 @@ final tagsProvider = StreamProvider<List<Tag>>((ref) {
   return ref.watch(tagRepoProvider).watchAll();
 });
 
+/// 标签分类流（tag_groups）
+final tagGroupsProvider = StreamProvider<List<TagGroup>>((ref) {
+  return ref.watch(tagRepoProvider).watchGroups();
+});
+
+/// 全部标签的汇总统计（使用次数 / 累计收入 / 累计支出，全历史）
+final tagStatsProvider = StreamProvider<Map<String, TagStat>>((ref) {
+  return ref.watch(tagRepoProvider).watchStats();
+});
+
+/// 单个标签关联的账单点（标签详情页用，push 页面级 autoDispose）
+final tagBillPointsProvider = StreamProvider.autoDispose
+    .family<List<TagBillPoint>, String>((ref, tagId) {
+      return ref.watch(tagRepoProvider).watchBillPoints(tagId);
+    });
+
 /// 总资产历史趋势（全部有效快照，时间升序，响应式）
 final snapshotsProvider = StreamProvider<List<BalanceSnapshot>>((ref) {
   return ref.watch(snapshotRepoProvider).watchAll();
