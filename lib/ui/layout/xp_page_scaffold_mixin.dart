@@ -7,6 +7,7 @@ import '../layout/breakpoints.dart';
 import '../liquid_glass/glass_capture_host.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/xp_frosted_bar.dart';
+import '../widgets/xp_route_snapshot.dart';
 import '../widgets/xp_skeleton.dart';
 
 /// 页面壳 mixin:统一 Scaffold + AppBar + 宽屏限宽居中。
@@ -276,23 +277,27 @@ mixin XpPageScaffold<T extends StatefulWidget> on State<T> {
           );
         }
         final bar = appBar;
-        return Scaffold(
-          extendBodyBehindAppBar: frosted,
-          appBar: bar == null
-              ? null
-              : XpRouteBar(
-                  child: frosted
-                      ? XpFrostedShell(
-                          glass: glassBar ? glassCfg : null,
-                          capture: glassBar ? _appBarCapture : null,
-                          child: bar,
-                        )
-                      : bar,
-                ),
-          floatingActionButton: floatingActionButton,
-          bottomNavigationBar: bottomNavigationBar,
-          resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-          body: content,
+        // 本页被新页盖住 / 返回的转场期间整页冻结成快照（含标题栏），
+        // 转场里不再跑玻璃层，返回到本页时复用同一张快照，动画结束恢复 live。
+        return XpRouteSnapshot(
+          child: Scaffold(
+            extendBodyBehindAppBar: frosted,
+            appBar: bar == null
+                ? null
+                : XpRouteBar(
+                    child: frosted
+                        ? XpFrostedShell(
+                            glass: glassBar ? glassCfg : null,
+                            capture: glassBar ? _appBarCapture : null,
+                            child: bar,
+                          )
+                        : bar,
+                  ),
+            floatingActionButton: floatingActionButton,
+            bottomNavigationBar: bottomNavigationBar,
+            resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+            body: content,
+          ),
         );
       },
     );

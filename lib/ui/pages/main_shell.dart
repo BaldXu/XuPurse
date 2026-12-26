@@ -16,6 +16,7 @@ import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_fab.dart';
 import '../widgets/xp_frosted_bar.dart';
+import '../widgets/xp_route_snapshot.dart';
 import '../widgets/xp_status_pill.dart';
 import 'accounts_page.dart';
 import 'bookkeeping_page.dart';
@@ -314,17 +315,21 @@ class MainShellState extends ConsumerState<MainShell>
       activityUnreadCountProvider.select((count) => count > 0),
     );
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= kWideBreakpoint;
-        return wide
-            ? _buildWide(showDot: hasUnread)
-            : _buildNarrow(
-                navStyle: navStyle,
-                classicFrosted: classicFrosted,
-                showDot: hasUnread,
-              );
-      },
+    // 被二级页盖住 / 返回的转场期间整页冻结成快照（含标题栏、悬浮玻璃
+    // 导航栏），避免转场里玻璃层采不到背景变成透明；返回动画结束恢复 live。
+    return XpRouteSnapshot(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= kWideBreakpoint;
+          return wide
+              ? _buildWide(showDot: hasUnread)
+              : _buildNarrow(
+                  navStyle: navStyle,
+                  classicFrosted: classicFrosted,
+                  showDot: hasUnread,
+                );
+        },
+      ),
     );
   }
 }

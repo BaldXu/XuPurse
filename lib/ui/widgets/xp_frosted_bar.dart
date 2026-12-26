@@ -38,31 +38,31 @@ class XpFrostedContainer extends StatelessWidget {
     );
     // 页面转场（整页缩放/位移）期间不建 BackdropFilter。
     //
-    // 转场时整棵路由被 Transform 包裹，滤镜的背板不再只是「栏后一条」；
-    // 一旦页面上还有逐帧合成的玻璃层（液态玻璃底栏的 GlassCaptureHost 会在
-    // 合成阶段 toImageSync 把这一帧提前拍平），BackdropFilter(BlendMode.src)
-    // 就会把整页替换成模糊副本——表现为二级页返回一级页时整屏闪一下
-    // （2026-12-07 真机抓帧定位：液态玻璃底栏 + 磨砂标题栏同时开才复现）。
-    // 转场只有 400ms，且磨砂栏下基本是页面底色，这期间退化成纯半透明白
-    // 肉眼无差，转场结束立刻挂回模糊。
+    // 只看「本页进场」的 animation，不看 secondaryAnimation（本页被盖住 /
+    // 返回）：被盖住/返回时本页已由 XpRouteSnapshot 冻成整页快照，快照捕获
+    // 那一帧要拍的是带磨砂的真实外观——若按 secondaryAnimation 换成实底，
+    // 快照里的标题栏就只剩页面底色，看起来就是「标题栏背景消失」。
+    // 只有新页刚进场、整页处在 OpacityLayer 里采不到背景的那一段才兜底，
+    // 且兜底色 = 白色磨砂 α 叠在页面底色上，与静止外观一致，不丢栏。
     final route = ModalRoute.of(context);
     final animation = route?.animation;
-    final secondaryAnimation = route?.secondaryAnimation;
+    if (animation == null) {
+      return ClipRect(child: _blurred(surface));
+    }
+    final fallback = ColoredBox(
+      color: Color.alphaBlend(
+        Colors.white.withValues(alpha: alpha),
+        Theme.of(context).scaffoldBackgroundColor,
+      ),
+      child: child,
+    );
     return ClipRect(
-      child: animation == null
-          ? _blurred(surface)
-          : AnimatedBuilder(
-              animation: secondaryAnimation == null
-                  ? animation
-                  : Listenable.merge([animation, secondaryAnimation]),
-              child: surface,
-              builder: (context, child) {
-                final busy =
-                    animation.isAnimating ||
-                    (secondaryAnimation?.isAnimating ?? false);
-                return busy ? child! : _blurred(child!);
-              },
-            ),
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          return animation.isAnimating ? fallback : _blurred(surface);
+        },
+      ),
     );
   }
 
@@ -107,18 +107,9 @@ class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
         Positioned.fill(
           child: glassConfig == null
               ? const XpFrostedContainer()
-              : captureController != null
-              ? CustomPaint(
-                  painter: _AppBarGlassPainter(
-                    config: glassConfig,
-                    capture: captureController,
-                    topInset: MediaQuery.paddingOf(context).top,
-                  ),
-                )
-              : LiquidGlassSurface(
+              : _AppBarGlassFill(
                   config: glassConfig,
-                  shape: const RoundedRectangleBorder(),
-                  minTint: 0,
+                  capture: captureController,
                 ),
         ),
 
@@ -141,27 +132,93 @@ class XpFrostedShell extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// 顶部标题栏的玻璃面：有捕获帧时走着色器（带边缘折射），否则液态玻璃表面。
+///
+/// 新页进场期间（本页 animation 在播、还没有捕获帧或整页在 OpacityLayer
+/// 里采不到背景）用接近静止外观的叠色兜底，避免标题栏在转场中变成透明；
+/// 被盖住 / 返回时本页走 XpRouteSnapshot 整页快照，这里照常画真实玻璃。
+class _AppBarGlassFill extends StatelessWidget {
+  const _AppBarGlassFill({required this.config, required this.capture});
+
+  final GlassConfig config;
+  final GlassCaptureController? capture;
+
+  @override
+  Widget build(BuildContext context) {
+    final captureController = capture;
+    final fallbackColor = Color.alphaBlend(
+      Colors.white.withValues(
+        alpha: (config.tint + 0.06).clamp(0.0, 1.0).toDouble(),
+      ),
+      Theme.of(context).scaffoldBackgroundColor,
+    );
+    final fallback = ColoredBox(color: fallbackColor);
+    // 同 XpFrostedContainer：只看本页进场的 animation；被盖住/返回时本页
+    // 走整页快照，捕获时要画真实玻璃（用上一帧捕获帧），不能换成实底。
+    final route = ModalRoute.of(context);
+    final animation = route?.animation;
+
+    Widget surface(bool busy) {
+      if (captureController != null) {
+        return CustomPaint(
+          painter: _AppBarGlassPainter(
+            config: config,
+            capture: captureController,
+            topInset: MediaQuery.paddingOf(context).top,
+            busy: busy,
+            fallbackColor: fallbackColor,
+          ),
+        );
+      }
+      if (busy) return fallback;
+      return LiquidGlassSurface(
+        config: config,
+        shape: const RoundedRectangleBorder(),
+        minTint: 0,
+      );
+    }
+
+    if (animation == null) return surface(false);
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) => surface(animation.isAnimating),
+    );
+  }
+}
+
 /// 标题栏玻璃：采样捕获到的「栏后一条」，做和底栏一致的边缘折射/色散/高光。
 class _AppBarGlassPainter extends CustomPainter {
   _AppBarGlassPainter({
     required this.config,
     required this.capture,
     required this.topInset,
+    this.busy = false,
+    required this.fallbackColor,
   }) : super(repaint: capture.revision);
 
   final GlassConfig config;
   final GlassCaptureController capture;
   final double topInset;
 
+  /// 本页进场动画进行中：不使用捕获帧，画叠色兜底。
+  final bool busy;
+
+  /// 转场 / 无捕获帧时的兜底颜色。
+  final Color fallbackColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     final image = capture.image;
     final pageSize = capture.size;
-    if (image == null || pageSize.isEmpty) {
+    // 进场期间（或首帧捕获尚未发布）没有可用玻璃帧：画叠色兜底；
+    // 直接 return 会让整条标题栏变成透明。
+    if (busy || image == null || pageSize.isEmpty) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = fallbackColor);
       return;
     }
     final program = GlassProgram.program;
     if (program == null) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = fallbackColor);
       return;
     }
     final shader = program.fragmentShader();
@@ -205,5 +262,8 @@ class _AppBarGlassPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AppBarGlassPainter oldDelegate) =>
-      oldDelegate.capture != capture || oldDelegate.config != config;
+      oldDelegate.capture != capture ||
+      oldDelegate.config != config ||
+      oldDelegate.busy != busy ||
+      oldDelegate.fallbackColor != fallbackColor;
 }
