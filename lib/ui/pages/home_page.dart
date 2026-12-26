@@ -16,6 +16,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_filter_button.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_sheet.dart';
@@ -652,7 +653,6 @@ class _FilterBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(homeTypeFilterProvider);
     final custom = ref.watch(homeCustomRangeProvider);
-    final colorScheme = Theme.of(context).colorScheme;
 
     String rangeLabel;
     if (custom == null) {
@@ -700,22 +700,10 @@ class _FilterBar extends ConsumerWidget {
           const SizedBox(width: XpSpacing.s),
           // 日期范围按钮（ Flexible 防长文案在窄屏溢出）
           Flexible(
-            child: ActionChip(
-              avatar: AppIcon(
-                icon: Icons.date_range_outlined,
-                size: 18,
-                color: custom != null ? colorScheme.onPrimary : null,
-              ),
-              label: Text(
-                rangeLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              backgroundColor: custom != null ? colorScheme.primary : null,
-              labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: custom != null ? colorScheme.onPrimary : null,
-              ),
-              visualDensity: VisualDensity.compact,
+            child: XpFilterButton(
+              icon: Icons.date_range_outlined,
+              label: rangeLabel,
+              selected: custom != null,
               onPressed: custom != null
                   ? () => showXpDialog<void>(
                       context: context,

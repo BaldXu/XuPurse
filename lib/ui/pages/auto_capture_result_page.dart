@@ -714,7 +714,11 @@ class _SourceChip extends StatelessWidget {
         if (name != null)
           AppIcon(name: name, size: 16)
         else
-          Icon(Icons.auto_mode, size: 15, color: scheme.onSurfaceVariant),
+          Icon(
+            Icons.document_scanner_outlined,
+            size: 15,
+            color: scheme.onSurfaceVariant,
+          ),
         const SizedBox(width: 4),
         Text(
           label,

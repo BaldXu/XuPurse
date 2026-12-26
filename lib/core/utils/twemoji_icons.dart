@@ -129,6 +129,14 @@ const Map<String, String> twemojiIconRegistry = {
   'open_file_folder': tw.Twemoji.open_file_folder,
   'artist_palette': tw.Twemoji.artist_palette,
   'gear': tw.Twemoji.gear,
+  // 导航栏样式：指南针（导航语义）
+  'dock': tw.Twemoji.compass,
+  // 品牌图标库：便当盒（多格 = 一排图标）
+  'apps': tw.Twemoji.bento_box,
+  // 数据范围设置：卡片档案盒（数据集/资料夹）
+  'dataset': tw.Twemoji.card_file_box,
+  // 隐私提示（数据边界 / AI 如何读取我的数据）：带钥匙的锁
+  'privacy_tip': tw.Twemoji.locked_with_key,
   'information': tw.Twemoji.information,
   'triangular_ruler': tw.Twemoji.triangular_ruler,
   'label': tw.Twemoji.label,
@@ -142,8 +150,10 @@ const Map<String, String> twemojiIconRegistry = {
   'inbox_tray': tw.Twemoji.inbox_tray,
   'link': tw.Twemoji.link,
   'calendar': tw.Twemoji.calendar,
+  'view_day': tw.Twemoji.spiral_calendar,
   'spiral_notepad': tw.Twemoji.spiral_notepad,
   'mag': tw.Twemoji.magnifying_glass_tilted_right,
+  'manage_search': tw.Twemoji.magnifying_glass_tilted_left,
   'eye': tw.Twemoji.eye,
   'crescent_moon': tw.Twemoji.crescent_moon,
   'sparkles': tw.Twemoji.sparkles,
@@ -184,9 +194,9 @@ const Map<String, String> twemojiIconRegistry = {
   // 记录位置：红色圆头图钉
   'place': tw.Twemoji.round_pushpin,
 
-  // 自动记账（2026-12-11 补登记：入口图标与页内能力状态行）
-  // 自动记账：机器人脸（与 AI 的 robot 区分开）
-  'auto_mode': tw.Twemoji.robot_face,
+  // 自动记账（2026-12-26 改图标：截屏/OCR 识别账单；robot 与 robot_face 是同一张脸，
+  // 旧映射会让「自动记账」和「配置AI有什么用？」显示同一个图标）
+  'document_scanner': tw.Twemoji.page_with_curl,
   // 无障碍权限：通用无障碍标志（蓝底轮椅）
   'accessibility': tw.Twemoji.wheelchair_symbol,
   // 服务状态：卫星天线 = 信号/连接
@@ -271,10 +281,14 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.date_range_outlined: 'calendar',
   Icons.today: 'calendar',
   Icons.event: 'calendar',
+  Icons.view_day: 'view_day',
+  Icons.view_day_outlined: 'view_day',
   Icons.history: 'spiral_notepad',
 
   // 搜索 / 显示 / 外观
   Icons.search: 'mag',
+  Icons.manage_search: 'manage_search',
+  Icons.manage_search_outlined: 'manage_search',
   Icons.visibility: 'eye',
   Icons.visibility_outlined: 'eye',
   Icons.visibility_off_outlined: 'eye',
@@ -305,6 +319,13 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.restore: 'restore',
   Icons.sync: 'sync',
   Icons.tune: 'tune',
+  Icons.dock: 'dock',
+  Icons.dock_outlined: 'dock',
+  Icons.apps: 'apps',
+  Icons.dataset: 'dataset',
+  Icons.dataset_outlined: 'dataset',
+  Icons.privacy_tip: 'privacy_tip',
+  Icons.privacy_tip_outlined: 'privacy_tip',
   Icons.shield_outlined: 'shield',
   Icons.help_outline: 'help',
   Icons.swap_vert: 'swap_vert',
@@ -337,9 +358,9 @@ final Map<IconData, String> materialEmojiNames = {
   Icons.call_made: 'north_east',
   Icons.call_received: 'south_west',
 
-  // 自动记账：入口（我的页功能宫格 / 帮助中心）与页面能力状态行（2026-12-11 补登记）
-  Icons.auto_mode: 'auto_mode',
-  Icons.auto_mode_outlined: 'auto_mode',
+  // 自动记账：入口（我的页功能宫格 / 帮助中心）与页面能力状态行（2026-12-26 改图标）
+  Icons.document_scanner: 'document_scanner',
+  Icons.document_scanner_outlined: 'document_scanner',
   Icons.accessibility_new: 'accessibility',
   Icons.sensors: 'sensors',
   Icons.schedule: 'schedule',

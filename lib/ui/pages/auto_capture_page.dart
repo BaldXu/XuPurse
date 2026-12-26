@@ -139,7 +139,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: XpParamRow(
-              leadingIcon: Icons.auto_mode,
+              leadingIcon: Icons.document_scanner_outlined,
               label: '自动记账',
               subtitle: '支付后自动识别，或点状态栏通知手动识别',
               showChevron: false,
@@ -291,9 +291,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                   '自动监听仅限支付宝 / 微信；在美团等其它应用付款时，'
                   '下拉状态栏点「识别」即可截图 OCR，一键识别不限制应用。',
                 ),
-                _bullet(
-                  '页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。',
-                ),
+                _bullet('页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。'),
                 _bullet('支付完成后会自动读取页面文字生成待确认账单；不联网、不上传，也不会在后台截图。'),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
                 _bullet(

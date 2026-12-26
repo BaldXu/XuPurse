@@ -10,10 +10,10 @@ import '../../state/providers.dart';
 import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart' show kExpenseColor, kIncomeColor;
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_filter_button.dart';
 import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
@@ -326,7 +326,6 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -347,12 +346,10 @@ class _FilterBar extends StatelessWidget {
           const SizedBox(height: XpSpacing.s),
           Align(
             alignment: Alignment.centerLeft,
-            child: ActionChip(
-              avatar: const AppIcon(icon: Icons.date_range, size: 16),
-              label: Text(
-                '${_fmtDay(custom!.start)} ~ ${_fmtDay(custom!.end - 86400000)}',
-                style: theme.textTheme.labelSmall,
-              ),
+            child: XpFilterButton(
+              icon: Icons.date_range,
+              label:
+                  '${_fmtDay(custom!.start)} ~ ${_fmtDay(custom!.end - 86400000)}',
               onPressed: onPickCustom,
             ),
           ),

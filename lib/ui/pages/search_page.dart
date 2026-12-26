@@ -16,6 +16,7 @@ import '../widgets/bill_tile.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_filter_button.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_picker_sheet.dart';
@@ -239,15 +240,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        // vertical 6 让 chips/按钮在 44 高内垂直居中（内容区 32）
+        // vertical 4 让 36 高的筛选按钮/chips 在 44 高内上下留白一致
         padding: const EdgeInsets.symmetric(
           horizontal: XpSpacing.l,
-          vertical: 6,
+          vertical: 4,
         ),
         children: [
-          ActionChip(
-            avatar: AppIcon(icon: Icons.filter_alt_outlined, size: 16),
-            label: Text(chips.isEmpty ? '筛选' : '筛选 · ${chips.length}'),
+          XpFilterButton(
+            icon: Icons.filter_alt_outlined,
+            label: chips.isEmpty ? '筛选' : '筛选 · ${chips.length}',
             onPressed: _openFilterSheet,
           ),
           for (final c in chips)
@@ -256,6 +257,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
               child: FilterChip(
                 label: Text(c.label),
                 selected: true,
+                // 与「筛选」按钮同高同圆角（36 / G2 pill）
+                shape: XpShape.smooth(
+                  borderRadius: BorderRadius.circular(XpRadius.pill),
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 // 点击已选条件同样视为移除（onSelected 为必填）
                 onSelected: (_) => c.onDelete(),
                 onDeleted: c.onDelete,
@@ -265,6 +271,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
             Padding(
               padding: const EdgeInsets.only(left: XpSpacing.s),
               child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: () => _applyFilters(const _SearchFilters()),
                 child: const Text('清除'),
               ),
@@ -776,10 +787,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
-        Divider(
-          height: 1,
-          color: xpDividerColor(colorScheme),
-        ),
+        Divider(height: 1, color: xpDividerColor(colorScheme)),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(bottom: XpSpacing.l),
@@ -1000,10 +1008,7 @@ Future<PickerChoice?> _showCategoryPickerSheet({
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
-          Divider(
-            height: 1,
-            color: xpDividerColor(colorScheme),
-          ),
+          Divider(height: 1, color: xpDividerColor(colorScheme)),
           Flexible(
             child: ListView(
               padding: const EdgeInsets.only(bottom: XpSpacing.l),
@@ -1276,8 +1281,7 @@ class _DayGroupCard extends StatelessWidget {
             ),
           ),
           for (var i = 0; i < group.bills.length; i++) ...[
-            if (i > 0)
-              const XpRowDivider(),
+            if (i > 0) const XpRowDivider(),
             BillTile(
               bill: group.bills[i],
               onTap: () => onTapBill(group.bills[i]),
@@ -1429,8 +1433,7 @@ class _AnalysisViewState extends ConsumerState<_AnalysisView> {
         _FocusType.expense => isExpense ? netAmountOf(b, refunds) : 0,
         _FocusType.income => isIncome ? b.amount : 0,
         _FocusType.balance =>
-          (isIncome ? b.amount : 0) -
-              (isExpense ? netAmountOf(b, refunds) : 0),
+          (isIncome ? b.amount : 0) - (isExpense ? netAmountOf(b, refunds) : 0),
       };
       map[key] = (map[key] ?? 0) + delta;
     }

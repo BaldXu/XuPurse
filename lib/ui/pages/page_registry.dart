@@ -221,7 +221,7 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
   XpPageEntry(
     id: 'auto-capture',
     title: '自动记账',
-    icon: Icons.auto_mode,
+    icon: Icons.document_scanner_outlined,
     accent: XpAccent.autoCapture,
     group: XpPageGroup.feature,
     mineOrder: 4,

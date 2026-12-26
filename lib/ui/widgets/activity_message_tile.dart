@@ -37,7 +37,7 @@ class ActivityMessageTile extends StatelessWidget {
     'updateAvailable' => Icons.system_update_alt,
     'importFailed' => Icons.file_download_off_outlined,
     'importSucceeded' => Icons.file_download_done_outlined,
-    'autoCapturePending' => Icons.auto_mode,
+    'autoCapturePending' => Icons.document_scanner_outlined,
     'budgetReminder' => Icons.savings_outlined,
     _ => switch (entry.category) {
       ActivityCategory.pending => Icons.error_outline,

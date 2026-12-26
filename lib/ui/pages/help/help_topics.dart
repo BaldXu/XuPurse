@@ -65,7 +65,7 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
   // 自动记账：2026-12-11 起 release 包也开放入口，说明页跟功能一起展示。
   HelpTopic(
     id: 'auto-capture',
-    icon: Icons.auto_mode,
+    icon: Icons.document_scanner_outlined,
     accent: XpAccent.autoCapture,
     title: '自动记账说明',
     subtitle: '支持范围、付款账户如何匹配、隐私边界',

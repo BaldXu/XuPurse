@@ -174,7 +174,11 @@ class AutoCaptureTodoCard extends StatelessWidget {
       child: Center(
         child: name != null
             ? AppIcon(name: name, size: 22)
-            : Icon(Icons.auto_mode, size: 20, color: scheme.primary),
+            : Icon(
+                Icons.document_scanner_outlined,
+                size: 20,
+                color: scheme.primary,
+              ),
       ),
     );
   }
