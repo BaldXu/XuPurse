@@ -13,7 +13,6 @@ import '../data/repositories/bill_location_repository.dart';
 import '../data/repositories/bill_list_repository.dart';
 import '../data/repositories/book_stats_repository.dart';
 import '../data/repositories/ledger_repository.dart';
-import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/report_repository.dart';
 import '../data/repositories/refund_repository.dart';
@@ -63,9 +62,6 @@ final billListRepoProvider = Provider(
 );
 final ledgerRepoProvider = Provider(
   (ref) => LedgerRepository(ref.watch(dbProvider)),
-);
-final budgetRepoProvider = Provider(
-  (ref) => BudgetRepository(ref.watch(dbProvider)),
 );
 final reportRepoProvider = Provider(
   (ref) => ReportRepository(ref.watch(dbProvider)),

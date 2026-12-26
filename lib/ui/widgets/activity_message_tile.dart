@@ -38,6 +38,7 @@ class ActivityMessageTile extends StatelessWidget {
     'importFailed' => Icons.file_download_off_outlined,
     'importSucceeded' => Icons.file_download_done_outlined,
     'autoCapturePending' => Icons.auto_mode,
+    'budgetReminder' => Icons.savings_outlined,
     _ => switch (entry.category) {
       ActivityCategory.pending => Icons.error_outline,
       ActivityCategory.notice => Icons.notifications_none,

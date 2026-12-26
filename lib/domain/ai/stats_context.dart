@@ -1,14 +1,14 @@
 import 'dart:developer' show log;
 
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/enums.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/bill_repository.dart';
-import '../../data/repositories/bill_sql.dart';
+import '../../state/budget_providers.dart';
 import '../../state/providers.dart';
 import '../../domain/services/trend_service.dart';
+import '../budget/budget_period.dart';
 import 'ai_scope.dart';
 
 /// 聊天时自动注入给 AI 的本机统计摘要（仅聚合口径，不含原始账单明细）。
@@ -275,45 +275,28 @@ class AiStatsContext {
     // 8) 预算执行（本月，收支开关）
     if (scope.includeIncomeExpense) {
       try {
-        final db = _read(dbProvider);
-        final budgets = await _read(budgetRepoProvider).getAll();
-        final range = _monthRange(now, 0);
-        final items = <({String name, int amount, int spent})>[];
-        for (final b in budgets) {
-          if (!b.enabled || b.type != BillType.expense.name) continue;
-          final bStart = b.startTime;
-          if (bStart == null) continue;
-          final bEnd = b.endTime ?? bStart + 32 * 24 * 3600 * 1000;
-          if (!(bStart < range.$2 && bEnd > range.$1)) continue;
-          final winStart = bStart > range.$1 ? bStart : range.$1;
-          final winEnd = bEnd < range.$2 ? bEnd : range.$2;
-          final rows = await db
-              .customSelect(
-                // 口径与预算页/统计页一致（支出净额 + 排除「不计入收支」）。
-                // 旧实现手写了带反斜杠的 LIKE 模式，永远匹配不到真 JSON，
-                // 等于没排除——统一走 bill_sql.dart 的常量。
-                'SELECT COALESCE(SUM($kBillNetSql), 0) AS s FROM bills '
-                "WHERE type = 'expense' AND time >= ? AND time < ?"
-                '$kNotExcludedSql'
-                "${b.categoryId != null ? ' AND category_id = ?' : ''}",
-                variables: [
-                  Variable(winStart),
-                  Variable(winEnd),
-                  if (b.categoryId != null) Variable(b.categoryId),
-                ],
-              )
-              .get();
-          final spent = rows.first.data['s'] as int? ?? 0;
-          items.add((name: b.name, amount: b.amount, spent: spent));
-        }
-        if (items.isNotEmpty) {
+        final service = _read(budgetServiceProvider);
+        final view = await service.buildPeriodView(BudgetScope.month, now);
+        if (view != null) {
           buf.writeln('\n### 预算执行（本月）');
-          for (final it in items) {
-            final pct = it.amount <= 0
-                ? 0
-                : (it.spent * 100 / it.amount).round();
+          final pct = view.budget <= 0
+              ? 0
+              : (view.spent * 100 / view.budget).round();
+          buf.writeln(
+            '- 月度总预算：已用 ${_yuan(view.spent)} / '
+            '${_yuan(view.budget)}（$pct%）',
+          );
+          for (final c in view.categories) {
+            final cpct = c.budget <= 0 ? 0 : (c.spent * 100 / c.budget).round();
             buf.writeln(
-              '- ${it.name}：已用 ${_yuan(it.spent)} / ${_yuan(it.amount)}（$pct%）',
+              '- ${catName[c.categoryId] ?? '已删除分类'}：'
+              '已用 ${_yuan(c.spent)} / ${_yuan(c.budget)}（$cpct%）',
+            );
+          }
+          if (view.unallocatedSpent > 0) {
+            buf.writeln(
+              '- 未分配支出：${_yuan(view.unallocatedSpent)}'
+              '（来自没有单独设置预算的分类）',
             );
           }
         }
@@ -415,15 +398,6 @@ class AiStatsContext {
   Future<(int, int)> _sumRange(BillRepository repo, int start, int end) async {
     final s = await repo.summaryInRangeOnce(start, end);
     return (s.expense, s.income);
-  }
-
-  /// 某月 [offsetMonths]（0=本月）的 [start, end) 毫秒区间。
-  (int, int) _monthRange(DateTime now, int offsetMonths) {
-    final m = DateTime(now.year, now.month + offsetMonths);
-    return (
-      m.millisecondsSinceEpoch,
-      DateTime(m.year, m.month + 1).millisecondsSinceEpoch,
-    );
   }
 
   static String _yuan(int fen4) {

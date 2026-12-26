@@ -93,13 +93,14 @@ class CategoryService {
         updates: {_db.bills},
         updateKind: UpdateKind.update,
       );
-      // 3) 预算重定向
+      // 3) 预算重定向（旧 budgets + 月度预算 2.0 的分类分配）
       await _db.customUpdate(
         'UPDATE budgets SET category_id = ? WHERE category_id IN ($placeholders)',
         variables: [Variable(targetCategoryId), ..._vars(sourceIds)],
         updates: {_db.budgets},
         updateKind: UpdateKind.update,
       );
+      await _migrateBudgetAllocations(sourceIds, targetCategoryId, now);
       // 4) 导入映射重定向（保证再次导入同一第三方文件不重建被合并分类）
       await _db.customUpdate(
         "UPDATE import_mappings SET target_id = ? "
@@ -291,6 +292,7 @@ class CategoryService {
         updates: {_db.budgets},
         updateKind: UpdateKind.update,
       );
+      await _migrateBudgetAllocations({categoryId}, targetCategoryId, nowMs());
       await _db.customUpdate(
         'UPDATE recurring_rules SET category_id = ? WHERE category_id = ?',
         variables: [Variable(targetCategoryId), Variable(categoryId)],
@@ -353,6 +355,100 @@ class CategoryService {
       ),
     );
     return id;
+  }
+
+  /// 把分类预算分配从 [sourceIds] 迁移到 [targetCategoryId]。
+  ///
+  /// 同一 owner（默认配置版本 / 特殊月份）下目标分类已存在分配时金额相加，
+  /// 否则新增目标行；最后删除源行。避免合并/删除分类后留下悬空分配。
+  Future<void> _migrateBudgetAllocations(
+    Set<String> sourceIds,
+    String targetCategoryId,
+    int now,
+  ) async {
+    if (sourceIds.isEmpty) return;
+    final placeholders = List.filled(sourceIds.length, '?').join(',');
+    final sourceVars = [for (final id in sourceIds) Variable(id)];
+    final rows = await _db
+        .customSelect(
+          'SELECT id, plan_id, owner_type, owner_id, amount, sort '
+          'FROM budget_allocations WHERE category_id IN ($placeholders)',
+          variables: sourceVars,
+        )
+        .get();
+    if (rows.isEmpty) return;
+
+    final targetRows = await _db
+        .customSelect(
+          'SELECT id, owner_id FROM budget_allocations WHERE category_id = ?',
+          variables: [Variable(targetCategoryId)],
+        )
+        .get();
+    final targetByOwner = <String, String>{
+      for (final r in targetRows)
+        r.data['owner_id'] as String: r.data['id'] as String,
+    };
+
+    final grouped =
+        <String, ({String planId, String ownerType, int amount, int sort})>{};
+    for (final r in rows) {
+      final ownerId = r.data['owner_id'] as String;
+      final amount = r.data['amount'] as int;
+      final sort = r.data['sort'] as int;
+      final prev = grouped[ownerId];
+      grouped[ownerId] = prev == null
+          ? (
+              planId: r.data['plan_id'] as String,
+              ownerType: r.data['owner_type'] as String,
+              amount: amount,
+              sort: sort,
+            )
+          : (
+              planId: prev.planId,
+              ownerType: prev.ownerType,
+              amount: prev.amount + amount,
+              sort: prev.sort < sort ? prev.sort : sort,
+            );
+    }
+
+    for (final entry in grouped.entries) {
+      final existingId = targetByOwner[entry.key];
+      if (existingId != null) {
+        await _db.customUpdate(
+          'UPDATE budget_allocations SET amount = amount + ?, updated_at = ? '
+          'WHERE id = ?',
+          variables: [
+            Variable(entry.value.amount),
+            Variable(now),
+            Variable(existingId),
+          ],
+          updates: {_db.budgetAllocations},
+          updateKind: UpdateKind.update,
+        );
+      } else {
+        await _db
+            .into(_db.budgetAllocations)
+            .insert(
+              BudgetAllocationsCompanion.insert(
+                id: genId(),
+                planId: entry.value.planId,
+                ownerType: entry.value.ownerType,
+                ownerId: entry.key,
+                categoryId: targetCategoryId,
+                amount: entry.value.amount,
+                sort: Value(entry.value.sort),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+    }
+    await _db.customUpdate(
+      'DELETE FROM budget_allocations WHERE category_id IN ($placeholders)',
+      variables: sourceVars,
+      updates: {_db.budgetAllocations},
+      updateKind: UpdateKind.delete,
+    );
   }
 
   /// 收集 [id] 及其全部子分类到 [out]（父分类被合并时子分类自动跟随）。

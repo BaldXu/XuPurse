@@ -19,10 +19,12 @@ import '../domain/activity/activity_message.dart';
 import '../domain/auto_capture/auto_capture_activity.dart';
 import '../domain/auto_capture/auto_capture_models.dart';
 import '../domain/backup/backup_reminder.dart';
+import '../domain/budget/budget_activity.dart';
 import '../domain/recurring/recurring_activity.dart';
 import 'auto_backup_provider.dart';
 import 'auto_capture_provider.dart';
 import 'backup_reminder_provider.dart';
+import 'budget_providers.dart';
 import 'recurring_streams.dart';
 import 'update_provider.dart';
 
@@ -374,6 +376,14 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   final overdue = reminder.enabled
       ? backupOverdueStatus(lastBackupAt: reminder.baseline)
       : null;
+  // 预算提醒：由提醒事件（即将耗尽阈值 / 100% 去重）投影而来，临时免打扰按周期过滤。
+  final budgetCenter = ref.watch(budgetReminderCenterProvider).valueOrNull;
+  final budgetMessages = budgetCenter == null
+      ? const <ActivityMessage>[]
+      : buildBudgetReminderMessages(
+          events: budgetCenter.events,
+          mutes: budgetCenter.mutes,
+        );
 
   final messages = aggregateActivity(
     ActivitySources(
@@ -395,6 +405,7 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
       recurringEvents: buildRecurringMessages(recurring),
       captureEvents: buildAutoCaptureMessages(captureDrafts),
       capturePermissionLostAt: captureEnabled ? permissionLostAt : null,
+      budgetEvents: budgetMessages,
     ),
   );
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../tokens/xp_accents.dart';
 import 'ai_help_page.dart';
 import 'auto_capture_help_page.dart';
+import 'budget_help_page.dart';
 import 'location_help_page.dart';
 
 /// 一条「说明」：说明列表页据此渲染条目，点击进入 [buildPage] 指向的说明页。
@@ -69,6 +70,14 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
     subtitle: '支持范围、付款账户如何匹配、隐私边界',
     // 与「自动记账 → 说明」卡片是同一页面，别另写一份。
     buildPage: () => const AutoCaptureHelpPage(),
+  ),
+  HelpTopic(
+    id: 'budget',
+    icon: Icons.savings_outlined,
+    accent: XpAccent.budget,
+    title: '预算管理说明',
+    subtitle: '月度预算、周/年推算、历史与提醒规则',
+    buildPage: () => const BudgetHelpPage(),
   ),
 ];
 

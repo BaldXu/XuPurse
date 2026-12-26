@@ -109,6 +109,13 @@ class CategoryRepository {
     });
   }
 
-  Future<void> delete(String id) =>
-      (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+  Future<void> delete(String id) async {
+    await _db.transaction(() async {
+      // 分类删除后清理月度预算里的分类分配，避免留下悬空引用。
+      await (_db.delete(
+        _db.budgetAllocations,
+      )..where((t) => t.categoryId.equals(id))).go();
+      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+    });
+  }
 }

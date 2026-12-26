@@ -25,6 +25,7 @@ class ActivitySources {
     this.recurringEvents = const [],
     this.captureEvents = const [],
     this.capturePermissionLostAt,
+    this.budgetEvents = const [],
   });
 
   /// 上次自动/手动定时备份的失败原因（null/空 = 当前没有失败）。
@@ -63,6 +64,9 @@ class ActivitySources {
 
   /// 自动记账待确认候选投影出的消息（来自账本库，确认/取消后自动消失）。
   final List<ActivityMessage> captureEvents;
+
+  /// 预算提醒投影出的消息（来自账本库预算提醒事件 / 免打扰）。
+  final List<ActivityMessage> budgetEvents;
 
   /// 「无障碍权限被关」的发生时间（毫秒）。null = 权限正常（或自动记账没开）。
   ///
@@ -146,6 +150,10 @@ List<ActivityMessage> aggregateActivity(ActivitySources sources) {
   }
 
   for (final message in sources.captureEvents) {
+    byId.putIfAbsent(message.id, () => message);
+  }
+
+  for (final message in sources.budgetEvents) {
     byId.putIfAbsent(message.id, () => message);
   }
 

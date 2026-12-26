@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
+import '../../domain/budget/budget_models.dart';
+import '../../domain/budget/budget_period.dart';
+import '../../state/budget_providers.dart';
 import '../../state/date_header_tap_provider.dart';
 import '../../state/date_header_tint_provider.dart';
 import '../../state/providers.dart';
@@ -18,6 +21,8 @@ import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
+import 'budget/budget_detail_page.dart';
+import 'budget/budget_shared.dart';
 import 'home/home_bill_sections.dart';
 import 'bookkeeping_page.dart';
 import 'search_page.dart';
@@ -442,7 +447,7 @@ String _grouped(String raw) {
 
 /// Hero 月汇总卡：大金额（Display 32/w700 tabular）+ 支收小计行。
 /// 语义色只点缀圆点与小计，主金额用主文字色——强调靠字重，不靠颜色。
-class _SummaryHero extends StatelessWidget {
+class _SummaryHero extends ConsumerWidget {
   const _SummaryHero({
     required this.monthLabel,
     required this.expense,
@@ -454,9 +459,18 @@ class _SummaryHero extends StatelessWidget {
   final int income;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final now = DateTime.now();
+    final budgetView = ref
+        .watch(
+          budgetPeriodProvider((
+            BudgetScope.month,
+            DateTime(now.year, now.month, now.day),
+          )),
+        )
+        .valueOrNull;
 
     return XpCard(
       padding: const EdgeInsets.all(XpSpacing.xl),
@@ -505,7 +519,80 @@ class _SummaryHero extends StatelessWidget {
               ),
             ],
           ),
+          if (budgetView != null)
+            _HomeBudgetSection(
+              view: budgetView,
+              onTap: () => Navigator.of(
+                context,
+              ).push(XpRoute<void>(builder: (_) => const BudgetDetailPage())),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// 首页 Hero 卡内嵌的月度预算区（未设置预算时整段不出现，卡片保持原样）。
+class _HomeBudgetSection extends StatelessWidget {
+  const _HomeBudgetSection({required this.view, required this.onTap});
+
+  final BudgetPeriodView view;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final healthColor = budgetHealthColor(context, view.health);
+    return Padding(
+      padding: const EdgeInsets.only(top: XpSpacing.l),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(XpRadius.s),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BudgetProgressBar(
+              usage: view.usage,
+              health: view.health,
+              height: 10,
+            ),
+            const SizedBox(height: XpSpacing.s),
+            Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '预算使用率 ',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        TextSpan(
+                          text: budgetPercentText(view.usage),
+                          style: textTheme.bodyMedium
+                              ?.copyWith(
+                                color: healthColor,
+                                fontWeight: FontWeight.w700,
+                              )
+                              .tabular,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Text(
+                  '本月剩余 ${view.daysLeft} 天',
+                  style: textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant)
+                      .tabular,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

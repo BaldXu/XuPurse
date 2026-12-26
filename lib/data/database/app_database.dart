@@ -38,6 +38,12 @@ part 'app_database.g.dart';
     WishSavings,
     WishPrices,
     WishMilestones,
+    BudgetPlans,
+    BudgetConfigs,
+    BudgetMonths,
+    BudgetAllocations,
+    BudgetReminderEvents,
+    BudgetMutes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -58,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 15;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -219,6 +225,27 @@ WHERE NOT EXISTS (
         final existing = {for (final row in columns) row.read<String>('name')};
         if (existing.isNotEmpty && !existing.contains('currency_code')) {
           await m.addColumn(wishes, wishes.currencyCode);
+        }
+      }
+      if (from < 14) {
+        // v14：月度预算 2.0（方案 / 默认配置版本 / 特殊月份 / 分类分配 /
+        // 提醒事件去重 / 临时免打扰）。旧 budgets 表保留用于导入与备份兼容。
+        await m.createTable(budgetPlans);
+        await m.createTable(budgetConfigs);
+        await m.createTable(budgetMonths);
+        await m.createTable(budgetAllocations);
+        await m.createTable(budgetReminderEvents);
+        await m.createTable(budgetMutes);
+      }
+      if (from < 15) {
+        // v15：即将耗尽提醒阈值可调（50-95%，默认 90）。
+        // 从更早版本直达时 v14 已按当前 schema 建表，先查列避免重复添加。
+        final columns = await customSelect(
+          'PRAGMA table_info(budget_plans)',
+        ).get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (existing.isNotEmpty && !existing.contains('near_threshold')) {
+          await m.addColumn(budgetPlans, budgetPlans.nearThreshold);
         }
       }
     },

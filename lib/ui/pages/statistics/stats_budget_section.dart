@@ -1,19 +1,23 @@
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/enums.dart';
-import '../../../core/utils/amount.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/bill_sql.dart';
+import '../../../domain/budget/budget_models.dart';
+import '../../../domain/budget/budget_period.dart';
+import '../../../state/budget_providers.dart';
 import '../../../state/providers.dart';
+import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import '../../widgets/xp_card.dart';
 import '../../widgets/xp_empty_state.dart';
+import '../../widgets/xp_list.dart';
 import '../../widgets/xp_skeleton.dart';
-import 'stats_shared.dart';
+import '../budget/budget_category_page.dart';
+import '../budget/budget_detail_page.dart';
+import '../budget/budget_home_page.dart';
+import '../budget/budget_shared.dart';
 
-/// 预算分区：预算执行进度。
+/// 预算分区：按统计范围最后一个月展示月度预算执行情况。
 class StatsBudgetSection extends ConsumerStatefulWidget {
   const StatsBudgetSection({
     super.key,
@@ -29,115 +33,81 @@ class StatsBudgetSection extends ConsumerStatefulWidget {
   final VoidCallback? onReady;
 
   @override
-  ConsumerState<StatsBudgetSection> createState() => _BudgetSectionState();
+  ConsumerState<StatsBudgetSection> createState() => _StatsBudgetSectionState();
 }
 
-/// 预算执行单项（预算 + 当前区间内实际支出）。
-class _BudgetExec {
-  const _BudgetExec({required this.budget, required this.spent});
+class _StatsBudgetSectionState extends ConsumerState<StatsBudgetSection>
+    with AutomaticKeepAliveClientMixin<StatsBudgetSection> {
+  bool _readySent = false;
 
-  final Budget budget;
-  final int spent;
-}
-
-class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
-    with
-        StatsSectionRefresh,
-        AutomaticKeepAliveClientMixin<StatsBudgetSection> {
-  /// 保活：TabBarView 的 PageView 未开 allowImplicitScrolling（cacheExtent=0），
-  /// 不保活时切走即 dispose、切回重新查库重建图表。保活后切回直接复用数据，
-  /// 后台数据变化由 StatsSectionRefresh 的可见性闸门统一延后。
   @override
   bool get wantKeepAlive => true;
-  late Future<List<_BudgetExec>> _future;
 
-  @override
-  void initState() {
-    super.initState();
-    _reload();
-  }
-
-  @override
-  void didUpdateWidget(covariant StatsBudgetSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.start != widget.start || oldWidget.end != widget.end) {
-      _reload();
-    }
-  }
-
-  @override
-  void onDataVersionChanged() {
-    _reload();
-  }
-
-  /// 触发查询并在完成（成功或失败）后通知 onReady。
-  void _reload() {
-    _future = _load();
-    _future.then(
-      (_) => widget.onReady?.call(),
-      onError: (_) => widget.onReady?.call(),
-    );
-  }
-
-  Future<List<_BudgetExec>> _load() async {
-    final db = ref.read(dbProvider);
-    final repo = ref.read(budgetRepoProvider);
-    final budgets = await repo.getAll();
-    final result = <_BudgetExec>[];
-    for (final b in budgets) {
-      if (b.type != BillType.expense.name) continue;
-      final bStart = b.startTime;
-      if (bStart == null) continue;
-      final bEnd = b.endTime ?? bStart + 32 * 24 * 3600 * 1000;
-      if (!(bStart < widget.end && bEnd > widget.start)) continue; // 与当前区间重叠
-      final winStart = bStart > widget.start ? bStart : widget.start;
-      final winEnd = bEnd < widget.end ? bEnd : widget.end;
-      // 口径与预算管理页 / AI 摘要完全一致：支出净额（扣退款）+ 排除
-      // 「不计入收支」。三处共用 bill_sql.dart 的常量，改口径只改一处。
-      final rows = await db
-          .customSelect(
-            'SELECT COALESCE(SUM($kBillNetSql), 0) AS s FROM bills '
-            "WHERE type = 'expense' AND time >= ? AND time < ?"
-            '$kNotExcludedSql'
-            '${b.categoryId != null ? ' AND category_id = ?' : ''}',
-            variables: [
-              Variable(winStart),
-              Variable(winEnd),
-              if (b.categoryId != null) Variable(b.categoryId),
-            ],
-          )
-          .get();
-      final spent = rows.first.data['s'] as int? ?? 0;
-      result.add(_BudgetExec(budget: b, spent: spent));
-    }
-    return result;
+  void _markReady() {
+    if (_readySent) return;
+    _readySent = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onReady?.call();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return FutureBuilder<List<_BudgetExec>>(
-      future: _future,
-      builder: (context, snap) => xpFadeGate(snap, () {
-        if (snap.connectionState != ConnectionState.done) {
-          return const XpSkeletonList();
-        }
-        if (snap.hasError) {
-          return XpErrorState(
-            message: '${snap.error}',
-            actionLabel: '重试',
-            onAction: () => setState(() => _future = _load()),
-          );
-        }
-        final items = snap.data ?? const <_BudgetExec>[];
-        if (items.isEmpty) {
-          return const XpCard(
-            padding: EdgeInsets.zero,
-            child: XpEmptyState(icon: Icons.savings_outlined, title: '本时段暂无预算'),
+    // 范围包含当前时间 → 用本月；历史范围 → 取最后一天所在月份
+    // （例如「上月」显示上月预算，历史版本仍可还原）。
+    final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
+    final DateTime anchor;
+    if (widget.start <= nowMs && widget.end > nowMs) {
+      anchor = DateTime(now.year, now.month, now.day);
+    } else {
+      final lastMs = widget.end > widget.start ? widget.end - 1 : widget.end;
+      final last = DateTime.fromMillisecondsSinceEpoch(lastMs);
+      anchor = DateTime(last.year, last.month, last.day);
+    }
+    final async = ref.watch(budgetPeriodProvider((BudgetScope.month, anchor)));
+    if (async.hasValue || async.hasError) _markReady();
+
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
+    final categoryById = {for (final c in categories) c.id: c};
+
+    return async.when(
+      loading: () => const XpSkeletonList(itemCount: 3),
+      error: (e, _) => XpErrorState(
+        title: '预算加载失败',
+        message: '$e',
+        actionLabel: '重试',
+        onAction: () =>
+            ref.invalidate(budgetPeriodProvider((BudgetScope.month, anchor))),
+      ),
+      data: (view) {
+        if (view == null) {
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              XpSpacing.l,
+              XpSpacing.l,
+              XpSpacing.l,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              XpCard(
+                padding: EdgeInsets.zero,
+                child: XpEmptyState(
+                  icon: Icons.savings_outlined,
+                  title: '还没有月度预算',
+                  message: '设置一个月度预算后，这里会显示预算执行情况。',
+                  actionLabel: '去设置预算',
+                  onAction: () => Navigator.of(
+                    context,
+                  ).push(XpRoute<void>(builder: (_) => const BudgetHomePage())),
+                ),
+              ),
+            ],
           );
         }
         return ListView(
-          // 底部留出穿透导航栏的高度(extendBody 注入的 MediaQuery bottom)。
           padding: EdgeInsets.fromLTRB(
             XpSpacing.l,
             XpSpacing.l,
@@ -145,79 +115,255 @@ class _BudgetSectionState extends ConsumerState<StatsBudgetSection>
             16 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            XpCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('预算执行', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: XpSpacing.m),
-                  for (final item in items) _BudgetExecRow(item: item),
-                ],
+            _BudgetMonthCard(
+              view: view,
+              onTap: () => Navigator.of(context).push(
+                XpRoute<void>(
+                  builder: (_) => BudgetDetailPage(
+                    initialScope: BudgetScope.month,
+                    initialAnchor: anchor,
+                  ),
+                ),
+              ),
+            ),
+            if (view.hasBudget &&
+                (view.categories.isNotEmpty ||
+                    view.unallocatedBudget > 0 ||
+                    view.unallocatedSpent > 0)) ...[
+              const SizedBox(height: XpSpacing.l),
+              Text(
+                '分类预算',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: XpSpacing.s),
+              XpCard(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < view.categories.length; i++) ...[
+                      if (i > 0) const XpRowDivider(),
+                      BudgetCategoryRow(
+                        progress: view.categories[i],
+                        category: categoryById[view.categories[i].categoryId],
+                        onTap: () => Navigator.of(context).push(
+                          XpRoute<void>(
+                            builder: (_) => BudgetCategoryPage(
+                              scope: BudgetScope.month,
+                              categoryId: view.categories[i].categoryId,
+                              anchor: anchor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (view.unallocatedBudget > 0 ||
+                        view.unallocatedSpent > 0) ...[
+                      if (view.categories.isNotEmpty) const XpRowDivider(),
+                      BudgetUnallocatedRow(
+                        budget: view.unallocatedBudget,
+                        spent: view.unallocatedSpent,
+                        onTap: () => Navigator.of(context).push(
+                          XpRoute<void>(
+                            builder: (_) => BudgetCategoryPage(
+                              scope: BudgetScope.month,
+                              categoryId: null,
+                              anchor: anchor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: XpSpacing.s),
+            Text(
+              '预算按所选范围最后一个月展示；周预算与年度预算在预算详情中查看。',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
         );
-      }),
+      },
     );
   }
 }
 
-class _BudgetExecRow extends StatelessWidget {
-  const _BudgetExecRow({required this.item});
+class _BudgetMonthCard extends StatelessWidget {
+  const _BudgetMonthCard({required this.view, required this.onTap});
 
-  final _BudgetExec item;
+  final BudgetPeriodView view;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final b = item.budget;
+    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final progress = b.amount <= 0
-        ? 0.0
-        : (item.spent / b.amount).clamp(0.0, 1.0);
-    final over = item.spent > b.amount;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: XpSpacing.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  b.name.isEmpty ? '未命名预算' : b.name,
-                  style: textTheme.bodyMedium,
-                  overflow: TextOverflow.ellipsis,
+    final hasBudget = view.hasBudget;
+    final remaining = view.remaining;
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(XpSpacing.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${view.period.label}预算',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (view.includesSpecial) ...[
+                        const SizedBox(width: XpSpacing.s),
+                        const BudgetSpecialPill(),
+                      ],
+                    ],
+                  ),
+                ),
+                if (hasBudget)
+                  BudgetStatusPill(health: view.health)
+                else
+                  Text(
+                    '未设置预算',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                const SizedBox(width: XpSpacing.xs),
+                Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                ),
+              ],
+            ),
+            if (hasBudget) ...[
+              const SizedBox(height: XpSpacing.m),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MonthMetric(
+                      label: '已支出',
+                      amount: view.spent,
+                      bold: true,
+                    ),
+                  ),
+                  const SizedBox(width: XpSpacing.m),
+                  Expanded(
+                    child: _MonthMetric(
+                      label: remaining < 0 ? '已超支' : '剩余预算',
+                      amount: remaining.abs(),
+                      bold: true,
+                      alignEnd: true,
+                      color: remaining < 0
+                          ? budgetHealthColor(context, view.health)
+                          : scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: XpSpacing.m),
+              BudgetProgressBar(
+                usage: view.usage,
+                health: view.health,
+                height: 8,
+              ),
+              const SizedBox(height: XpSpacing.s),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '预算使用率 ${budgetPercentText(view.usage)}',
+                      style: textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)
+                          .tabular,
+                    ),
+                  ),
+                  Text(
+                    '预算 ${budgetMoneyText(view.budget)}',
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)
+                        .tabular,
+                  ),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: XpSpacing.s),
+              Text(
+                '该月未设置预算，历史月份的预算不会被后续修改回溯调整。',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              Text(
-                '${formatYuan(item.spent)} / ${formatYuan(b.amount)}'
-                '${b.amount > 0 ? '（${(progress * 100).toStringAsFixed(0)}%）' : ''}',
-                style: textTheme.bodySmall
-                    ?.copyWith(
-                      color: over
-                          ? Theme.of(context).colorScheme.error
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    )
-                    .tabular,
-              ),
+              const SizedBox(height: XpSpacing.m),
+              _MonthMetric(label: '已支出', amount: view.spent, bold: true),
             ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              color: over
-                  ? Theme.of(context).colorScheme.error
-                  : Theme.of(context).colorScheme.primary,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _MonthMetric extends StatelessWidget {
+  const _MonthMetric({
+    required this.label,
+    required this.amount,
+    this.bold = false,
+    this.color,
+    this.alignEnd = false,
+  });
+
+  final String label;
+  final int amount;
+  final bool bold;
+  final Color? color;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+          style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          budgetMoneyText(amount),
+          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+          style: textTheme.titleMedium
+              ?.copyWith(
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                color: color ?? scheme.onSurface,
+              )
+              .tabular,
+        ),
+      ],
     );
   }
 }

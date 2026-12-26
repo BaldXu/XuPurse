@@ -120,6 +120,15 @@ class BackupService {
       'wish_savings': await _rows(db.select(db.wishSavings)),
       'wish_prices': await _rows(db.select(db.wishPrices)),
       'wish_milestones': await _rows(db.select(db.wishMilestones)),
+      // 月度预算 2.0：方案/版本/特殊月份/分类分配/提醒去重/临时免打扰。
+      'budget_plans': await _rows(db.select(db.budgetPlans)),
+      'budget_configs': await _rows(db.select(db.budgetConfigs)),
+      'budget_months': await _rows(db.select(db.budgetMonths)),
+      'budget_allocations': await _rows(db.select(db.budgetAllocations)),
+      'budget_reminder_events': await _rows(
+        db.select(db.budgetReminderEvents),
+      ),
+      'budget_mutes': await _rows(db.select(db.budgetMutes)),
     };
   }
 

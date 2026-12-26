@@ -343,6 +343,47 @@ class RestoreService {
         (m) => WishMilestone.fromJson(m).toCompanion(true),
         data['wish_milestones'],
       );
+      // 月度预算 2.0（旧备份没有这些段时 _batchInsert 自动跳过）。
+      _batchInsert(
+        batch,
+        db.budgetPlans,
+        // v15 之前导出的备份没有 nearThreshold，补默认 90，避免非空列解析失败。
+        (m) => BudgetPlan.fromJson(<String, dynamic>{
+          ...m,
+          'nearThreshold': m['nearThreshold'] ?? 90,
+        }).toCompanion(true),
+        data['budget_plans'],
+      );
+      _batchInsert(
+        batch,
+        db.budgetConfigs,
+        (m) => BudgetConfig.fromJson(m).toCompanion(true),
+        data['budget_configs'],
+      );
+      _batchInsert(
+        batch,
+        db.budgetMonths,
+        (m) => BudgetMonth.fromJson(m).toCompanion(true),
+        data['budget_months'],
+      );
+      _batchInsert(
+        batch,
+        db.budgetAllocations,
+        (m) => BudgetAllocation.fromJson(m).toCompanion(true),
+        data['budget_allocations'],
+      );
+      _batchInsert(
+        batch,
+        db.budgetReminderEvents,
+        (m) => BudgetReminderEvent.fromJson(m).toCompanion(true),
+        data['budget_reminder_events'],
+      );
+      _batchInsert(
+        batch,
+        db.budgetMutes,
+        (m) => BudgetMute.fromJson(m).toCompanion(true),
+        data['budget_mutes'],
+      );
     });
     // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
     try {

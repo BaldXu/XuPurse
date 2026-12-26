@@ -10,10 +10,12 @@ import '../../data/auto_capture/auto_capture_platform.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/activity/activity_aggregator.dart';
 import '../../domain/activity/activity_message.dart';
+import '../../domain/budget/budget_period.dart';
 import '../../domain/wish/wish_models.dart';
 import '../../state/activity_provider.dart';
 import '../../state/auto_capture_provider.dart';
 import '../../state/backup_reminder_provider.dart';
+import '../../state/budget_providers.dart';
 import '../../state/providers.dart';
 import '../../state/recurring_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
@@ -32,6 +34,7 @@ import 'about_page.dart';
 import 'auto_capture_result_page.dart';
 import 'backup_page.dart';
 import 'bookkeeping_page.dart';
+import 'budget/budget_detail_page.dart';
 import 'import_page.dart';
 import 'notification_settings_page.dart';
 import 'recurring/recurring_detail_page.dart';
@@ -163,6 +166,23 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
       });
       return;
     }
+    // 预算提醒：点击直接进入对应周期的预算详情；临时免打扰在消息行下方
+    // 常驻操作区里（见 _budgetInlineActions）。
+    if (entry.message.type == 'budgetReminder') {
+      final events = _budgetEventsRead(entry);
+      final scopes = <BudgetScope>{
+        for (final e in events) BudgetScopeX.parse(e.scope),
+      };
+      final scope = scopes.contains(BudgetScope.month)
+          ? BudgetScope.month
+          : scopes.contains(BudgetScope.week)
+          ? BudgetScope.week
+          : scopes.contains(BudgetScope.year)
+          ? BudgetScope.year
+          : BudgetScope.month;
+      await _pushPage(BudgetDetailPage(initialScope: scope));
+      return;
+    }
     // 自动记账：兜底入口（例如时间线里的记录态）直接打开结果页。
     if (entry.message.type == 'autoCapturePending') {
       final draftId = entry.message.related?.id;
@@ -198,6 +218,8 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         await _openBill(related.id);
       case 'autoCapturePermission':
         await _goAccessibilitySettings();
+      case 'budget':
+        await _pushPage(const BudgetDetailPage());
     }
   }
 
@@ -879,6 +901,79 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     };
   }
 
+  /// 预算提醒行下方的临时免打扰操作：仅本周 / 本月（年度不需要单独免打扰，
+  /// 点卡片本身即可查看预算详情）。
+  Widget _budgetInlineActions(ActivityEntry entry) {
+    final events = _budgetEventsOf(entry);
+    if (events.isEmpty) return const SizedBox.shrink();
+    final scopes = <BudgetScope>[
+      for (final s in const [BudgetScope.week, BudgetScope.month])
+        if (events.any((e) => e.scope == s.name)) s,
+    ];
+    if (scopes.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: XpSpacing.s,
+      runSpacing: XpSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final scope in scopes)
+          TextButton(
+            onPressed: () => _muteBudget(scope, events),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+            ),
+            child: Text('${scope.label}不再提醒'),
+          ),
+      ],
+    );
+  }
+
+  List<BudgetReminderEvent> _budgetEventsOf(ActivityEntry entry) {
+    final related = entry.message.related?.id;
+    if (related == null || !related.startsWith('batch:')) {
+      return const [];
+    }
+    final batchId = related.substring(6);
+    final center = ref.watch(budgetReminderCenterProvider).valueOrNull;
+    if (center == null) return const [];
+    return [
+      for (final e in center.events)
+        if (e.batchId == batchId) e,
+    ];
+  }
+
+  List<BudgetReminderEvent> _budgetEventsRead(ActivityEntry entry) {
+    final related = entry.message.related?.id;
+    if (related == null || !related.startsWith('batch:')) {
+      return const [];
+    }
+    final batchId = related.substring(6);
+    final center = ref.read(budgetReminderCenterProvider).valueOrNull;
+    if (center == null) return const [];
+    return [
+      for (final e in center.events)
+        if (e.batchId == batchId) e,
+    ];
+  }
+
+  Future<void> _muteBudget(
+    BudgetScope scope,
+    List<BudgetReminderEvent> events,
+  ) async {
+    String? periodKey;
+    for (final e in events) {
+      if (e.scope == scope.name) {
+        periodKey = e.periodKey;
+        break;
+      }
+    }
+    final key = periodKey ?? BudgetPeriod.of(scope, DateTime.now()).key;
+    await ref.read(budgetServiceProvider).mutePeriod(scope, key);
+    if (!mounted) return;
+    showXpSnack(context, '${scope.label}不再接收预算提醒，周期结束后自动恢复');
+  }
+
   /// 备份提醒「去备份」：直接进备份页（手动/定时都在里面）。
   Future<void> _goBackupFromReminder() async {
     setState(() => _expandedId = null);
@@ -924,19 +1019,27 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
           const SizedBox(height: XpSpacing.m),
         ],
         if (others.isNotEmpty)
-          XpListCard(
-            children: [
-              for (final entry in others)
-                ActivityMessageTile(
-                  entry: entry,
-                  onTap: () => _open(entry),
-                  onLongPress: entry.isPending
-                      ? () => _confirmDone(entry)
-                      : null,
-                  footer: _footerFor(entry),
-                ),
-            ],
-          ),
+          XpListCard(children: [for (final entry in others) _entryTile(entry)]),
+      ],
+    );
+  }
+
+  Widget _entryTile(ActivityEntry entry) {
+    final tile = ActivityMessageTile(
+      entry: entry,
+      onTap: () => _open(entry),
+      onLongPress: entry.isPending ? () => _confirmDone(entry) : null,
+      footer: _footerFor(entry),
+    );
+    if (entry.message.type != 'budgetReminder') return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(48, 0, XpSpacing.m, XpSpacing.m),
+          child: _budgetInlineActions(entry),
+        ),
       ],
     );
   }

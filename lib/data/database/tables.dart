@@ -725,3 +725,160 @@ class RecurringExecutions extends Table {
     {ruleId, scheduledDay},
   ];
 }
+
+// ---------------------------------------------------------------------------
+// 月度预算（2.0）：全局唯一月度方案 + 默认配置版本留档 + 特殊月份 + 分类分配
+// + 提醒事件（去重）与临时免打扰。
+//
+// 与旧 `budgets` 表的关系：旧表继续保留用于导入/备份兼容，不再作为预算页面
+// 的数据源；新功能只读写下面这些表。
+// ---------------------------------------------------------------------------
+
+/// 月度预算方案（第一版全局只允许一个）。
+class BudgetPlans extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// 默认月预算（万分之元），作用于未单独配置的月份。
+  IntColumn get defaultAmount => integer()();
+
+  /// 「即将耗尽」提醒开关（默认开）
+  BoolColumn get remindNear => boolean().withDefault(const Constant(true))();
+
+  /// 「即将耗尽」提醒阈值（百分比，50-95，默认 90）
+  IntColumn get nearThreshold => integer().withDefault(const Constant(90))();
+
+  /// 使用率首次达到 100% 时的「已经超支」提醒（默认开）
+  BoolColumn get remindOver => boolean().withDefault(const Constant(true))();
+
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 默认月预算的生效版本。
+///
+/// 修改默认预算时不回溯历史：若当前月已有版本就更新它，否则从当前月新开一版，
+/// 过往月份继续使用当时的版本，年度/历史报告可以还原当时的预算额度和分配。
+class BudgetConfigs extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  IntColumn get effectiveYear => integer()();
+  IntColumn get effectiveMonth => integer()();
+  IntColumn get amount => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {planId, effectiveYear, effectiveMonth},
+  ];
+}
+
+/// 特殊月份预算：只影响指定年份的指定月份；未配置时跟随默认月预算。
+class BudgetMonths extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  IntColumn get year => integer()();
+  IntColumn get month => integer()();
+  IntColumn get amount => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {planId, year, month},
+  ];
+}
+
+/// 分类预算分配。
+///
+/// ownerType: config = 默认配置版本（ownerId = budget_configs.id）
+///            month  = 特殊月份（ownerId = budget_months.id）
+/// 未分配预算 = 月度总额 − 各分类分配之和，不单独存行。
+class BudgetAllocations extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  TextColumn get ownerType => text()();
+  TextColumn get ownerId => text()();
+  TextColumn get categoryId => text()();
+  IntColumn get amount => integer()();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {ownerId, categoryId},
+  ];
+}
+
+/// 预算提醒触发记录。
+///
+/// 一行 = 某个预算对象（总预算 / 某个分类）在某个周期（周/月/年）的某个级别
+/// （90 / 100）首次达到阈值。id 是幂等指纹，同一周期内重复消费不会重复入库；
+/// 因此即使之后使用率回落再涨回，也不会再次提醒。周期切换产生新的指纹。
+class BudgetReminderEvents extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  TextColumn get scope => text()(); // week | month | year
+  TextColumn get periodKey => text()();
+
+  /// total = 总预算；category = 分类预算
+  TextColumn get targetType => text()();
+
+  /// 空串表示总预算；否则为分类 id
+  TextColumn get targetId => text()();
+
+  /// 触发时的名称快照（分类改名后仍能如实展示当时那条提醒）
+  TextColumn get targetName => text()();
+
+  /// 90 = 即将耗尽；100 = 已超支
+  IntColumn get level => integer()();
+
+  IntColumn get budgetAmount => integer()();
+  IntColumn get spent => integer()();
+
+  /// 使用率 × 10000（10000 = 100%）
+  IntColumn get ratioBp => integer()();
+
+  /// 同一次评估触发的提醒共用 batchId，展示层据此合并成一条动态
+  TextColumn get batchId => text()();
+
+  IntColumn get triggeredAt => integer()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 预算提醒临时免打扰（按周期生效，到该周期结束自动失效）。
+class BudgetMutes extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  TextColumn get scope => text()();
+  TextColumn get periodKey => text()();
+
+  /// 免打扰截止时间（毫秒，等于对应自然周期结束时刻）
+  IntColumn get until => integer()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {planId, scope, periodKey},
+  ];
+}

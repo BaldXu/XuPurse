@@ -25,7 +25,7 @@ import 'all_features_page.dart';
 import 'auto_capture_page.dart';
 import 'bill_lists_page.dart';
 import 'book_manage_page.dart';
-import 'budget_manage_page.dart';
+import 'budget/budget_home_page.dart';
 import 'category_manage_page.dart';
 import 'currency_settings_page.dart';
 import 'data_manage_page.dart';
@@ -237,7 +237,7 @@ class _MinePageState extends ConsumerState<MinePage>
       title: '预算管理',
       icon: Icons.savings_outlined,
       accent: XpAccent.budget,
-      onTap: () => _push(const BudgetManagePage()),
+      onTap: () => _push(const BudgetHomePage()),
     ),
     XpFeatureItem(
       title: '业务记录',

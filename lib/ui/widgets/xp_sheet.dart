@@ -367,6 +367,7 @@ Future<DateTimeRange?> showXpDateRangePicker({
   DateTime? initialDateRangeEnd,
   String? helpText,
   String? saveText,
+  bool singleMonth = false,
 }) {
   return showGeneralDialog<DateTimeRange>(
     context: context,
@@ -387,8 +388,37 @@ Future<DateTimeRange?> showXpDateRangePicker({
           : null,
       helpText: helpText,
       saveText: saveText,
+      singleMonth: singleMonth,
     ),
   );
+}
+
+/// 只选一个月份的自定义选择器（复用明细页日期范围选择器的样式和月历网格）。
+///
+/// 返回所选月份 1 日 00:00；取消返回 null。只允许在
+/// [firstMonth] ~ [lastMonth] 之间选择。
+Future<DateTime?> showXpMonthPicker({
+  required BuildContext context,
+  required DateTime initialMonth,
+  required DateTime firstMonth,
+  required DateTime lastMonth,
+  String? helpText,
+  String? saveText,
+}) async {
+  final first = DateTime(firstMonth.year, firstMonth.month, 1);
+  final last = DateTime(lastMonth.year, lastMonth.month + 1, 0);
+  final initial = DateTime(initialMonth.year, initialMonth.month, 1);
+  final range = await showXpDateRangePicker(
+    context: context,
+    firstDate: first,
+    lastDate: last,
+    initialDateRangeStart: initial,
+    initialDateRangeEnd: DateTime(initial.year, initial.month + 1, 0),
+    helpText: helpText,
+    saveText: saveText,
+    singleMonth: true,
+  );
+  return range?.start;
 }
 
 /// 对话框进出场：淡入 + 上移 4%（easeOut 进 / easeIn 出）。

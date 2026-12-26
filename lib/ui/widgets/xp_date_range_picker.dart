@@ -33,6 +33,7 @@ class XpDateRangePicker extends StatefulWidget {
     this.initialDateRange,
     this.helpText,
     this.saveText,
+    this.singleMonth = false,
   });
 
   /// 可选范围下界（含）。
@@ -49,6 +50,10 @@ class XpDateRangePicker extends StatefulWidget {
 
   /// 确认按钮文案（默认「确定」）。
   final String? saveText;
+
+  /// 只选单个月份：隐藏「按月/按日」切换、点月份即选中单月。
+  /// 返回范围仍是「该月 1 日 → 该月末日」，调用方取 start 即可。
+  final bool singleMonth;
 
   @override
   State<XpDateRangePicker> createState() => _XpDateRangePickerState();
@@ -95,6 +100,7 @@ class _XpDateRangePickerState extends State<XpDateRangePicker> {
   @override
   void initState() {
     super.initState();
+    if (widget.singleMonth) _mode = _XpRangeMode.month;
     final anchor = widget.initialDateRange?.start ?? widget.lastDate;
     _cursor = DateTime(anchor.year, anchor.month, 1);
     final r = widget.initialDateRange;
@@ -142,6 +148,13 @@ class _XpDateRangePickerState extends State<XpDateRangePicker> {
   /// 交互：无选择 → 定起点；已定起点 → 补终点（早于起点则交换）；
   /// 已有完整范围 → 从新起点重新开始选。
   void _onCellTap(DateTime cellStart, DateTime cellEnd) {
+    if (widget.singleMonth) {
+      setState(() {
+        _start = cellStart;
+        _end = cellEnd;
+      });
+      return;
+    }
     setState(() {
       final s = _start;
       if (_hasFullRange || s == null) {
@@ -219,22 +232,23 @@ class _XpDateRangePickerState extends State<XpDateRangePicker> {
                 style: textTheme.titleMedium,
               ),
             ),
-            // 粒度切换：按月 / 按日
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-              child: XpSlidingSegmented<_XpRangeMode>(
-                items: const [
-                  XpSegmentedItem(value: _XpRangeMode.month, label: '按月'),
-                  XpSegmentedItem(value: _XpRangeMode.day, label: '按日'),
-                ],
-                selected: _mode,
-                onChanged: (v) => setState(() {
-                  _mode = v;
-                  _jumpPanel = false;
-                }),
-                height: 34,
+            // 粒度切换：按月 / 按日（单月选择时隐藏）
+            if (!widget.singleMonth)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+                child: XpSlidingSegmented<_XpRangeMode>(
+                  items: const [
+                    XpSegmentedItem(value: _XpRangeMode.month, label: '按月'),
+                    XpSegmentedItem(value: _XpRangeMode.day, label: '按日'),
+                  ],
+                  selected: _mode,
+                  onChanged: (v) => setState(() {
+                    _mode = v;
+                    _jumpPanel = false;
+                  }),
+                  height: 34,
+                ),
               ),
-            ),
             const SizedBox(height: XpSpacing.m),
             // 导航条 + 选择区（AnimatedSize 让两种粒度的高度切换平滑）
             Padding(
@@ -523,7 +537,9 @@ class _XpDateRangePickerState extends State<XpDateRangePicker> {
     final s = _start;
     final e = _end;
     final String label;
-    if (s == null) {
+    if (widget.singleMonth) {
+      label = s == null ? '请选择月份' : '${s.year}年${s.month}月';
+    } else if (s == null) {
       label = _mode == _XpRangeMode.month ? '请选择开始月份' : '请选择开始日期';
     } else if (e == null) {
       label = '${_fmt(s)}  →  …';
@@ -545,7 +561,9 @@ class _XpDateRangePickerState extends State<XpDateRangePicker> {
         child: Row(
           children: [
             Icon(
-              Icons.date_range_outlined,
+              widget.singleMonth
+                  ? Icons.calendar_month_outlined
+                  : Icons.date_range_outlined,
               size: 16,
               color: scheme.onSurfaceVariant,
             ),
