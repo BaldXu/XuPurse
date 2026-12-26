@@ -13,12 +13,10 @@ import '../tokens/design_tokens.dart';
 import '../widgets/category_icon_badge.dart';
 import '../widgets/category_icon_field.dart';
 import '../widgets/xp_card.dart';
-import '../widgets/xp_sheet.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
 import 'category_delete_flow.dart';
-
-const String _kNoParent = '__none__';
 
 /// 分类新建 / 编辑整页表单：同一个页面，标题不同。
 class CategoryFormPage extends ConsumerStatefulWidget {
@@ -89,10 +87,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
     super.dispose();
   }
 
-  InputDecoration _fieldDecoration(
-    BuildContext context, {
-    String? hint,
-  }) {
+  InputDecoration _fieldDecoration(BuildContext context, {String? hint}) {
     final scheme = Theme.of(context).colorScheme;
     final shape = OutlineInputBorder(
       borderRadius: BorderRadius.circular(XpRadius.s),
@@ -118,28 +113,6 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
     );
   }
 
-  Future<void> _pickParent() async {
-    final all = ref.read(categoriesProvider).valueOrNull ?? const <Category>[];
-    final parents = all
-        .where(
-          (c) =>
-              c.type == _type.name &&
-              c.parentId == null &&
-              c.id != widget.category?.id,
-        )
-        .toList();
-    final chosen = await showXpSheet<String>(
-      context: context,
-      heightFactor: 0.6,
-      builder: (_) => _ParentPickerSheet(
-        parents: parents,
-        selected: _parentId,
-      ),
-    );
-    if (!mounted || chosen == null) return;
-    setState(() => _parentId = chosen == _kNoParent ? null : chosen);
-  }
-
   Future<void> _deleteCategory() async {
     final category = widget.category;
     if (category == null || _saving) return;
@@ -149,10 +122,8 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
       category: category,
       createCategory: (type, parentId) => Navigator.of(context).push<String>(
         XpRoute<String>(
-          builder: (_) => CategoryFormPage(
-            initialType: type,
-            parentId: parentId,
-          ),
+          builder: (_) =>
+              CategoryFormPage(initialType: type, parentId: parentId),
         ),
       ),
     );
@@ -236,6 +207,12 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
     final hasChildren =
         editing != null && categories.any((c) => c.parentId == editing.id);
     final accent = hexToColor(_color, fallback: scheme.primary);
+    final parents = categories
+        .where(
+          (c) =>
+              c.type == _type.name && c.parentId == null && c.id != editing?.id,
+        )
+        .toList();
 
     var parentName = '无（一级分类）';
     if (_parentId != null) {
@@ -247,6 +224,31 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
         }
       }
     }
+
+    final parentTrigger = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: XpSpacing.m,
+        vertical: XpSpacing.m,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(XpRadius.s),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              parentName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+            ),
+          ),
+          if (!hasChildren)
+            Icon(Icons.chevron_right, size: 20, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
 
     return buildXpScaffold(
       appBar: AppBar(title: Text(_isEdit ? '编辑分类' : '新建分类')),
@@ -359,42 +361,41 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
                   ),
                 ),
                 const SizedBox(height: XpSpacing.s),
-                InkWell(
-                  borderRadius: BorderRadius.circular(XpRadius.s),
-                  onTap: (_saving || hasChildren) ? null : _pickParent,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: XpSpacing.m,
-                      vertical: XpSpacing.m,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.55,
+                if (_saving || hasChildren)
+                  parentTrigger
+                else
+                  XpGlassMenu<String?>(
+                    selected: _parentId,
+                    semanticLabel: '父分类：$parentName',
+                    menuSemanticLabel: '选择父分类',
+                    trigger: parentTrigger,
+                    options: [
+                      const XpMenuOption<String?>(
+                        value: null,
+                        title: '无（一级分类）',
+                        leading: Icon(Icons.folder_off_outlined, size: 20),
                       ),
-                      borderRadius: BorderRadius.circular(XpRadius.s),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            parentName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurface,
+                      for (final parent in parents)
+                        XpMenuOption<String?>(
+                          value: parent.id,
+                          title: parent.name,
+                          leading: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CategoryIconBadge(
+                              icon: parent.icon,
+                              color: hexToColor(
+                                parent.color,
+                                fallback: scheme.primary,
+                              ),
+                              size: 24,
+                              iconSize: 14,
                             ),
                           ),
                         ),
-                        if (!hasChildren)
-                          Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                      ],
-                    ),
+                    ],
+                    onSelected: (v) => setState(() => _parentId = v),
                   ),
-                ),
                 if (hasChildren)
                   Padding(
                     padding: const EdgeInsets.only(top: XpSpacing.xs),
@@ -489,9 +490,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
                     borderRadius: BorderRadius.circular(XpRadius.s),
                   ),
                 ),
-                child: Text(
-                  _saving ? '保存中…' : (_isEdit ? '保存' : '创建分类'),
-                ),
+                child: Text(_saving ? '保存中…' : (_isEdit ? '保存' : '创建分类')),
               ),
             ),
           ),
@@ -518,8 +517,8 @@ class _ColorDot extends StatelessWidget {
     final color = hexToColor(hex, fallback: scheme.primary);
     final checkColor =
         ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-            ? Colors.white
-            : Colors.black;
+        ? Colors.white
+        : Colors.black;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -537,72 +536,6 @@ class _ColorDot extends StatelessWidget {
         alignment: Alignment.center,
         child: selected ? Icon(Icons.check, size: 16, color: checkColor) : null,
       ),
-    );
-  }
-}
-
-class _ParentPickerSheet extends StatelessWidget {
-  const _ParentPickerSheet({
-    required this.parents,
-    required this.selected,
-  });
-
-  final List<Category> parents;
-  final String? selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            XpSpacing.l,
-            XpSpacing.m,
-            XpSpacing.l,
-            XpSpacing.s,
-          ),
-          child: Text(
-            '选择父分类',
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: const Text('无（一级分类）'),
-                trailing: selected == null
-                    ? Icon(Icons.check, color: scheme.primary)
-                    : null,
-                onTap: () => Navigator.pop(context, _kNoParent),
-              ),
-              for (final parent in parents)
-                ListTile(
-                  leading: CategoryIconBadge(
-                    icon: parent.icon,
-                    color: hexToColor(parent.color, fallback: scheme.primary),
-                    size: 32,
-                    iconSize: 18,
-                  ),
-                  title: Text(
-                    parent.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: selected == parent.id
-                      ? Icon(Icons.check, color: scheme.primary)
-                      : null,
-                  onTap: () => Navigator.pop(context, parent.id),
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

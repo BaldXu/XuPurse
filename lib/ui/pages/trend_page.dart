@@ -14,7 +14,9 @@ import '../widgets/bill_tile.dart' show kExpenseColor, kIncomeColor;
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_filter_button.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_hidden_amount.dart';
+import '../widgets/xp_menu_options.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
@@ -434,6 +436,10 @@ class _AccountTrendCard extends ConsumerWidget {
             end: range.end,
           );
           final points = aggregateTrendPoints(daily, granularity);
+          final current = accounts.firstWhere(
+            (a) => a.id == selected,
+            orElse: () => accounts.first,
+          );
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,18 +447,23 @@ class _AccountTrendCard extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: selected,
-                      decoration: const InputDecoration(
-                        labelText: '单账户余额趋势',
-                        border: OutlineInputBorder(),
-                        isDense: true,
+                    child: XpGlassMenu<String?>(
+                      selected: selected,
+                      trigger: XpMenuFieldTrigger(
+                        value: current.name,
+                        decoration: const InputDecoration(
+                          labelText: '单账户余额趋势',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
                       ),
-                      items: [
-                        for (final a in accounts)
-                          DropdownMenuItem(value: a.id, child: Text(a.name)),
-                      ],
-                      onChanged: (v) => onSelected(v),
+                      options: xpAccountMenuOptions(
+                        accounts: accounts,
+                        showBalance: false,
+                      ),
+                      onSelected: (v) {
+                        if (v != null) onSelected(v);
+                      },
                     ),
                   ),
                   if (points.length >= 2) ...[

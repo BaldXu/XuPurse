@@ -13,6 +13,7 @@ import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_empty_state.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_hidden_amount.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
@@ -397,16 +398,18 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
       context: context,
       title: '批量修改币种',
       contentWidget: StatefulBuilder(
-        builder: (ctx, setDialogState) => DropdownButtonFormField<String>(
-          initialValue: code,
-          decoration: const InputDecoration(
-            labelText: '币种',
-            border: OutlineInputBorder(),
+        builder: (ctx, setDialogState) => XpGlassMenu<String>(
+          selected: code,
+          useRootOverlay: true,
+          trigger: XpMenuFieldTrigger(
+            value: code,
+            decoration: const InputDecoration(
+              labelText: '币种',
+              border: OutlineInputBorder(),
+            ),
           ),
-          items: [
-            for (final c in codes) DropdownMenuItem(value: c, child: Text(c)),
-          ],
-          onChanged: (v) => setDialogState(() => code = v ?? code),
+          options: [for (final c in codes) XpMenuOption(value: c, title: c)],
+          onSelected: (v) => setDialogState(() => code = v),
         ),
       ),
       actions: [

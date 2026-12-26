@@ -60,6 +60,7 @@ class GlassConfig {
     this.cardGlass = false,
     this.switchGlass = true,
     this.segmentedGlass = true,
+    this.menuGlass = true,
     this.toastGlass = true,
     this.sliderGlass = true,
   });
@@ -130,6 +131,9 @@ class GlassConfig {
   /// 分段选择器（全部 / 支出 / 收入 这类滑块单选栏）是否使用液态玻璃。
   final bool segmentedGlass;
 
+  /// 下拉选择菜单是否使用液态玻璃（关 = 不透明纯色面板，保留形变动画）。
+  final bool menuGlass;
+
   /// 底部提示条（toast）是否使用液态玻璃。
   final bool toastGlass;
 
@@ -162,6 +166,7 @@ class GlassConfig {
     bool? cardGlass,
     bool? switchGlass,
     bool? segmentedGlass,
+    bool? menuGlass,
     bool? toastGlass,
     bool? sliderGlass,
   }) {
@@ -186,6 +191,7 @@ class GlassConfig {
       cardGlass: cardGlass ?? this.cardGlass,
       switchGlass: switchGlass ?? this.switchGlass,
       segmentedGlass: segmentedGlass ?? this.segmentedGlass,
+      menuGlass: menuGlass ?? this.menuGlass,
       toastGlass: toastGlass ?? this.toastGlass,
       sliderGlass: sliderGlass ?? this.sliderGlass,
     );
@@ -211,6 +217,7 @@ class GlassConfig {
     'cardGlass': cardGlass,
     'switchGlass': switchGlass,
     'segmentedGlass': segmentedGlass,
+    'menuGlass': menuGlass,
     'toastGlass': toastGlass,
     'sliderGlass': sliderGlass,
   };
@@ -268,6 +275,7 @@ class GlassConfig {
       switchGlass: json['switchGlass'] as bool? ?? defaults.switchGlass,
       segmentedGlass:
           json['segmentedGlass'] as bool? ?? defaults.segmentedGlass,
+      menuGlass: json['menuGlass'] as bool? ?? defaults.menuGlass,
       toastGlass: json['toastGlass'] as bool? ?? defaults.toastGlass,
       sliderGlass: json['sliderGlass'] as bool? ?? defaults.sliderGlass,
     );
@@ -295,6 +303,7 @@ class GlassConfig {
       other.cardGlass == cardGlass &&
       other.switchGlass == switchGlass &&
       other.segmentedGlass == segmentedGlass &&
+      other.menuGlass == menuGlass &&
       other.toastGlass == toastGlass &&
       other.sliderGlass == sliderGlass;
 
@@ -319,6 +328,7 @@ class GlassConfig {
     cardGlass,
     switchGlass,
     segmentedGlass,
+    menuGlass,
     toastGlass,
     sliderGlass,
   ]);

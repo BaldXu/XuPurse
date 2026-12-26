@@ -27,9 +27,12 @@ import '../widgets/app_icon.dart';
 import '../widgets/calculator_view.dart';
 import '../widgets/category_icon_field.dart';
 import '../widgets/floating_calculator_container.dart';
+import '../widgets/tag_avatar.dart';
 import '../widgets/xp_capsule_chip.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_location_wait_dialog.dart';
+import '../widgets/xp_menu_options.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_switch.dart';
 import '../widgets/xp_picker_sheet.dart';
@@ -368,6 +371,12 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       ),
     );
     if (action == null || !mounted) return;
+    await _applyPlaceAction(action);
+  }
+
+  /// 执行位置操作：重新定位 / 仅城市级 / 手输 / 清除。
+  Future<void> _applyPlaceAction(String action) async {
+    if (!mounted) return;
     switch (action) {
       case 'locate':
         await _startLocate(force: true);
@@ -735,6 +744,11 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       selectedIds: _tagIds,
     );
     if (picked == null || !mounted) return;
+    _applyPickedTags(tags, picked);
+  }
+
+  /// 提交标签选择：更新选中集；新选中的标签若带优先币种，同步记账币种。
+  void _applyPickedTags(List<Tag> tags, Set<String> picked) {
     setState(() {
       final added = picked.difference(_tagIds);
       _tagIds
@@ -1391,20 +1405,55 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   List<Widget> _simpleChips() {
     final chips = <Widget>[];
     final isTransfer = _type == BillType.transfer;
+    final accounts =
+        ref.watch(accountsProvider).valueOrNull ?? const <Account>[];
+
+    Widget accountMenu({
+      required IconData icon,
+      required String fallbackLabel,
+      required bool income,
+    }) {
+      final currentId = income ? _incomeAccountId : _accountId;
+      final current = _accountOf(currentId);
+      return XpGlassMenu<String?>(
+        selected: currentId,
+        semanticLabel: '$fallbackLabel：${current?.name ?? '未选择'}',
+        menuSemanticLabel: income ? '选择转入账户' : '选择账户',
+        menuWidth: 300,
+        trigger: XpMenuTriggerCapsule(
+          icon: icon,
+          label: current?.name ?? fallbackLabel,
+          showArrow: false,
+        ),
+        options: xpAccountMenuOptions(accounts: accounts),
+        onSelected: (v) {
+          if (v == null) return;
+          setState(() {
+            if (income) {
+              _incomeAccountId = v;
+            } else {
+              _accountId = v;
+              // 切换账户后回到跟随账户币种。
+              _currencyCode = null;
+            }
+          });
+        },
+      );
+    }
 
     if (isTransfer) {
       chips.add(
-        XpCapsuleChip(
+        accountMenu(
           icon: Icons.south_west,
-          label: _accountOf(_accountId)?.name ?? '转出账户',
-          onTap: () => _pickAccount(income: false),
+          fallbackLabel: '转出账户',
+          income: false,
         ),
       );
       chips.add(
-        XpCapsuleChip(
+        accountMenu(
           icon: Icons.north_east,
-          label: _accountOf(_incomeAccountId)?.name ?? '转入账户',
-          onTap: () => _pickAccount(income: true),
+          fallbackLabel: '转入账户',
+          income: true,
         ),
       );
       final fee = parseYuanInput(_feeController.text) ?? 0;
@@ -1418,10 +1467,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       );
     } else {
       chips.add(
-        XpCapsuleChip(
+        accountMenu(
           icon: Icons.account_balance_wallet_outlined,
-          label: _accountOf(_accountId)?.name ?? '账户',
-          onTap: () => _pickAccount(income: false),
+          fallbackLabel: '账户',
+          income: false,
         ),
       );
     }
@@ -1437,11 +1486,24 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     final tags = ref.watch(tagsProvider).valueOrNull ?? const <Tag>[];
     if (tags.isNotEmpty) {
       chips.add(
-        XpCapsuleChip(
-          icon: Icons.label_outline,
-          label: _simpleTagLabel(tags),
-          selected: _tagIds.isNotEmpty,
-          onTap: _pickTags,
+        XpGlassPopover(
+          semanticLabel: '选择标签：${_simpleTagLabel(tags)}',
+          width: 280,
+          height: (48 + tags.length * 56 + 8).clamp(140.0, 380.0).toDouble(),
+          trigger: XpMenuTriggerCapsule(
+            icon: Icons.label_outline,
+            label: _simpleTagLabel(tags),
+            selected: _tagIds.isNotEmpty,
+            showArrow: false,
+          ),
+          contentBuilder: (context, close) => _TagPickerPopoverContent(
+            tags: tags,
+            initialIds: _tagIds,
+            onConfirm: (picked) {
+              _applyPickedTags(tags, picked);
+              close();
+            },
+          ),
         ),
       );
     }
@@ -1456,12 +1518,47 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       ),
     );
     if (_recordLocation) {
+      final placeLabel = _locating ? '定位中…' : (_placeLabel ?? '选择地点');
       chips.add(
-        XpCapsuleChip(
-          icon: Icons.my_location,
-          label: _locating ? '定位中…' : (_placeLabel ?? '选择地点'),
-          onTap: _locating ? null : _pickPlace,
-          maxWidth: 170,
+        XpGlassMenu<String>(
+          selected: null,
+          enabled: !_locating,
+          semanticLabel: '位置：$placeLabel',
+          menuSemanticLabel: '位置操作',
+          trigger: XpMenuTriggerCapsule(
+            icon: Icons.my_location,
+            label: placeLabel,
+            maxWidth: 170,
+            showArrow: false,
+          ),
+          options: [
+            if (_precision.usesSystem)
+              const XpMenuOption<String>(
+                value: 'locate',
+                title: '重新定位',
+                subtitle: '请求一次系统定位，精度由系统决定',
+                leading: Icon(Icons.my_location, size: 20),
+              ),
+            XpMenuOption<String>(
+              value: 'ip',
+              title: '仅城市级（IP）',
+              subtitle: '通过 IP 识别城市（如「中国-深圳」）',
+              leading: const Icon(Icons.language, size: 20),
+              enabled: _precision.isOn,
+            ),
+            const XpMenuOption<String>(
+              value: 'manual',
+              title: '手动输入地点',
+              leading: Icon(Icons.edit_location_alt_outlined, size: 20),
+            ),
+            if (_placeLabel != null)
+              const XpMenuOption<String>(
+                value: 'clear',
+                title: '清除位置',
+                leading: Icon(Icons.close, size: 20),
+              ),
+          ],
+          onSelected: _applyPlaceAction,
         ),
       );
     }
@@ -1489,14 +1586,26 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       );
     }
 
+    final accountCurrency = _accountCurrencyOf(_accountId);
     chips.add(
-      XpCapsuleChip(
-        icon: Icons.currency_exchange,
-        label:
-            '${XpCurrencyMetaConfig.flagOf(_effectiveCurrency)} '
-            '$_effectiveCurrency',
-        onTap: _pickCurrency,
-        maxWidth: 120,
+      XpGlassMenu<String?>(
+        selected: _currencyCode,
+        semanticLabel: '记账币种：$_effectiveCurrency',
+        menuSemanticLabel: '选择记账币种',
+        menuWidth: 260,
+        trigger: XpMenuTriggerCapsule(
+          icon: Icons.currency_exchange,
+          label:
+              '${XpCurrencyMetaConfig.flagOf(_effectiveCurrency)} '
+              '$_effectiveCurrency',
+          maxWidth: 120,
+          showArrow: false,
+        ),
+        options: xpCurrencyMenuOptions(accountCurrency: accountCurrency),
+        onSelected: (v) => setState(() {
+          // 选到与账户币种一致时等价于「跟随账户」，归一化成 null。
+          _currencyCode = v == accountCurrency ? null : v;
+        }),
       ),
     );
     return chips;
@@ -2552,6 +2661,125 @@ class _CategoryCellView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 简约明细页「标签」液态弹出层内容：多选标签，点「完成」才提交。
+///
+/// 关闭弹出层（点外部）= 不更改，与原底部弹窗语义一致。
+class _TagPickerPopoverContent extends StatefulWidget {
+  const _TagPickerPopoverContent({
+    required this.tags,
+    required this.initialIds,
+    required this.onConfirm,
+  });
+
+  final List<Tag> tags;
+  final Set<String> initialIds;
+  final ValueChanged<Set<String>> onConfirm;
+
+  @override
+  State<_TagPickerPopoverContent> createState() =>
+      _TagPickerPopoverContentState();
+}
+
+class _TagPickerPopoverContentState extends State<_TagPickerPopoverContent> {
+  late final Set<String> _selected = {...widget.initialIds};
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            XpSpacing.l,
+            XpSpacing.xs,
+            XpSpacing.xs,
+            XpSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '选择标签',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => widget.onConfirm({..._selected}),
+                child: const Text('完成'),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: xpDividerColor(scheme)),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: XpSpacing.xs),
+            itemCount: widget.tags.length,
+            itemBuilder: (context, i) {
+              final tag = widget.tags[i];
+              final selected = _selected.contains(tag.id);
+              final prefer = tag.preferCurrency;
+              return InkWell(
+                onTap: () => setState(() {
+                  if (!_selected.remove(tag.id)) _selected.add(tag.id);
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: XpSpacing.l,
+                    vertical: XpSpacing.s,
+                  ),
+                  child: Row(
+                    children: [
+                      TagAvatar(icon: tag.icon, color: tag.color, size: 32),
+                      const SizedBox(width: XpSpacing.m),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tag.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                            if (prefer != null && prefer.isNotEmpty)
+                              Text(
+                                '优先币种 $prefer',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (selected)
+                        Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

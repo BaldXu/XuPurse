@@ -6,6 +6,7 @@ import '../../domain/services/exchange_rate_service.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
@@ -60,22 +61,21 @@ class _CurrencySettingsPageState extends ConsumerState<CurrencySettingsPage>
                         loading: () => const LinearProgressIndicator(),
                         // 卡内 inline 小错误，非页面级场景，保留轻量 Text。
                         error: (e, _) => Text('加载失败：$e'),
-                        data: (base) => DropdownButtonFormField<String>(
-                          key: ValueKey(base),
-                          initialValue: base,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                            isDense: true,
+                        data: (base) => XpGlassMenu<String>(
+                          selected: base,
+                          trigger: XpMenuFieldTrigger(
+                            value: base,
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
                           ),
-                          items: [
+                          options: [
                             for (final code in CurrencyService.supportedCodes)
-                              DropdownMenuItem<String>(
-                                value: code,
-                                child: Text(code),
-                              ),
+                              XpMenuOption(value: code, title: code),
                           ],
-                          onChanged: (v) async {
-                            if (v == null || v == base) return;
+                          onSelected: (v) async {
+                            if (v == base) return;
                             final mgr = ref.read(databaseManagerProvider);
                             final bookId = mgr.currentBookId;
                             if (bookId == null || !context.mounted) return;

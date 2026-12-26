@@ -89,6 +89,18 @@ class _LiquidGlassSettingsPageState
                 ),
               ),
               XpParamRow(
+                label: '下拉菜单',
+                subtitle: '账户 / 分类 / 币种 / 排序这类展开选择菜单',
+                leadingIcon: Icons.expand_circle_down_outlined,
+                accent: XpAccent.glassMenu,
+                showChevron: false,
+                valueWidget: XpSwitch(
+                  value: config.menuGlass,
+                  onChanged: (value) =>
+                      update(config.copyWith(menuGlass: value)),
+                ),
+              ),
+              XpParamRow(
                 label: '提示条',
                 subtitle: '底部弹出的 toast 胶囊',
                 leadingIcon: Icons.notifications_active_outlined,

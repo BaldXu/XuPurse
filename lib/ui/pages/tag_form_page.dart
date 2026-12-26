@@ -20,9 +20,12 @@ import '../tokens/design_tokens.dart';
 import '../widgets/tag_avatar.dart';
 import '../widgets/tag_group_dialog.dart';
 import '../widgets/xp_card.dart';
-import '../widgets/xp_sheet.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_snack.dart';
 import 'category_icon_crop_page.dart';
+
+/// 标签分类菜单里「新建分类」动作项的哨兵值（不会与真实分组 id 冲突）。
+const String _kNewGroupValue = '__new_group__';
 
 /// 标签新增 / 编辑整页表单：同一个页面，标题不同。
 ///
@@ -239,30 +242,62 @@ class _TagFormPageState extends ConsumerState<TagFormPage>
                 const SizedBox(height: XpSpacing.l),
                 _sectionLabel(context, '标签分类'),
                 const SizedBox(height: XpSpacing.s),
-                _SelectorTile(
-                  value: groupName ?? '未分类',
-                  icon: Icons.folder_outlined,
-                  onTap: _saving ? null : _pickCategory,
+                XpGlassMenu<String?>(
+                  selected: _groupId,
+                  enabled: !_saving,
+                  trigger: _SelectorTile(
+                    value: groupName ?? '未分类',
+                    icon: Icons.folder_outlined,
+                    onTap: null,
+                  ),
+                  options: [
+                    const XpMenuOption<String?>(
+                      value: null,
+                      title: '未分类',
+                      leading: Icon(Icons.label_off_outlined, size: 20),
+                    ),
+                    for (final g in groups)
+                      XpMenuOption<String?>(
+                        value: g.id,
+                        title: g.name,
+                        leading: const Icon(Icons.folder_outlined, size: 20),
+                      ),
+                    XpMenuOption<String?>(
+                      value: _kNewGroupValue,
+                      title: '新建分类',
+                      leading: Icon(Icons.add, size: 20, color: scheme.primary),
+                    ),
+                  ],
+                  onSelected: (v) {
+                    if (v == _kNewGroupValue) {
+                      _createGroupFromMenu();
+                    } else {
+                      setState(() => _groupId = v);
+                    }
+                  },
                 ),
                 const SizedBox(height: XpSpacing.l),
                 _sectionLabel(context, '记账币种'),
                 const SizedBox(height: XpSpacing.s),
-                DropdownButtonFormField<String?>(
-                  key: ValueKey(_preferCurrency),
-                  initialValue: _preferCurrency,
-                  decoration: _fieldDecoration(context),
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface,
+                XpGlassMenu<String?>(
+                  selected: _preferCurrency,
+                  enabled: !_saving,
+                  trigger: XpMenuFieldTrigger(
+                    value: _preferCurrency ?? '跟随账户（不指定）',
+                    decoration: _fieldDecoration(context),
+                    valueStyle: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                    ),
                   ),
-                  items: [
-                    const DropdownMenuItem<String?>(
+                  options: [
+                    const XpMenuOption<String?>(
                       value: null,
-                      child: Text('跟随账户（不指定）'),
+                      title: '跟随账户（不指定）',
                     ),
                     for (final code in CurrencyService.supportedCodes)
-                      DropdownMenuItem<String?>(value: code, child: Text(code)),
+                      XpMenuOption<String?>(value: code, title: code),
                   ],
-                  onChanged: (v) => setState(() => _preferCurrency = v),
+                  onSelected: (v) => setState(() => _preferCurrency = v),
                 ),
                 const SizedBox(height: XpSpacing.xs),
                 Text(
@@ -392,14 +427,20 @@ class _TagFormPageState extends ConsumerState<TagFormPage>
     }
   }
 
-  Future<void> _pickCategory() async {
-    final picked = await showXpSheet<String>(
-      context: context,
-      heightFactor: 0.65,
-      builder: (_) => _TagCategoryPickerSheet(selectedId: _groupId),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _groupId = picked.isEmpty ? null : picked);
+  Future<void> _createGroupFromMenu() async {
+    final name = await showTagGroupNameDialog(context, title: '新建分类');
+    if (name == null || !mounted) return;
+    try {
+      final id = genId();
+      await ref
+          .read(tagRepoProvider)
+          .insertGroup(
+            TagGroupsCompanion.insert(id: id, name: name, createdAt: nowMs()),
+          );
+      if (mounted) setState(() => _groupId = id);
+    } catch (e) {
+      if (mounted) showXpSnack(context, '新建分类失败：$e', error: true);
+    }
   }
 
   Future<void> _save() async {
@@ -539,120 +580,5 @@ class _ColorDot extends StatelessWidget {
         child: selected ? Icon(Icons.check, size: 16, color: checkColor) : null,
       ),
     );
-  }
-}
-
-/// 标签分类选择面板：未分类 + 已建分类 + 新建分类入口。
-class _TagCategoryPickerSheet extends ConsumerWidget {
-  const _TagCategoryPickerSheet({this.selectedId});
-
-  final String? selectedId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final groups =
-        ref.watch(tagGroupsProvider).valueOrNull ?? const <TagGroup>[];
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            XpSpacing.l,
-            XpSpacing.s,
-            XpSpacing.l,
-            XpSpacing.s,
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '选择标签分类',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: XpSpacing.l),
-            children: [
-              _option(
-                context,
-                icon: Icons.label_off_outlined,
-                label: '未分类',
-                selected: selectedId == null,
-                onTap: () => Navigator.pop(context, ''),
-              ),
-              for (final g in groups)
-                _option(
-                  context,
-                  icon: Icons.folder_outlined,
-                  label: g.name,
-                  selected: selectedId == g.id,
-                  onTap: () => Navigator.pop(context, g.id),
-                ),
-              const Divider(height: 1),
-              _option(
-                context,
-                icon: Icons.add,
-                label: '新建分类',
-                selected: false,
-                color: scheme.primary,
-                onTap: () => _createGroup(context, ref),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _option(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    Color? color,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: XpSpacing.l,
-          vertical: XpSpacing.m,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
-            const SizedBox(width: XpSpacing.m),
-            Expanded(
-              child: Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(color: color),
-              ),
-            ),
-            if (selected) Icon(Icons.check, size: 20, color: scheme.primary),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _createGroup(BuildContext context, WidgetRef ref) async {
-    final name = await showTagGroupNameDialog(context, title: '新建分类');
-    if (name == null || !context.mounted) return;
-    try {
-      final id = genId();
-      await ref
-          .read(tagRepoProvider)
-          .insertGroup(
-            TagGroupsCompanion.insert(id: id, name: name, createdAt: nowMs()),
-          );
-      if (context.mounted) Navigator.pop(context, id);
-    } catch (e) {
-      if (context.mounted) showXpSnack(context, '新建分类失败：$e', error: true);
-    }
   }
 }

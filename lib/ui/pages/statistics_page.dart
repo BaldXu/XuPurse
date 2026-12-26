@@ -7,6 +7,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import 'statistics/stats_budget_section.dart';
@@ -365,67 +366,52 @@ class _RangeDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PopupMenuButton<StatsRangePreset>(
-      onSelected: onPresetSelected,
-      tooltip: '选择时间范围',
-      position: PopupMenuPosition.under,
-      itemBuilder: (context) => [
-        for (final p in StatsRangePreset.values)
-          if (p == StatsRangePreset.custom)
-            const PopupMenuDivider()
-          else
-            PopupMenuItem(
-              value: p,
-              child: Row(
-                children: [
-                  if (preset == p)
-                    Icon(Icons.check, size: 18, color: scheme.primary),
-                  const SizedBox(width: XpSpacing.s),
-                  Text(p.label),
-                ],
-              ),
-            ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: StatsRangePreset.custom,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+      child: XpGlassMenu<StatsRangePreset>(
+        selected: preset,
+        semanticLabel: label,
+        menuSemanticLabel: '选择时间范围',
+        trigger: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               AppIcon(
-                icon: Icons.date_range_outlined,
-                size: 18,
+                icon: Icons.calendar_month_outlined,
+                size: 16,
                 color: scheme.primary,
               ),
-              const SizedBox(width: XpSpacing.s),
-              Text(StatsRangePreset.custom.label),
+              const SizedBox(width: 6),
+              Text(label, style: Theme.of(context).textTheme.labelMedium),
+              const SizedBox(width: XpSpacing.xs),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
-      ],
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(
-              icon: Icons.calendar_month_outlined,
-              size: 16,
-              color: scheme.primary,
+        options: [
+          for (final p in StatsRangePreset.values)
+            XpMenuOption(
+              value: p,
+              title: p.label,
+              leading: p == StatsRangePreset.custom
+                  ? AppIcon(
+                      icon: Icons.date_range_outlined,
+                      size: 18,
+                      color: scheme.primary,
+                    )
+                  : null,
             ),
-            const SizedBox(width: 6),
-            Text(label, style: Theme.of(context).textTheme.labelMedium),
-            const SizedBox(width: XpSpacing.xs),
-            Icon(
-              Icons.arrow_drop_down,
-              size: 18,
-              color: scheme.onSurfaceVariant,
-            ),
-          ],
-        ),
+        ],
+        onSelected: onPresetSelected,
       ),
     );
   }

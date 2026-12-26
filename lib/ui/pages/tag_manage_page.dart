@@ -11,6 +11,7 @@ import '../widgets/tag_avatar.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_fab.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
@@ -31,8 +32,6 @@ enum _TagSort {
   final String label;
 }
 
-const String _kFilterAll = '__filter_all__';
-const String _kFilterByCategory = '__filter_by_category__';
 const String _kUnclassifiedValue = '__unclassified__';
 
 /// 标签管理页：概览统计 + 分类筛选/折叠 + 排序 + 新增/编辑/删除。
@@ -374,60 +373,50 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
       child: Row(
         children: [
           if (sortedGroups.isNotEmpty)
-            capsule(
-              PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                initialValue: filter == null ? _kFilterAll : _kFilterByCategory,
-                onSelected: (v) {
-                  if (v == _kFilterAll) {
-                    setState(() => _filterGroup = null);
-                  } else {
-                    _pickCategoryFilter(sortedGroups);
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: _kFilterAll, child: Text('全部')),
-                  PopupMenuItem(
-                    value: _kFilterByCategory,
-                    child: Text('按分类筛选'),
-                  ),
-                ],
-                child: capsuleContent(
-                  icon: Icons.filter_list,
-                  label: filterLabel,
-                ),
+            XpGlassMenu<String?>(
+              selected: filter,
+              semanticLabel: filterLabel,
+              menuSemanticLabel: '筛选标签',
+              trigger: capsule(
+                capsuleContent(icon: Icons.filter_list, label: filterLabel),
               ),
+              options: [
+                const XpMenuOption<String?>(
+                  value: null,
+                  title: '全部',
+                  leading: Icon(Icons.select_all, size: 20),
+                ),
+                for (final g in sortedGroups)
+                  XpMenuOption<String?>(
+                    value: g.id,
+                    title: g.name,
+                    leading: const Icon(Icons.folder_outlined, size: 20),
+                  ),
+                const XpMenuOption<String?>(
+                  value: _kUnclassifiedValue,
+                  title: '未分类',
+                  leading: Icon(Icons.label_off_outlined, size: 20),
+                ),
+              ],
+              onSelected: (v) => setState(() => _filterGroup = v),
             ),
           const Spacer(),
-          capsule(
-            PopupMenuButton<_TagSort>(
-              padding: EdgeInsets.zero,
-              initialValue: _sort,
-              onSelected: (v) => setState(() => _sort = v),
-              itemBuilder: (context) => [
-                for (final s in _TagSort.values)
-                  PopupMenuItem(value: s, child: Text(s.label)),
-              ],
-              child: capsuleContent(
-                icon: Icons.swap_vert,
-                label: '排序：${_sort.label}',
-              ),
+          XpGlassMenu<_TagSort>(
+            selected: _sort,
+            semanticLabel: '排序：${_sort.label}',
+            menuSemanticLabel: '排序方式',
+            trigger: capsule(
+              capsuleContent(icon: Icons.swap_vert, label: '排序：${_sort.label}'),
             ),
+            options: [
+              for (final s in _TagSort.values)
+                XpMenuOption(value: s, title: s.label),
+            ],
+            onSelected: (v) => setState(() => _sort = v),
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _pickCategoryFilter(List<TagGroup> groups) async {
-    final picked = await showXpSheet<String>(
-      context: context,
-      heightFactor: 0.65,
-      builder: (_) =>
-          _TagCategoryFilterSheet(groups: groups, selectedId: _filterGroup),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _filterGroup = picked.isEmpty ? null : picked);
   }
 
   Future<void> _delete(Tag tag) async {
@@ -619,71 +608,6 @@ class _TagRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 按分类筛选弹窗：竖向列出用户新建的分类（末尾带「未分类」）。
-class _TagCategoryFilterSheet extends StatelessWidget {
-  const _TagCategoryFilterSheet({required this.groups, this.selectedId});
-
-  final List<TagGroup> groups;
-  final String? selectedId;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            XpSpacing.l,
-            XpSpacing.s,
-            XpSpacing.l,
-            XpSpacing.s,
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '按分类筛选',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: XpSpacing.l),
-            children: [
-              for (final g in groups)
-                ListTile(
-                  leading: Icon(
-                    Icons.folder_outlined,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  title: Text(g.name),
-                  trailing: selectedId == g.id
-                      ? Icon(Icons.check, color: scheme.primary)
-                      : null,
-                  onTap: () => Navigator.pop(context, g.id),
-                ),
-              ListTile(
-                leading: Icon(
-                  Icons.label_off_outlined,
-                  color: scheme.onSurfaceVariant,
-                ),
-                title: const Text('未分类'),
-                trailing: selectedId == _kUnclassifiedValue
-                    ? Icon(Icons.check, color: scheme.primary)
-                    : null,
-                onTap: () => Navigator.pop(context, _kUnclassifiedValue),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

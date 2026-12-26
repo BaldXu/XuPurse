@@ -39,6 +39,7 @@ enum XpAccent {
   liquidGlass(205, 0.42, 0.47), // 液态玻璃 / 磨砂
   glassSwitch(232, 0.44, 0.48), // 切换开关
   glassSegmented(286, 0.42, 0.50), // 分段选择器
+  glassMenu(96, 0.42, 0.45), // 下拉选择菜单
   glassToast(18, 0.54, 0.50), // 提示条
   glassSlider(158, 0.42, 0.43), // 滑动选择条
   navStyle(192, 0.44, 0.46), // 导航栏样式
