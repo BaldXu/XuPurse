@@ -14,6 +14,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/currency_flag.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_stagger_in.dart';
@@ -415,10 +416,7 @@ class _AccountRow extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  XpCurrencyMetaConfig.flagOf(account.currency),
-                  style: textTheme.titleSmall,
-                ),
+                CurrencyFlagView(code: account.currency, size: 20),
                 const SizedBox(width: XpSpacing.xs),
                 XpHiddenAmount(
                   amountKey: account.id,

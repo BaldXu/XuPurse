@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 /// 品牌图标分组（选择器分组 chips 用）。
 enum BrandGroup {
+  /// 选择器里的「货币」分组：不是品牌，展示币种旗帜（`currency:CNY`）。
+  currency('货币'),
   pay('支付'),
   bank('银行'),
   broker('券商'),
@@ -54,7 +56,6 @@ class BrandIcon {
   /// 检索关键词：中文别名、英文名、拼音、首字母缩写（如 `zfb` / `zhifubao`）。
   final List<String> keywords;
 
-
   /// 衬底颜色：
   /// - [mono] 形态 = 底色（线稿染白铺在上面）；
   /// - 彩色原图但需要白底时（Visa、银联）= 白底；
@@ -75,7 +76,6 @@ class BrandIcon {
 
   /// 存库前缀：账单 extra / 账户 icon 里存的就是 `brand:alipay`。
   static const String refPrefix = 'brand:';
-
 
   /// 存库用字符串。
   String get ref => '$refPrefix$id';

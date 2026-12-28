@@ -5,13 +5,15 @@ import '../../domain/services/currency_service.dart';
 import '../../domain/services/exchange_rate_service.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
+import '../tokens/currency_meta.dart';
+import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/currency_flag.dart';
 import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
-import '../tokens/design_tokens.dart';
 
 /// 汇率设置页：列出内置币种汇率，可手动覆盖（1 单位外币 = X 本位币）。
 class CurrencySettingsPage extends ConsumerStatefulWidget {
@@ -47,50 +49,98 @@ class _CurrencySettingsPageState extends ConsumerState<CurrencySettingsPage>
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            child: XpCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('本位币', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: XpSpacing.s),
-                  ref
-                      .watch(baseCurrencyProvider)
-                      .when(
-                        loading: () => const LinearProgressIndicator(),
-                        // 卡内 inline 小错误，非页面级场景，保留轻量 Text。
-                        error: (e, _) => Text('加载失败：$e'),
-                        data: (base) => XpGlassMenu<String>(
-                          selected: base,
-                          trigger: XpMenuFieldTrigger(
-                            value: base,
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              isDense: true,
+          ref
+              .watch(baseCurrencyProvider)
+              .when(
+                loading: () => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+                  child: XpCard(
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: XpSpacing.m),
+                        Text(
+                          '本位币加载中…',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // 卡内 inline 小错误，非页面级场景，保留轻量 Text。
+                error: (e, _) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
+                  child: XpCard(child: Text('本位币加载失败：$e')),
+                ),
+                data: (base) {
+                  final scheme = Theme.of(context).colorScheme;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: XpSpacing.l,
+                    ),
+                    child: XpGlassMenu<String>(
+                      selected: base,
+                      semanticLabel:
+                          '本位币：${XpCurrencyMetaConfig.labelOf(base)}',
+                      menuSemanticLabel: '选择本位币',
+                      // 整张卡就是选择入口：圆形货币图标 + 本位币：中文名 + 笔。
+                      trigger: XpCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: XpSpacing.l,
+                          vertical: XpSpacing.m,
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 19,
+                              backgroundColor: scheme.primary.withValues(
+                                alpha: 0.10,
+                              ),
+                              child: CurrencyFlagView(code: base, size: 22),
                             ),
-                          ),
-                          options: [
-                            for (final code in CurrencyService.supportedCodes)
-                              XpMenuOption(value: code, title: code),
+                            const SizedBox(width: XpSpacing.m),
+                            Expanded(
+                              child: Text(
+                                '本位币：${XpCurrencyMetaConfig.labelOf(base)}',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            const Icon(Icons.edit_outlined, size: 18),
                           ],
-                          onSelected: (v) async {
-                            if (v == base) return;
-                            final mgr = ref.read(databaseManagerProvider);
-                            final bookId = mgr.currentBookId;
-                            if (bookId == null || !context.mounted) return;
-                            await mgr.updateBookBaseCurrency(bookId, v);
-                            ref.invalidate(baseCurrencyProvider);
-                            if (context.mounted) {
-                              showXpSnack(context, '本位币已切换为 $v');
-                            }
-                          },
                         ),
                       ),
-                ],
+                      options: [
+                        for (final code in CurrencyService.supportedCodes)
+                          XpMenuOption(
+                            value: code,
+                            title:
+                                '$code · ${XpCurrencyMetaConfig.labelOf(code)}',
+                            leading: CurrencyFlagView(code: code, size: 20),
+                          ),
+                      ],
+                      onSelected: (v) async {
+                        if (v == base) return;
+                        final mgr = ref.read(databaseManagerProvider);
+                        final bookId = mgr.currentBookId;
+                        if (bookId == null || !context.mounted) return;
+                        await mgr.updateBookBaseCurrency(bookId, v);
+                        ref.invalidate(baseCurrencyProvider);
+                        if (context.mounted) {
+                          showXpSnack(
+                            context,
+                            '本位币已切换为 ${XpCurrencyMetaConfig.labelOf(v)}',
+                          );
+                        }
+                      },
+                    ),
+                  );
+                },
               ),
-            ),
-          ),
           const SizedBox(height: XpSpacing.l),
           // ── 一键更新汇率入口（走公开汇率源，不依赖 AI 配置）──
           Padding(
@@ -159,15 +209,11 @@ class _CurrencySettingsPageState extends ConsumerState<CurrencySettingsPage>
               children: [
                 for (final code in CurrencyService.supportedCodes)
                   ListTile(
-                    leading: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.12),
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                      child: Text(
-                        code.substring(0, 1),
-                        style: Theme.of(context).textTheme.labelMedium,
+                    leading: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Center(
+                        child: CurrencyFlagView(code: code, size: 30),
                       ),
                     ),
                     title: Text(code),
@@ -367,8 +413,14 @@ class _RateDiffRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 48,
-            child: Text(code, style: theme.textTheme.labelMedium),
+            width: 68,
+            child: Row(
+              children: [
+                CurrencyFlagView(code: code, size: 16),
+                const SizedBox(width: 4),
+                Text(code, style: theme.textTheme.labelMedium),
+              ],
+            ),
           ),
           Expanded(
             child: Text(

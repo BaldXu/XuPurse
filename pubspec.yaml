@@ -2,7 +2,7 @@ name: xupurse
 description: "XuPurse - 个人记账软件"
 publish_to: 'none'
 
-version: 0.8.1+26
+version: 0.9.0+27
 
 environment:
   sdk: ^3.9.2

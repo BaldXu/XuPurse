@@ -7,6 +7,7 @@ import '../../domain/services/currency_service.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'currency_flag.dart';
 import 'tag_avatar.dart';
 import 'xp_hidden_amount.dart';
 import 'xp_param_row.dart';
@@ -366,10 +367,7 @@ class _AccountBalance extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          XpCurrencyMetaConfig.flagOf(account.currency),
-          style: textTheme.titleSmall,
-        ),
+        CurrencyFlagView(code: account.currency, size: 20),
         const SizedBox(width: XpSpacing.xs),
         XpHiddenAmount(
           amountKey: account.id,
@@ -393,12 +391,7 @@ class _Flag extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 36,
-      child: Center(
-        child: Text(
-          XpCurrencyMetaConfig.flagOf(code),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-      ),
+      child: Center(child: CurrencyFlagView(code: code, size: 24)),
     );
   }
 }

@@ -9,7 +9,9 @@ import '../../core/utils/twemoji_icons.dart';
 import '../../state/custom_icon_providers.dart';
 import '../../state/icon_pack_provider.dart';
 import '../../state/theme_provider.dart';
+import '../tokens/currency_meta.dart';
 import 'brand_icon_view.dart';
+import 'currency_flag.dart';
 
 /// 纯操作符号（方向/关闭/确认/更多等），设计上不参与图标包切换，
 /// 因此不计入 [AppIcon] 的未登记映射告警。
@@ -77,6 +79,11 @@ class AppIcon extends ConsumerWidget {
     // 切换简约/twemoji 时真实品牌仍必须保持自己的颜色。
     final brand = brandIconOf(name);
     if (brand != null) return BrandIconView(icon: brand, size: size);
+    // 币种旗帜图标（`currency:CNY`）：真实 SVG 旗帜，不参与图标包切换。
+    final currencyCode = currencyCodeOfIconRef(name);
+    if (currencyCode != null) {
+      return CurrencyFlagView(code: currencyCode, size: size);
+    }
     final customId = customIconIdOf(name);
     if (customId != null) {
       final bytes = ref.watch(customIconBytesProvider(customId));

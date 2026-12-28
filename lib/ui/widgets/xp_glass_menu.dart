@@ -360,6 +360,7 @@ class XpMenuFieldTrigger extends StatelessWidget {
   const XpMenuFieldTrigger({
     super.key,
     required this.value,
+    this.leading,
     this.decoration = const InputDecoration(
       border: OutlineInputBorder(),
       isDense: true,
@@ -368,6 +369,10 @@ class XpMenuFieldTrigger extends StatelessWidget {
   });
 
   final String value;
+
+  /// 值前的可选前置内容（如币种旗帜）。
+  final Widget? leading;
+
   final InputDecoration decoration;
   final TextStyle? valueStyle;
 
@@ -379,6 +384,7 @@ class XpMenuFieldTrigger extends StatelessWidget {
       decoration: decoration,
       child: Row(
         children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 8)],
           Expanded(
             child: Text(
               value,

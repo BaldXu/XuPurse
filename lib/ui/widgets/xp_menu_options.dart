@@ -7,6 +7,7 @@ import '../../domain/services/currency_service.dart';
 import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'currency_flag.dart';
 import 'xp_glass_menu.dart';
 import 'xp_hidden_amount.dart';
 
@@ -110,7 +111,7 @@ class _AutoMenuAvatar extends StatelessWidget {
   }
 }
 
-/// 币种旗帜（24×24 控件，内部居中渲染 emoji 旗帜）。
+/// 币种旗帜（24×24 控件，内部居中渲染 SVG 旗帜）。
 class _FlagMenuIcon extends StatelessWidget {
   const _FlagMenuIcon({required this.code});
 
@@ -121,12 +122,7 @@ class _FlagMenuIcon extends StatelessWidget {
     return SizedBox(
       width: 24,
       height: 24,
-      child: Center(
-        child: Text(
-          XpCurrencyMetaConfig.flagOf(code),
-          style: const TextStyle(fontSize: 16, height: 1.1),
-        ),
-      ),
+      child: Center(child: CurrencyFlagView(code: code, size: 20)),
     );
   }
 }
@@ -149,10 +145,7 @@ class _AccountBalance extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          XpCurrencyMetaConfig.flagOf(account.currency),
-          style: textTheme.labelMedium,
-        ),
+        CurrencyFlagView(code: account.currency, size: 18),
         const SizedBox(width: XpSpacing.xs),
         XpHiddenAmount(
           amountKey: account.id,
