@@ -397,6 +397,12 @@ class RestoreService {
         (m) => RecommendationIgnore.fromJson(m).toCompanion(true),
         data['recommendation_ignores'],
       );
+      _batchInsert(
+        batch,
+        db.quickRecommendationStates,
+        (m) => QuickRecommendationState.fromJson(m).toCompanion(true),
+        data['quick_recommendation_states'],
+      );
     });
     // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
     try {

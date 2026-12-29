@@ -21336,6 +21336,279 @@ class RecommendationIgnoresCompanion
   }
 }
 
+class $QuickRecommendationStatesTable extends QuickRecommendationStates
+    with TableInfo<$QuickRecommendationStatesTable, QuickRecommendationState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $QuickRecommendationStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _analyzedAtMeta = const VerificationMeta(
+    'analyzedAt',
+  );
+  @override
+  late final GeneratedColumn<int> analyzedAt = GeneratedColumn<int>(
+    'analyzed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _billCountMeta = const VerificationMeta(
+    'billCount',
+  );
+  @override
+  late final GeneratedColumn<int> billCount = GeneratedColumn<int>(
+    'bill_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, analyzedAt, billCount];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'quick_recommendation_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<QuickRecommendationState> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('analyzed_at')) {
+      context.handle(
+        _analyzedAtMeta,
+        analyzedAt.isAcceptableOrUnknown(data['analyzed_at']!, _analyzedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_analyzedAtMeta);
+    }
+    if (data.containsKey('bill_count')) {
+      context.handle(
+        _billCountMeta,
+        billCount.isAcceptableOrUnknown(data['bill_count']!, _billCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_billCountMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  QuickRecommendationState map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QuickRecommendationState(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      analyzedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}analyzed_at'],
+      )!,
+      billCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bill_count'],
+      )!,
+    );
+  }
+
+  @override
+  $QuickRecommendationStatesTable createAlias(String alias) {
+    return $QuickRecommendationStatesTable(attachedDatabase, alias);
+  }
+}
+
+class QuickRecommendationState extends DataClass
+    implements Insertable<QuickRecommendationState> {
+  final String id;
+  final int analyzedAt;
+  final int billCount;
+  const QuickRecommendationState({
+    required this.id,
+    required this.analyzedAt,
+    required this.billCount,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['analyzed_at'] = Variable<int>(analyzedAt);
+    map['bill_count'] = Variable<int>(billCount);
+    return map;
+  }
+
+  QuickRecommendationStatesCompanion toCompanion(bool nullToAbsent) {
+    return QuickRecommendationStatesCompanion(
+      id: Value(id),
+      analyzedAt: Value(analyzedAt),
+      billCount: Value(billCount),
+    );
+  }
+
+  factory QuickRecommendationState.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QuickRecommendationState(
+      id: serializer.fromJson<String>(json['id']),
+      analyzedAt: serializer.fromJson<int>(json['analyzedAt']),
+      billCount: serializer.fromJson<int>(json['billCount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'analyzedAt': serializer.toJson<int>(analyzedAt),
+      'billCount': serializer.toJson<int>(billCount),
+    };
+  }
+
+  QuickRecommendationState copyWith({
+    String? id,
+    int? analyzedAt,
+    int? billCount,
+  }) => QuickRecommendationState(
+    id: id ?? this.id,
+    analyzedAt: analyzedAt ?? this.analyzedAt,
+    billCount: billCount ?? this.billCount,
+  );
+  QuickRecommendationState copyWithCompanion(
+    QuickRecommendationStatesCompanion data,
+  ) {
+    return QuickRecommendationState(
+      id: data.id.present ? data.id.value : this.id,
+      analyzedAt: data.analyzedAt.present
+          ? data.analyzedAt.value
+          : this.analyzedAt,
+      billCount: data.billCount.present ? data.billCount.value : this.billCount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuickRecommendationState(')
+          ..write('id: $id, ')
+          ..write('analyzedAt: $analyzedAt, ')
+          ..write('billCount: $billCount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, analyzedAt, billCount);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QuickRecommendationState &&
+          other.id == this.id &&
+          other.analyzedAt == this.analyzedAt &&
+          other.billCount == this.billCount);
+}
+
+class QuickRecommendationStatesCompanion
+    extends UpdateCompanion<QuickRecommendationState> {
+  final Value<String> id;
+  final Value<int> analyzedAt;
+  final Value<int> billCount;
+  final Value<int> rowid;
+  const QuickRecommendationStatesCompanion({
+    this.id = const Value.absent(),
+    this.analyzedAt = const Value.absent(),
+    this.billCount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  QuickRecommendationStatesCompanion.insert({
+    required String id,
+    required int analyzedAt,
+    required int billCount,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       analyzedAt = Value(analyzedAt),
+       billCount = Value(billCount);
+  static Insertable<QuickRecommendationState> custom({
+    Expression<String>? id,
+    Expression<int>? analyzedAt,
+    Expression<int>? billCount,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (analyzedAt != null) 'analyzed_at': analyzedAt,
+      if (billCount != null) 'bill_count': billCount,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  QuickRecommendationStatesCompanion copyWith({
+    Value<String>? id,
+    Value<int>? analyzedAt,
+    Value<int>? billCount,
+    Value<int>? rowid,
+  }) {
+    return QuickRecommendationStatesCompanion(
+      id: id ?? this.id,
+      analyzedAt: analyzedAt ?? this.analyzedAt,
+      billCount: billCount ?? this.billCount,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (analyzedAt.present) {
+      map['analyzed_at'] = Variable<int>(analyzedAt.value);
+    }
+    if (billCount.present) {
+      map['bill_count'] = Variable<int>(billCount.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuickRecommendationStatesCompanion(')
+          ..write('id: $id, ')
+          ..write('analyzedAt: $analyzedAt, ')
+          ..write('billCount: $billCount, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -21382,6 +21655,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $QuickEntriesTable quickEntries = $QuickEntriesTable(this);
   late final $RecommendationIgnoresTable recommendationIgnores =
       $RecommendationIgnoresTable(this);
+  late final $QuickRecommendationStatesTable quickRecommendationStates =
+      $QuickRecommendationStatesTable(this);
   late final Index idxAccountsCategory = Index(
     'idx_accounts_category',
     'CREATE INDEX idx_accounts_category ON accounts (category, enabled)',
@@ -21493,6 +21768,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgetMutes,
     quickEntries,
     recommendationIgnores,
+    quickRecommendationStates,
     idxAccountsCategory,
     idxCategoriesParent,
     idxBillsTime,
@@ -31863,6 +32139,189 @@ typedef $$RecommendationIgnoresTableProcessedTableManager =
       RecommendationIgnore,
       PrefetchHooks Function()
     >;
+typedef $$QuickRecommendationStatesTableCreateCompanionBuilder =
+    QuickRecommendationStatesCompanion Function({
+      required String id,
+      required int analyzedAt,
+      required int billCount,
+      Value<int> rowid,
+    });
+typedef $$QuickRecommendationStatesTableUpdateCompanionBuilder =
+    QuickRecommendationStatesCompanion Function({
+      Value<String> id,
+      Value<int> analyzedAt,
+      Value<int> billCount,
+      Value<int> rowid,
+    });
+
+class $$QuickRecommendationStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $QuickRecommendationStatesTable> {
+  $$QuickRecommendationStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get analyzedAt => $composableBuilder(
+    column: $table.analyzedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get billCount => $composableBuilder(
+    column: $table.billCount,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$QuickRecommendationStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $QuickRecommendationStatesTable> {
+  $$QuickRecommendationStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get analyzedAt => $composableBuilder(
+    column: $table.analyzedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get billCount => $composableBuilder(
+    column: $table.billCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$QuickRecommendationStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $QuickRecommendationStatesTable> {
+  $$QuickRecommendationStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get analyzedAt => $composableBuilder(
+    column: $table.analyzedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get billCount =>
+      $composableBuilder(column: $table.billCount, builder: (column) => column);
+}
+
+class $$QuickRecommendationStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $QuickRecommendationStatesTable,
+          QuickRecommendationState,
+          $$QuickRecommendationStatesTableFilterComposer,
+          $$QuickRecommendationStatesTableOrderingComposer,
+          $$QuickRecommendationStatesTableAnnotationComposer,
+          $$QuickRecommendationStatesTableCreateCompanionBuilder,
+          $$QuickRecommendationStatesTableUpdateCompanionBuilder,
+          (
+            QuickRecommendationState,
+            BaseReferences<
+              _$AppDatabase,
+              $QuickRecommendationStatesTable,
+              QuickRecommendationState
+            >,
+          ),
+          QuickRecommendationState,
+          PrefetchHooks Function()
+        > {
+  $$QuickRecommendationStatesTableTableManager(
+    _$AppDatabase db,
+    $QuickRecommendationStatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$QuickRecommendationStatesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$QuickRecommendationStatesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$QuickRecommendationStatesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> analyzedAt = const Value.absent(),
+                Value<int> billCount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QuickRecommendationStatesCompanion(
+                id: id,
+                analyzedAt: analyzedAt,
+                billCount: billCount,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int analyzedAt,
+                required int billCount,
+                Value<int> rowid = const Value.absent(),
+              }) => QuickRecommendationStatesCompanion.insert(
+                id: id,
+                analyzedAt: analyzedAt,
+                billCount: billCount,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$QuickRecommendationStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $QuickRecommendationStatesTable,
+      QuickRecommendationState,
+      $$QuickRecommendationStatesTableFilterComposer,
+      $$QuickRecommendationStatesTableOrderingComposer,
+      $$QuickRecommendationStatesTableAnnotationComposer,
+      $$QuickRecommendationStatesTableCreateCompanionBuilder,
+      $$QuickRecommendationStatesTableUpdateCompanionBuilder,
+      (
+        QuickRecommendationState,
+        BaseReferences<
+          _$AppDatabase,
+          $QuickRecommendationStatesTable,
+          QuickRecommendationState
+        >,
+      ),
+      QuickRecommendationState,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -31934,4 +32393,9 @@ class $AppDatabaseManager {
       $$QuickEntriesTableTableManager(_db, _db.quickEntries);
   $$RecommendationIgnoresTableTableManager get recommendationIgnores =>
       $$RecommendationIgnoresTableTableManager(_db, _db.recommendationIgnores);
+  $$QuickRecommendationStatesTableTableManager get quickRecommendationStates =>
+      $$QuickRecommendationStatesTableTableManager(
+        _db,
+        _db.quickRecommendationStates,
+      );
 }

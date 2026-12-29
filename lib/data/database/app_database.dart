@@ -46,6 +46,7 @@ part 'app_database.g.dart';
     BudgetMutes,
     QuickEntries,
     RecommendationIgnores,
+    QuickRecommendationStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -66,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -263,6 +264,10 @@ WHERE NOT EXISTS (
         // v17：快捷记账项目 + 推荐忽略记录（账本库；随账本切换与备份）。
         await m.createTable(quickEntries);
         await m.createTable(recommendationIgnores);
+      }
+      if (from < 18) {
+        // v18：快捷推荐的上次分析标记（手动刷新推荐用）。
+        await m.createTable(quickRecommendationStates);
       }
     },
   );

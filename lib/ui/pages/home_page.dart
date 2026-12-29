@@ -126,6 +126,8 @@ class _HomePageState extends ConsumerState<HomePage>
                 ),
               ),
             ),
+            // ── 快捷记账卡片（偏好开关打开 + 已有快捷项目才显示） ──
+            const SliverToBoxAdapter(child: QuickHomeCard()),
             // ── 过滤栏：类型 + 日期范围 ──
             SliverToBoxAdapter(
               child: _FilterBar(
@@ -136,8 +138,6 @@ class _HomePageState extends ConsumerState<HomePage>
                 },
               ),
             ),
-            // ── 快捷记账卡片（偏好开关打开 + 已有快捷项目才显示） ──
-            const SliverToBoxAdapter(child: QuickHomeCard()),
             // ── 账单流 ──
             billsAsync.when(
               // 关键：逐月加载时 billsProvider 因 watch 重建会短暂进入

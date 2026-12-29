@@ -83,4 +83,27 @@ class QuickEntryRepository {
   Future<void> clearIgnore(String fingerprint) => (_db.delete(
     _db.recommendationIgnores,
   )..where((t) => t.fingerprint.equals(fingerprint))).go();
+
+  // ---------- 推荐分析标记（手动刷新推荐） ----------
+
+  /// 单行记录：id 恒为 'last'。
+  static const String lastStateId = 'last';
+
+  Stream<QuickRecommendationState?> watchRecommendationState() =>
+      (_db.select(_db.quickRecommendationStates)
+            ..where((t) => t.id.equals(lastStateId)))
+          .watchSingleOrNull();
+
+  Future<void> saveRecommendationState({
+    required int analyzedAt,
+    required int billCount,
+  }) => _db
+      .into(_db.quickRecommendationStates)
+      .insertOnConflictUpdate(
+        QuickRecommendationStatesCompanion.insert(
+          id: lastStateId,
+          analyzedAt: analyzedAt,
+          billCount: billCount,
+        ),
+      );
 }

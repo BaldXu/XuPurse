@@ -101,7 +101,7 @@ class QuickHomeCard extends ConsumerWidget {
               ),
               const SizedBox(height: XpSpacing.xs),
               SizedBox(
-                height: 88,
+                height: 72,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
@@ -196,7 +196,6 @@ class _QuickHomeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final content = Column(
       children: [
@@ -209,15 +208,6 @@ class _QuickHomeItem extends StatelessWidget {
           style: textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.w500,
           ),
-        ),
-        const SizedBox(height: 1),
-        Text(
-          quickEntryAmountLabel(entry),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.labelSmall
-              ?.copyWith(color: scheme.onSurfaceVariant, fontSize: 10)
-              .tabular,
         ),
       ],
     );

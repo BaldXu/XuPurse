@@ -40,6 +40,12 @@ final recommendationIgnoresProvider = StreamProvider<List<RecommendationIgnore>>
   (ref) => ref.watch(quickEntryRepoProvider).watchIgnores(),
 );
 
+/// 上次推荐分析标记（null = 还没分析过）。
+final quickRecommendationStateProvider =
+    StreamProvider<QuickRecommendationState?>(
+      (ref) => ref.watch(quickEntryRepoProvider).watchRecommendationState(),
+    );
+
 /// 推荐分析用的全量账单流（不随首页月份/筛选变化）。
 final allBillsForRecommendationProvider = StreamProvider<List<Bill>>(
   (ref) => ref.watch(billRepoProvider).watchAll(),

@@ -134,6 +134,9 @@ class BackupService {
       'recommendation_ignores': await _rows(
         db.select(db.recommendationIgnores),
       ),
+      'quick_recommendation_states': await _rows(
+        db.select(db.quickRecommendationStates),
+      ),
     };
   }
 

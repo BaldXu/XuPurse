@@ -916,6 +916,19 @@ class QuickEntries extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 快捷记账推荐的上次分析标记（账本库；随备份走）。
+///
+/// 只存一行（id = 'last'）：上次分析时间与当时账单总数。
+/// 用途：手动刷新推荐时判断「自上次分析后新增的明细」是否超过 3 条。
+class QuickRecommendationStates extends Table {
+  TextColumn get id => text()();
+  IntColumn get analyzedAt => integer()();
+  IntColumn get billCount => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 预算提醒临时免打扰（按周期生效，到该周期结束自动失效）。
 class BudgetMutes extends Table {
   TextColumn get id => text()();

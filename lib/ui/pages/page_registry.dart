@@ -37,6 +37,7 @@ import 'notification_settings_page.dart';
 import 'page_search_page.dart';
 import 'preference_page.dart';
 import 'quick/quick_manage_page.dart';
+import 'quick/quick_recommendations_page.dart';
 import 'recurring/recurring_page.dart';
 import 'report/report_list_page.dart';
 import 'report/report_providers.dart';
@@ -190,6 +191,15 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 12,
     keywords: const ['kjz', 'kuaijie', '快速记账', 'quick'],
     buildPage: () => const QuickManagePage(),
+  ),
+  XpPageEntry(
+    id: 'quick-recommendations',
+    title: '快捷记账推荐',
+    icon: Icons.auto_awesome_outlined,
+    accent: XpAccent.quickEntry,
+    group: XpPageGroup.feature,
+    keywords: const ['kjjztj', '快捷推荐', '推荐', 'quick recommend'],
+    buildPage: () => const QuickRecommendationsPage(),
   ),
   XpPageEntry(
     id: 'categories',
