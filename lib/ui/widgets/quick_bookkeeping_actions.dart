@@ -27,12 +27,10 @@ Future<void> runQuickBooking(
     final result = await controller.book(entry, amountOverride: amountOverride);
     // null = 被防连点拦下：静默忽略，不提示也不生成账单。
     if (result == null || !context.mounted) return;
-    final billId = result.billId;
     showXpSnack(
       context,
       '已记「${entry.name}」¥${formatYuan(result.amount)}',
-      actionLabel: '撤销',
-      onAction: () => _undoBooking(context, container, billId),
+      duration: const Duration(seconds: 3),
     );
   } on QuickEntryException catch (e) {
     if (!context.mounted) return;
@@ -40,20 +38,6 @@ Future<void> runQuickBooking(
   } catch (e) {
     if (!context.mounted) return;
     showXpSnack(context, '记账失败：$e', error: true);
-  }
-}
-
-/// 撤销本次快捷记账：只删生成的账单，不影响快捷项目。
-Future<void> _undoBooking(
-  BuildContext context,
-  ProviderContainer container,
-  String billId,
-) async {
-  try {
-    await container.read(quickBookkeepingControllerProvider).undo(billId);
-    if (context.mounted) showXpSnack(context, '已撤销');
-  } catch (e) {
-    if (context.mounted) showXpSnack(context, '撤销失败：$e', error: true);
   }
 }
 

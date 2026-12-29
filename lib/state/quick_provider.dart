@@ -197,10 +197,6 @@ class QuickBookkeepingController {
     }
   }
 
-  /// 撤销本次快捷记账（只删生成的账单，不影响快捷项目）。
-  Future<void> undo(String billId) =>
-      _ref.read(quickEntryServiceProvider).undo(billId);
-
   /// 忽略推荐：90 天内不再出现同一条推荐。
   Future<void> ignoreRecommendation(String fingerprint, String kind) =>
       _ref.read(quickEntryRepoProvider).ignore(fingerprint, kind);

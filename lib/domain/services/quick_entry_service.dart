@@ -256,9 +256,6 @@ class QuickEntryService {
     );
   }
 
-  /// 撤销本次快捷记账：只删生成的账单（余额/快照一起回滚），不动快捷项目。
-  Future<void> undo(String billId) => _bills.deleteBill(billId);
-
   // ---------- 私有 ----------
 
   void _validate(QuickEntryInput input) {

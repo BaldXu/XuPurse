@@ -25,15 +25,12 @@ void showXpSnack(
   BuildContext context,
   String message, {
   bool error = false,
-  String? actionLabel,
-  VoidCallback? onAction,
   Duration? duration,
 }) {
   final glassOn = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(liquidGlassProvider).toastGlass;
-  final hasAction = actionLabel != null && onAction != null;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -46,13 +43,6 @@ void showXpSnack(
             quality: glassQualityFor(glassOn),
           ),
         ),
-        action: hasAction
-            ? SnackBarAction(
-                label: actionLabel,
-                textColor: Theme.of(context).colorScheme.primary,
-                onPressed: onAction,
-              )
-            : null,
         behavior: SnackBarBehavior.floating,
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -63,8 +53,6 @@ void showXpSnack(
             duration ??
             (error
                 ? const Duration(seconds: 4)
-                : hasAction
-                ? const Duration(seconds: 6)
                 : const Duration(seconds: 2)),
       ),
     );
