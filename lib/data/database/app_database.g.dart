@@ -20319,6 +20319,1023 @@ class BudgetMutesCompanion extends UpdateCompanion<BudgetMute> {
   }
 }
 
+class $QuickEntriesTable extends QuickEntries
+    with TableInfo<$QuickEntriesTable, QuickEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $QuickEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _amountModeMeta = const VerificationMeta(
+    'amountMode',
+  );
+  @override
+  late final GeneratedColumn<String> amountMode = GeneratedColumn<String>(
+    'amount_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tagIdsMeta = const VerificationMeta('tagIds');
+  @override
+  late final GeneratedColumn<String> tagIds = GeneratedColumn<String>(
+    'tag_ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortMeta = const VerificationMeta('sort');
+  @override
+  late final GeneratedColumn<int> sort = GeneratedColumn<int>(
+    'sort',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    icon,
+    type,
+    amount,
+    amountMode,
+    categoryId,
+    accountId,
+    tagIds,
+    comment,
+    sort,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'quick_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<QuickEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    }
+    if (data.containsKey('amount_mode')) {
+      context.handle(
+        _amountModeMeta,
+        amountMode.isAcceptableOrUnknown(data['amount_mode']!, _amountModeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountModeMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('tag_ids')) {
+      context.handle(
+        _tagIdsMeta,
+        tagIds.isAcceptableOrUnknown(data['tag_ids']!, _tagIdsMeta),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
+    if (data.containsKey('sort')) {
+      context.handle(
+        _sortMeta,
+        sort.isAcceptableOrUnknown(data['sort']!, _sortMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  QuickEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QuickEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      amountMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}amount_mode'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
+      tagIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_ids'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
+      sort: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $QuickEntriesTable createAlias(String alias) {
+    return $QuickEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class QuickEntry extends DataClass implements Insertable<QuickEntry> {
+  final String id;
+  final String name;
+  final String? icon;
+  final String type;
+  final int amount;
+  final String amountMode;
+  final String? categoryId;
+  final String? accountId;
+  final String? tagIds;
+  final String? comment;
+  final int sort;
+  final int createdAt;
+  final int updatedAt;
+  const QuickEntry({
+    required this.id,
+    required this.name,
+    this.icon,
+    required this.type,
+    required this.amount,
+    required this.amountMode,
+    this.categoryId,
+    this.accountId,
+    this.tagIds,
+    this.comment,
+    required this.sort,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
+    }
+    map['type'] = Variable<String>(type);
+    map['amount'] = Variable<int>(amount);
+    map['amount_mode'] = Variable<String>(amountMode);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
+    }
+    if (!nullToAbsent || tagIds != null) {
+      map['tag_ids'] = Variable<String>(tagIds);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
+    map['sort'] = Variable<int>(sort);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  QuickEntriesCompanion toCompanion(bool nullToAbsent) {
+    return QuickEntriesCompanion(
+      id: Value(id),
+      name: Value(name),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
+      type: Value(type),
+      amount: Value(amount),
+      amountMode: Value(amountMode),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
+      tagIds: tagIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagIds),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
+      sort: Value(sort),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory QuickEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QuickEntry(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      icon: serializer.fromJson<String?>(json['icon']),
+      type: serializer.fromJson<String>(json['type']),
+      amount: serializer.fromJson<int>(json['amount']),
+      amountMode: serializer.fromJson<String>(json['amountMode']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
+      tagIds: serializer.fromJson<String?>(json['tagIds']),
+      comment: serializer.fromJson<String?>(json['comment']),
+      sort: serializer.fromJson<int>(json['sort']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'icon': serializer.toJson<String?>(icon),
+      'type': serializer.toJson<String>(type),
+      'amount': serializer.toJson<int>(amount),
+      'amountMode': serializer.toJson<String>(amountMode),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'accountId': serializer.toJson<String?>(accountId),
+      'tagIds': serializer.toJson<String?>(tagIds),
+      'comment': serializer.toJson<String?>(comment),
+      'sort': serializer.toJson<int>(sort),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  QuickEntry copyWith({
+    String? id,
+    String? name,
+    Value<String?> icon = const Value.absent(),
+    String? type,
+    int? amount,
+    String? amountMode,
+    Value<String?> categoryId = const Value.absent(),
+    Value<String?> accountId = const Value.absent(),
+    Value<String?> tagIds = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
+    int? sort,
+    int? createdAt,
+    int? updatedAt,
+  }) => QuickEntry(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    icon: icon.present ? icon.value : this.icon,
+    type: type ?? this.type,
+    amount: amount ?? this.amount,
+    amountMode: amountMode ?? this.amountMode,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    accountId: accountId.present ? accountId.value : this.accountId,
+    tagIds: tagIds.present ? tagIds.value : this.tagIds,
+    comment: comment.present ? comment.value : this.comment,
+    sort: sort ?? this.sort,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  QuickEntry copyWithCompanion(QuickEntriesCompanion data) {
+    return QuickEntry(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      amountMode: data.amountMode.present
+          ? data.amountMode.value
+          : this.amountMode,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      tagIds: data.tagIds.present ? data.tagIds.value : this.tagIds,
+      comment: data.comment.present ? data.comment.value : this.comment,
+      sort: data.sort.present ? data.sort.value : this.sort,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuickEntry(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('amountMode: $amountMode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('tagIds: $tagIds, ')
+          ..write('comment: $comment, ')
+          ..write('sort: $sort, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    icon,
+    type,
+    amount,
+    amountMode,
+    categoryId,
+    accountId,
+    tagIds,
+    comment,
+    sort,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QuickEntry &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.icon == this.icon &&
+          other.type == this.type &&
+          other.amount == this.amount &&
+          other.amountMode == this.amountMode &&
+          other.categoryId == this.categoryId &&
+          other.accountId == this.accountId &&
+          other.tagIds == this.tagIds &&
+          other.comment == this.comment &&
+          other.sort == this.sort &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> icon;
+  final Value<String> type;
+  final Value<int> amount;
+  final Value<String> amountMode;
+  final Value<String?> categoryId;
+  final Value<String?> accountId;
+  final Value<String?> tagIds;
+  final Value<String?> comment;
+  final Value<int> sort;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const QuickEntriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.amountMode = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.tagIds = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  QuickEntriesCompanion.insert({
+    required String id,
+    required String name,
+    this.icon = const Value.absent(),
+    required String type,
+    this.amount = const Value.absent(),
+    required String amountMode,
+    this.categoryId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.tagIds = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.sort = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       type = Value(type),
+       amountMode = Value(amountMode),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<QuickEntry> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? icon,
+    Expression<String>? type,
+    Expression<int>? amount,
+    Expression<String>? amountMode,
+    Expression<String>? categoryId,
+    Expression<String>? accountId,
+    Expression<String>? tagIds,
+    Expression<String>? comment,
+    Expression<int>? sort,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (icon != null) 'icon': icon,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
+      if (amountMode != null) 'amount_mode': amountMode,
+      if (categoryId != null) 'category_id': categoryId,
+      if (accountId != null) 'account_id': accountId,
+      if (tagIds != null) 'tag_ids': tagIds,
+      if (comment != null) 'comment': comment,
+      if (sort != null) 'sort': sort,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  QuickEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? icon,
+    Value<String>? type,
+    Value<int>? amount,
+    Value<String>? amountMode,
+    Value<String?>? categoryId,
+    Value<String?>? accountId,
+    Value<String?>? tagIds,
+    Value<String?>? comment,
+    Value<int>? sort,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return QuickEntriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      icon: icon ?? this.icon,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      amountMode: amountMode ?? this.amountMode,
+      categoryId: categoryId ?? this.categoryId,
+      accountId: accountId ?? this.accountId,
+      tagIds: tagIds ?? this.tagIds,
+      comment: comment ?? this.comment,
+      sort: sort ?? this.sort,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (amountMode.present) {
+      map['amount_mode'] = Variable<String>(amountMode.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (tagIds.present) {
+      map['tag_ids'] = Variable<String>(tagIds.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
+    if (sort.present) {
+      map['sort'] = Variable<int>(sort.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuickEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('icon: $icon, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('amountMode: $amountMode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('tagIds: $tagIds, ')
+          ..write('comment: $comment, ')
+          ..write('sort: $sort, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RecommendationIgnoresTable extends RecommendationIgnores
+    with TableInfo<$RecommendationIgnoresTable, RecommendationIgnore> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecommendationIgnoresTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ignoredAtMeta = const VerificationMeta(
+    'ignoredAt',
+  );
+  @override
+  late final GeneratedColumn<int> ignoredAt = GeneratedColumn<int>(
+    'ignored_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [fingerprint, kind, ignoredAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recommendation_ignores';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecommendationIgnore> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fingerprintMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('ignored_at')) {
+      context.handle(
+        _ignoredAtMeta,
+        ignoredAt.isAcceptableOrUnknown(data['ignored_at']!, _ignoredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ignoredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {fingerprint};
+  @override
+  RecommendationIgnore map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecommendationIgnore(
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      ignoredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ignored_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RecommendationIgnoresTable createAlias(String alias) {
+    return $RecommendationIgnoresTable(attachedDatabase, alias);
+  }
+}
+
+class RecommendationIgnore extends DataClass
+    implements Insertable<RecommendationIgnore> {
+  final String fingerprint;
+  final String kind;
+  final int ignoredAt;
+  const RecommendationIgnore({
+    required this.fingerprint,
+    required this.kind,
+    required this.ignoredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['fingerprint'] = Variable<String>(fingerprint);
+    map['kind'] = Variable<String>(kind);
+    map['ignored_at'] = Variable<int>(ignoredAt);
+    return map;
+  }
+
+  RecommendationIgnoresCompanion toCompanion(bool nullToAbsent) {
+    return RecommendationIgnoresCompanion(
+      fingerprint: Value(fingerprint),
+      kind: Value(kind),
+      ignoredAt: Value(ignoredAt),
+    );
+  }
+
+  factory RecommendationIgnore.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecommendationIgnore(
+      fingerprint: serializer.fromJson<String>(json['fingerprint']),
+      kind: serializer.fromJson<String>(json['kind']),
+      ignoredAt: serializer.fromJson<int>(json['ignoredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fingerprint': serializer.toJson<String>(fingerprint),
+      'kind': serializer.toJson<String>(kind),
+      'ignoredAt': serializer.toJson<int>(ignoredAt),
+    };
+  }
+
+  RecommendationIgnore copyWith({
+    String? fingerprint,
+    String? kind,
+    int? ignoredAt,
+  }) => RecommendationIgnore(
+    fingerprint: fingerprint ?? this.fingerprint,
+    kind: kind ?? this.kind,
+    ignoredAt: ignoredAt ?? this.ignoredAt,
+  );
+  RecommendationIgnore copyWithCompanion(RecommendationIgnoresCompanion data) {
+    return RecommendationIgnore(
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      ignoredAt: data.ignoredAt.present ? data.ignoredAt.value : this.ignoredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecommendationIgnore(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('kind: $kind, ')
+          ..write('ignoredAt: $ignoredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(fingerprint, kind, ignoredAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecommendationIgnore &&
+          other.fingerprint == this.fingerprint &&
+          other.kind == this.kind &&
+          other.ignoredAt == this.ignoredAt);
+}
+
+class RecommendationIgnoresCompanion
+    extends UpdateCompanion<RecommendationIgnore> {
+  final Value<String> fingerprint;
+  final Value<String> kind;
+  final Value<int> ignoredAt;
+  final Value<int> rowid;
+  const RecommendationIgnoresCompanion({
+    this.fingerprint = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.ignoredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecommendationIgnoresCompanion.insert({
+    required String fingerprint,
+    required String kind,
+    required int ignoredAt,
+    this.rowid = const Value.absent(),
+  }) : fingerprint = Value(fingerprint),
+       kind = Value(kind),
+       ignoredAt = Value(ignoredAt);
+  static Insertable<RecommendationIgnore> custom({
+    Expression<String>? fingerprint,
+    Expression<String>? kind,
+    Expression<int>? ignoredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (kind != null) 'kind': kind,
+      if (ignoredAt != null) 'ignored_at': ignoredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecommendationIgnoresCompanion copyWith({
+    Value<String>? fingerprint,
+    Value<String>? kind,
+    Value<int>? ignoredAt,
+    Value<int>? rowid,
+  }) {
+    return RecommendationIgnoresCompanion(
+      fingerprint: fingerprint ?? this.fingerprint,
+      kind: kind ?? this.kind,
+      ignoredAt: ignoredAt ?? this.ignoredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (ignoredAt.present) {
+      map['ignored_at'] = Variable<int>(ignoredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecommendationIgnoresCompanion(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('kind: $kind, ')
+          ..write('ignoredAt: $ignoredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -20362,6 +21379,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BudgetReminderEventsTable budgetReminderEvents =
       $BudgetReminderEventsTable(this);
   late final $BudgetMutesTable budgetMutes = $BudgetMutesTable(this);
+  late final $QuickEntriesTable quickEntries = $QuickEntriesTable(this);
+  late final $RecommendationIgnoresTable recommendationIgnores =
+      $RecommendationIgnoresTable(this);
   late final Index idxAccountsCategory = Index(
     'idx_accounts_category',
     'CREATE INDEX idx_accounts_category ON accounts (category, enabled)',
@@ -20430,6 +21450,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_wish_prices_wish',
     'CREATE INDEX idx_wish_prices_wish ON wish_prices (wish_id, created_at)',
   );
+  late final Index idxQuickEntriesSort = Index(
+    'idx_quick_entries_sort',
+    'CREATE INDEX idx_quick_entries_sort ON quick_entries (sort)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -20467,6 +21491,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgetAllocations,
     budgetReminderEvents,
     budgetMutes,
+    quickEntries,
+    recommendationIgnores,
     idxAccountsCategory,
     idxCategoriesParent,
     idxBillsTime,
@@ -20484,6 +21510,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxRecurringRulesNext,
     idxWishSavingsWish,
     idxWishPricesWish,
+    idxQuickEntriesSort,
   ];
 }
 
@@ -30297,6 +31324,545 @@ typedef $$BudgetMutesTableProcessedTableManager =
       BudgetMute,
       PrefetchHooks Function()
     >;
+typedef $$QuickEntriesTableCreateCompanionBuilder =
+    QuickEntriesCompanion Function({
+      required String id,
+      required String name,
+      Value<String?> icon,
+      required String type,
+      Value<int> amount,
+      required String amountMode,
+      Value<String?> categoryId,
+      Value<String?> accountId,
+      Value<String?> tagIds,
+      Value<String?> comment,
+      Value<int> sort,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$QuickEntriesTableUpdateCompanionBuilder =
+    QuickEntriesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String?> icon,
+      Value<String> type,
+      Value<int> amount,
+      Value<String> amountMode,
+      Value<String?> categoryId,
+      Value<String?> accountId,
+      Value<String?> tagIds,
+      Value<String?> comment,
+      Value<int> sort,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$QuickEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $QuickEntriesTable> {
+  $$QuickEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get amountMode => $composableBuilder(
+    column: $table.amountMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagIds => $composableBuilder(
+    column: $table.tagIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$QuickEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $QuickEntriesTable> {
+  $$QuickEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get amountMode => $composableBuilder(
+    column: $table.amountMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagIds => $composableBuilder(
+    column: $table.tagIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$QuickEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $QuickEntriesTable> {
+  $$QuickEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get amountMode => $composableBuilder(
+    column: $table.amountMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get tagIds =>
+      $composableBuilder(column: $table.tagIds, builder: (column) => column);
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<int> get sort =>
+      $composableBuilder(column: $table.sort, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$QuickEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $QuickEntriesTable,
+          QuickEntry,
+          $$QuickEntriesTableFilterComposer,
+          $$QuickEntriesTableOrderingComposer,
+          $$QuickEntriesTableAnnotationComposer,
+          $$QuickEntriesTableCreateCompanionBuilder,
+          $$QuickEntriesTableUpdateCompanionBuilder,
+          (
+            QuickEntry,
+            BaseReferences<_$AppDatabase, $QuickEntriesTable, QuickEntry>,
+          ),
+          QuickEntry,
+          PrefetchHooks Function()
+        > {
+  $$QuickEntriesTableTableManager(_$AppDatabase db, $QuickEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$QuickEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$QuickEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$QuickEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> icon = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> amountMode = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> tagIds = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<int> sort = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QuickEntriesCompanion(
+                id: id,
+                name: name,
+                icon: icon,
+                type: type,
+                amount: amount,
+                amountMode: amountMode,
+                categoryId: categoryId,
+                accountId: accountId,
+                tagIds: tagIds,
+                comment: comment,
+                sort: sort,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String?> icon = const Value.absent(),
+                required String type,
+                Value<int> amount = const Value.absent(),
+                required String amountMode,
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> tagIds = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<int> sort = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => QuickEntriesCompanion.insert(
+                id: id,
+                name: name,
+                icon: icon,
+                type: type,
+                amount: amount,
+                amountMode: amountMode,
+                categoryId: categoryId,
+                accountId: accountId,
+                tagIds: tagIds,
+                comment: comment,
+                sort: sort,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$QuickEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $QuickEntriesTable,
+      QuickEntry,
+      $$QuickEntriesTableFilterComposer,
+      $$QuickEntriesTableOrderingComposer,
+      $$QuickEntriesTableAnnotationComposer,
+      $$QuickEntriesTableCreateCompanionBuilder,
+      $$QuickEntriesTableUpdateCompanionBuilder,
+      (
+        QuickEntry,
+        BaseReferences<_$AppDatabase, $QuickEntriesTable, QuickEntry>,
+      ),
+      QuickEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$RecommendationIgnoresTableCreateCompanionBuilder =
+    RecommendationIgnoresCompanion Function({
+      required String fingerprint,
+      required String kind,
+      required int ignoredAt,
+      Value<int> rowid,
+    });
+typedef $$RecommendationIgnoresTableUpdateCompanionBuilder =
+    RecommendationIgnoresCompanion Function({
+      Value<String> fingerprint,
+      Value<String> kind,
+      Value<int> ignoredAt,
+      Value<int> rowid,
+    });
+
+class $$RecommendationIgnoresTableFilterComposer
+    extends Composer<_$AppDatabase, $RecommendationIgnoresTable> {
+  $$RecommendationIgnoresTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ignoredAt => $composableBuilder(
+    column: $table.ignoredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecommendationIgnoresTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecommendationIgnoresTable> {
+  $$RecommendationIgnoresTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ignoredAt => $composableBuilder(
+    column: $table.ignoredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecommendationIgnoresTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecommendationIgnoresTable> {
+  $$RecommendationIgnoresTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get ignoredAt =>
+      $composableBuilder(column: $table.ignoredAt, builder: (column) => column);
+}
+
+class $$RecommendationIgnoresTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecommendationIgnoresTable,
+          RecommendationIgnore,
+          $$RecommendationIgnoresTableFilterComposer,
+          $$RecommendationIgnoresTableOrderingComposer,
+          $$RecommendationIgnoresTableAnnotationComposer,
+          $$RecommendationIgnoresTableCreateCompanionBuilder,
+          $$RecommendationIgnoresTableUpdateCompanionBuilder,
+          (
+            RecommendationIgnore,
+            BaseReferences<
+              _$AppDatabase,
+              $RecommendationIgnoresTable,
+              RecommendationIgnore
+            >,
+          ),
+          RecommendationIgnore,
+          PrefetchHooks Function()
+        > {
+  $$RecommendationIgnoresTableTableManager(
+    _$AppDatabase db,
+    $RecommendationIgnoresTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecommendationIgnoresTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$RecommendationIgnoresTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$RecommendationIgnoresTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> fingerprint = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> ignoredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecommendationIgnoresCompanion(
+                fingerprint: fingerprint,
+                kind: kind,
+                ignoredAt: ignoredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String fingerprint,
+                required String kind,
+                required int ignoredAt,
+                Value<int> rowid = const Value.absent(),
+              }) => RecommendationIgnoresCompanion.insert(
+                fingerprint: fingerprint,
+                kind: kind,
+                ignoredAt: ignoredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecommendationIgnoresTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecommendationIgnoresTable,
+      RecommendationIgnore,
+      $$RecommendationIgnoresTableFilterComposer,
+      $$RecommendationIgnoresTableOrderingComposer,
+      $$RecommendationIgnoresTableAnnotationComposer,
+      $$RecommendationIgnoresTableCreateCompanionBuilder,
+      $$RecommendationIgnoresTableUpdateCompanionBuilder,
+      (
+        RecommendationIgnore,
+        BaseReferences<
+          _$AppDatabase,
+          $RecommendationIgnoresTable,
+          RecommendationIgnore
+        >,
+      ),
+      RecommendationIgnore,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -30364,4 +31930,8 @@ class $AppDatabaseManager {
       $$BudgetReminderEventsTableTableManager(_db, _db.budgetReminderEvents);
   $$BudgetMutesTableTableManager get budgetMutes =>
       $$BudgetMutesTableTableManager(_db, _db.budgetMutes);
+  $$QuickEntriesTableTableManager get quickEntries =>
+      $$QuickEntriesTableTableManager(_db, _db.quickEntries);
+  $$RecommendationIgnoresTableTableManager get recommendationIgnores =>
+      $$RecommendationIgnoresTableTableManager(_db, _db.recommendationIgnores);
 }

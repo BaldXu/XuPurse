@@ -36,6 +36,7 @@ import 'nav_bar_style_page.dart';
 import 'notification_settings_page.dart';
 import 'page_search_page.dart';
 import 'preference_page.dart';
+import 'quick/quick_manage_page.dart';
 import 'recurring/recurring_page.dart';
 import 'report/report_list_page.dart';
 import 'report/report_providers.dart';
@@ -179,6 +180,16 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 1,
     keywords: const ['zqjz', '周期', 'recurring'],
     buildPage: () => const RecurringPage(),
+  ),
+  XpPageEntry(
+    id: 'quick',
+    title: '快捷记账',
+    icon: Icons.bolt_outlined,
+    accent: XpAccent.quickEntry,
+    group: XpPageGroup.feature,
+    mineOrder: 12,
+    keywords: const ['kjz', 'kuaijie', '快速记账', 'quick'],
+    buildPage: () => const QuickManagePage(),
   ),
   XpPageEntry(
     id: 'categories',
@@ -726,6 +737,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'AccountFormPage': '账户编辑表单，需要已有账户上下文',
   'CategoryFormPage': '分类编辑表单，需要分类 / 父分类上下文',
   'RecurringFormPage': '周期规则编辑表单，需要规则上下文',
+  'QuickEntryFormPage': '快捷项目新建 / 编辑表单，需要项目上下文',
   'WishFormPage': '愿望编辑表单，需要愿望上下文',
   'BudgetEditPage': '预算编辑表单，需要预算数据与请求类型',
   'CategoryIconPickerPage': '图标选择器，需要选中值与配色上下文',

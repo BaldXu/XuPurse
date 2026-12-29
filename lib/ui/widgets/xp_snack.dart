@@ -21,11 +21,19 @@ import '../tokens/design_tokens.dart';
 /// （success → 绿色对勾、error → 红叉……），导致「已保存」「已切换」这类
 /// 普通提示全被贴上一个绿勾，视觉很突兀。这里改成自绘胶囊：
 /// 默认不带任何图标，只靠描边色区分 error（红）与普通提示（主题色）。
-void showXpSnack(BuildContext context, String message, {bool error = false}) {
+void showXpSnack(
+  BuildContext context,
+  String message, {
+  bool error = false,
+  String? actionLabel,
+  VoidCallback? onAction,
+  Duration? duration,
+}) {
   final glassOn = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(liquidGlassProvider).toastGlass;
+  final hasAction = actionLabel != null && onAction != null;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -38,15 +46,26 @@ void showXpSnack(BuildContext context, String message, {bool error = false}) {
             quality: glassQualityFor(glassOn),
           ),
         ),
+        action: hasAction
+            ? SnackBarAction(
+                label: actionLabel,
+                textColor: Theme.of(context).colorScheme.primary,
+                onPressed: onAction,
+              )
+            : null,
         behavior: SnackBarBehavior.floating,
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         shape: const RoundedRectangleBorder(),
-        duration: error
-            ? const Duration(seconds: 4)
-            : const Duration(seconds: 2),
+        duration:
+            duration ??
+            (error
+                ? const Duration(seconds: 4)
+                : hasAction
+                ? const Duration(seconds: 6)
+                : const Duration(seconds: 2)),
       ),
     );
 }

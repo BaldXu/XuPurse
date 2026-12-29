@@ -384,6 +384,19 @@ class RestoreService {
         (m) => BudgetMute.fromJson(m).toCompanion(true),
         data['budget_mutes'],
       );
+      // 快捷记账：项目与推荐忽略记录（旧备份没有这两段时自动跳过）。
+      _batchInsert(
+        batch,
+        db.quickEntries,
+        (m) => QuickEntry.fromJson(m).toCompanion(true),
+        data['quick_entries'],
+      );
+      _batchInsert(
+        batch,
+        db.recommendationIgnores,
+        (m) => RecommendationIgnore.fromJson(m).toCompanion(true),
+        data['recommendation_ignores'],
+      );
     });
     // 恢复是批量写入，统计缓存整算一次（我的页用户卡）。
     try {

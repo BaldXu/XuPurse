@@ -129,6 +129,11 @@ class BackupService {
         db.select(db.budgetReminderEvents),
       ),
       'budget_mutes': await _rows(db.select(db.budgetMutes)),
+      // 快捷记账：项目与推荐忽略记录（按账本存，必须一起备份）。
+      'quick_entries': await _rows(db.select(db.quickEntries)),
+      'recommendation_ignores': await _rows(
+        db.select(db.recommendationIgnores),
+      ),
     };
   }
 

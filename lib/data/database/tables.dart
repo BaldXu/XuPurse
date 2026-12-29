@@ -881,6 +881,41 @@ class BudgetReminderEvents extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 过级快捷记账的忽略记录（按账本库；随备份走）。
+///
+/// 指纹 = 推荐类别 + 归一化名称（如 `quick:地铁`）。忽略后 90 天内不再出现。
+class RecommendationIgnores extends Table {
+  TextColumn get fingerprint => text()();
+  TextColumn get kind => text()();
+  IntColumn get ignoredAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {fingerprint};
+}
+
+/// 快捷记账项目（账本库；切账本跟着切）。
+///
+/// [amount]：固定金额模式 = 固定额；其余模式 = 最近一次记账金额（0 表示还没有）。
+@TableIndex(name: 'idx_quick_entries_sort', columns: {#sort})
+class QuickEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get icon => text().nullable()();
+  TextColumn get type => text()();
+  IntColumn get amount => integer().withDefault(const Constant(0))();
+  TextColumn get amountMode => text()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get accountId => text().nullable()();
+  TextColumn get tagIds => text().nullable()();
+  TextColumn get comment => text().nullable()();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 预算提醒临时免打扰（按周期生效，到该周期结束自动失效）。
 class BudgetMutes extends Table {
   TextColumn get id => text()();

@@ -14,6 +14,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart';
+import '../widgets/quick_home_card.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_filter_button.dart';
@@ -135,6 +136,8 @@ class _HomePageState extends ConsumerState<HomePage>
                 },
               ),
             ),
+            // ── 快捷记账卡片（偏好开关打开 + 已有快捷项目才显示） ──
+            const SliverToBoxAdapter(child: QuickHomeCard()),
             // ── 账单流 ──
             billsAsync.when(
               // 关键：逐月加载时 billsProvider 因 watch 重建会短暂进入

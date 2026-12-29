@@ -6,6 +6,7 @@ import '../../state/date_header_tap_provider.dart';
 import '../../state/instant_open_provider.dart';
 import '../../state/keyboard_haptic_provider.dart';
 import '../../state/location_precision_provider.dart';
+import '../../state/quick_provider.dart';
 import '../../state/screen_orientation_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
@@ -37,6 +38,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
     final hapticOn = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
+    final showQuickCard = ref.watch(quickHomeCardEnabledProvider);
 
     return buildXpScaffold(
       appBar: AppBar(title: const Text('偏好设置')),
@@ -80,6 +82,24 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                     value: instantOpen,
                     onChanged: (v) =>
                         ref.read(instantOpenProvider.notifier).set(v),
+                  ),
+                ),
+                const XpParamDivider(),
+                // 首页显示快捷记账：开关打开且已有快捷项目时，首页才展示卡片。
+                XpParamRow(
+                  leadingIcon: Icons.grid_view_rounded,
+                  accent: XpAccent.quickEntry,
+                  label: '首页显示快捷记账',
+                  subtitle: '开启后，首页展示已配置的快捷记账卡片',
+                  showChevron: false,
+                  onTap: () => ref
+                      .read(quickHomeCardEnabledProvider.notifier)
+                      .set(!showQuickCard),
+                  valueWidget: XpSwitch(
+                    value: showQuickCard,
+                    onChanged: (v) => ref
+                        .read(quickHomeCardEnabledProvider.notifier)
+                        .set(v),
                   ),
                 ),
                 const XpParamDivider(),

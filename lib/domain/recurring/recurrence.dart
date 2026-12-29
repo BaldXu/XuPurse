@@ -11,13 +11,14 @@ library;
 import 'package:flutter/foundation.dart';
 
 /// 周期类型。
-enum RecurrenceFreq { daily, weekly, monthly, yearly }
+enum RecurrenceFreq { daily, weekly, monthly, quarterly, yearly }
 
 extension RecurrenceFreqX on RecurrenceFreq {
   String get label => switch (this) {
     RecurrenceFreq.daily => '每天',
     RecurrenceFreq.weekly => '每周',
     RecurrenceFreq.monthly => '每月',
+    RecurrenceFreq.quarterly => '每季度',
     RecurrenceFreq.yearly => '每年',
   };
 
@@ -97,6 +98,8 @@ class RecurrenceSpec {
         return '每${s.weekdays.map(weekdayLabel).join('、')}';
       case RecurrenceFreq.monthly:
         return '每月 ${s.dayOfMonth} 日';
+      case RecurrenceFreq.quarterly:
+        return '每季度 ${s.dayOfMonth} 日';
       case RecurrenceFreq.yearly:
         return '每年 ${s.monthOfYear} 月 ${s.dayOfMonth} 日';
     }
@@ -153,6 +156,8 @@ class RecurrenceSpec {
             y++;
           }
         }
+      case RecurrenceFreq.quarterly:
+        found = _nextQuarterly(s.dayOfMonth, cursor, startDay);
       case RecurrenceFreq.yearly:
         for (var i = 0; i < 400; i++) {
           final y = cursor.year + i;
@@ -211,3 +216,25 @@ DateTime atMinuteOfDay(DateTime day, int minuteOfDay) {
 
 /// 生成幂等键：本地日期 `yyyyMMdd`。
 int dayKeyOf(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
+
+/// 每季度：以开始日期的月份为锚点，每 3 个月的同一天；短月夹到当月最后一天。
+DateTime? _nextQuarterly(int dayOfMonth, DateTime cursor, DateTime startDay) {
+  var y = cursor.year;
+  var m = cursor.month;
+  for (var i = 0; i < 400; i++) {
+    final diff = (y - startDay.year) * 12 + (m - startDay.month);
+    if (diff >= 0 && diff % 3 == 0) {
+      final day = dayOfMonth.clamp(1, lastDayOfMonth(y, m));
+      final candidate = DateTime(y, m, day);
+      if (!candidate.isBefore(cursor) && !candidate.isBefore(startDay)) {
+        return candidate;
+      }
+    }
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return null;
+}

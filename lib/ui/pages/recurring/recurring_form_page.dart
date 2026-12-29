@@ -25,15 +25,45 @@ import '../../widgets/xp_snack.dart';
 import '../../widgets/xp_sheet.dart';
 import 'recurring_shared.dart';
 
+/// 周期记账预填：从周期推荐进入时带入已识别的信息（用户可再修改后保存）。
+class RecurringPrefill {
+  const RecurringPrefill({
+    required this.amount,
+    required this.freq,
+    required this.dayOfMonth,
+    this.categoryId,
+    this.accountId,
+    this.comment,
+    this.weekday,
+    this.monthOfYear,
+    this.startAt,
+  });
+
+  final int amount;
+  final RecurrenceFreq freq;
+  final int dayOfMonth;
+  final String? categoryId;
+  final String? accountId;
+  final String? comment;
+  final int? weekday;
+  final int? monthOfYear;
+
+  /// 推测的下一次执行日期：作为开始日期，避免保存后立刻历史补记。
+  final DateTime? startAt;
+}
+
 /// 新建 / 编辑周期规则（整页表单）。
 ///
 /// 字段较多，底部常驻「接下来 5 次」预览：月末夹取、每周多选这类配置对不对，
 /// 用户当场就能看见。
 class RecurringFormPage extends ConsumerStatefulWidget {
-  const RecurringFormPage({super.key, this.rule});
+  const RecurringFormPage({super.key, this.rule, this.prefill});
 
   /// 非空 = 编辑模式。
   final RecurringRule? rule;
+
+  /// 非空 = 从推荐带入预填（仅新建模式生效）。
+  final RecurringPrefill? prefill;
 
   @override
   ConsumerState<RecurringFormPage> createState() => _RecurringFormPageState();
@@ -101,6 +131,28 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage>
         hour: rule.timeOfDay ~/ 60,
         minute: rule.timeOfDay % 60,
       );
+    }
+
+    final prefill = widget.prefill;
+    if (rule == null && prefill != null) {
+      _type = BillType.expense;
+      _amountCtrl.text = formatYuan(prefill.amount);
+      _commentCtrl.text = prefill.comment ?? '';
+      _categoryId = prefill.categoryId;
+      _accountId = prefill.accountId;
+      _freq = prefill.freq;
+      _dayOfMonth = prefill.dayOfMonth;
+      if (prefill.weekday != null) {
+        _weekdays
+          ..clear()
+          ..add(prefill.weekday!);
+      }
+      if (prefill.monthOfYear != null) {
+        _monthOfYear = prefill.monthOfYear!;
+      }
+      _startDate = prefill.startAt != null
+          ? dateOnly(prefill.startAt!)
+          : DateTime(now.year, now.month, now.day);
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -488,6 +540,10 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage>
                         label: '每月',
                       ),
                       XpSegmentedItem(
+                        value: RecurrenceFreq.quarterly,
+                        label: '每季度',
+                      ),
+                      XpSegmentedItem(
                         value: RecurrenceFreq.yearly,
                         label: '每年',
                       ),
@@ -635,6 +691,19 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage>
             max: 31,
             suffix: '日',
             prefix: '每月',
+            hint: _dayOfMonth >= 29 ? '短月自动落在当月最后一天' : null,
+            onChanged: (v) => setState(() => _dayOfMonth = v),
+          ),
+        ];
+      case RecurrenceFreq.quarterly:
+        return [
+          _StepperRow(
+            label: '日期',
+            value: _dayOfMonth,
+            min: 1,
+            max: 31,
+            suffix: '日',
+            prefix: '每季度',
             hint: _dayOfMonth >= 29 ? '短月自动落在当月最后一天' : null,
             onChanged: (v) => setState(() => _dayOfMonth = v),
           ),
