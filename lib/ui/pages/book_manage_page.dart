@@ -5,6 +5,7 @@ import '../../data/database/global_database.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/long_press_delete_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_sheet.dart';
@@ -98,14 +99,36 @@ class _BookManagePageState extends ConsumerState<BookManagePage>
   }
 
   Future<void> _deleteBook(Book book) async {
-    final ok = await confirmXpDialog(
-      context,
+    final ok = await showXpDialog<bool>(
+      context: context,
       title: '删除账本',
-      content: '确定删除「${book.name}」？该账本下全部数据将被清空，且不可恢复。',
-      confirmLabel: '删除',
-      danger: true,
+      contentWidget: Text(
+        '确定删除「${book.name}」？该账本下全部数据将被清空，且不可恢复。\n\n'
+        '确认需长按按钮 5 秒（松开即取消）。',
+      ),
+      actions: [
+        Wrap(
+          spacing: XpSpacing.s,
+          runSpacing: XpSpacing.s,
+          crossAxisAlignment: WrapCrossAlignment.start,
+          alignment: WrapAlignment.end,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: XpSpacing.s),
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+            ),
+            LongPressDeleteButton(
+              seconds: 5,
+              onConfirmed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ],
     );
-    if (!ok || !mounted) return;
+    if (ok != true || !mounted) return;
     final mgr = ref.read(databaseManagerProvider);
     final deletingCurrent = mgr.currentBookId == book.id;
     if (deletingCurrent) {
