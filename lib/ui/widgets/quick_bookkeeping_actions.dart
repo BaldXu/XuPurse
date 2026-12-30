@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,23 +61,50 @@ class QuickAmountPopoverContent extends StatefulWidget {
       _QuickAmountPopoverContentState();
 }
 
-class _QuickAmountPopoverContentState
-    extends State<QuickAmountPopoverContent> {
+class _QuickAmountPopoverContentState extends State<QuickAmountPopoverContent> {
+  /// 液态展开动画的收尾时长：`GlassPopover` 以 `MorphSpeed.normal` 打开时
+  /// 弹簧约 420ms 落定，这里留一点余量，等面板完全展开后再唤起键盘。
+  static const _expandSettleDelay = Duration(milliseconds: 480);
+
   late final TextEditingController _ctrl;
+  late final FocusNode _focus;
+  late final bool _inputMode;
+  Timer? _focusTimer;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _inputMode =
+        QuickAmountMode.parse(widget.entry.amountMode) == QuickAmountMode.input;
     _ctrl = TextEditingController(
-      text: widget.entry.amount > 0 ? formatYuan(widget.entry.amount) : '',
+      text: _inputMode || widget.entry.amount <= 0
+          ? ''
+          : formatYuan(widget.entry.amount),
     );
+    _focus = FocusNode();
+    if (_inputMode) {
+      // 「每次输入」不预填金额：等液态展开结束后再聚焦输入框，
+      // 键盘唤起节奏与用户手动点输入框一致。
+      _focusTimer = Timer(_expandSettleDelay, () {
+        if (mounted) _focus.requestFocus();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _clear() {
+    _ctrl.clear();
+    if (_error != null) setState(() => _error = null);
+    // 「每次输入」清空后保持输入态（键盘不收起）。
+    if (_inputMode) _focus.requestFocus();
   }
 
   void _submit() {
@@ -102,20 +131,48 @@ class _QuickAmountPopoverContentState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            widget.entry.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            widget.entry.amount > 0
-                ? '上次 ¥${formatYuan(widget.entry.amount)}'
-                : '输入金额',
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.entry.amount > 0
+                          ? '上次 ¥${formatYuan(widget.entry.amount)}'
+                          : '输入金额',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: XpSpacing.xs),
+              IconButton(
+                onPressed: _clear,
+                tooltip: '清空输入',
+                icon: const Icon(Icons.refresh_rounded),
+                iconSize: 20,
+                style: IconButton.styleFrom(
+                  foregroundColor: scheme.onSurfaceVariant,
+                  minimumSize: const Size(32, 32),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: XpSpacing.s),
           Row(
@@ -132,6 +189,7 @@ class _QuickAmountPopoverContentState
               Expanded(
                 child: TextField(
                   controller: _ctrl,
+                  focusNode: _focus,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
