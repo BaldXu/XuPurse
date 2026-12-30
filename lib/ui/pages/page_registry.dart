@@ -744,6 +744,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'AutoCaptureResultPage': '需要待确认草稿 id',
   // 表单 / 编辑页：需要已有对象或编辑状态。
   'BookkeepingPage': '记一笔 / 编辑明细，依赖初始账单与预填状态',
+  'BillBatchEditPage': '批量编辑页，依赖搜索页勾选带入的账单列表',
   'AccountFormPage': '账户编辑表单，需要已有账户上下文',
   'CategoryFormPage': '分类编辑表单，需要分类 / 父分类上下文',
   'RecurringFormPage': '周期规则编辑表单，需要规则上下文',

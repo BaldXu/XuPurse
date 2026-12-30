@@ -16,7 +16,9 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/bill_tile.dart';
+import '../widgets/long_press_delete_button.dart';
 import '../widgets/tag_avatar.dart';
+import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_filter_button.dart';
@@ -26,6 +28,7 @@ import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
+import 'bill_batch_edit_page.dart';
 import 'bookkeeping_page.dart';
 import 'statistics/stats_shared.dart' show buildPeriodWindow;
 
@@ -290,6 +293,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
   bool _searched = false;
   _ExploreView _view = _ExploreView.list;
 
+  /// 批量编辑模式：列表行前出现勾选框，筛选行替换为全选，底部出现操作栏。
+  bool _editMode = false;
+  final Set<String> _selectedIds = <String>{};
+  bool _batchBusy = false;
+
   bool _loading = false;
   bool _loadingMore = false;
   bool _hasMore = false;
@@ -311,7 +319,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
       _versionSub = ref.listenManual<AsyncValue<int>>(
         billExploreVersionProvider,
         (prev, next) {
-          if (!mounted || !_searched || _loading) return;
+          if (!mounted || !_searched || _loading || _batchBusy) return;
           if (next.hasValue && prev?.value != next.value) _reload();
         },
       );
@@ -328,7 +336,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
   // ── 数据加载 ────────────────────────────────────────────────
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool exitEdit = true}) async {
     final token = ++_loadGen;
     setState(() {
       _loading = true;
@@ -340,6 +348,10 @@ class _SearchPageState extends ConsumerState<SearchPage>
       _prevSummary = null;
       _compareDays = null;
       _totalListCount = 0;
+      if (exitEdit) {
+        _editMode = false;
+        _selectedIds.clear();
+      }
     });
     try {
       final categories =
@@ -376,6 +388,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
         _totalListCount = insights.listCount;
         _hasMore = page.length < insights.listCount;
         _error = null;
+        // 结果为空时无处可编辑，自动退出批量编辑模式。
+        if (_totalListCount == 0) {
+          _editMode = false;
+          _selectedIds.clear();
+        }
       });
     } catch (e) {
       if (!mounted || token != _loadGen) return;
@@ -449,6 +466,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
       _compareDays = null;
       _hasMore = false;
       _totalListCount = 0;
+      _editMode = false;
+      _selectedIds.clear();
     });
   }
 
@@ -506,8 +525,111 @@ class _SearchPageState extends ConsumerState<SearchPage>
       danger: true,
     );
     if (!ok || !mounted) return;
-    await ref.read(billServiceProvider).deleteBill(bill.id);
-    if (mounted) _reload();
+    try {
+      await ref.read(billServiceProvider).deleteBill(bill.id);
+      if (mounted) _reload();
+    } catch (e) {
+      if (mounted) showXpSnack(context, '删除失败：$e', error: true);
+    }
+  }
+
+  // ── 批量编辑模式 ────────────────────────────────────────────
+
+  /// 有搜索结果且处于列表视图时才显示标题栏「编辑」按钮。
+  bool get _canEnterEditMode =>
+      _searched &&
+      !_loading &&
+      _view == _ExploreView.list &&
+      _totalListCount > 0;
+
+  void _enterEditMode() {
+    setState(() {
+      _editMode = true;
+      _selectedIds.clear();
+    });
+  }
+
+  void _exitEditMode() {
+    setState(() {
+      _editMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleBillSelection(Bill bill) {
+    setState(() {
+      if (!_selectedIds.remove(bill.id)) _selectedIds.add(bill.id);
+    });
+  }
+
+  /// 全选 / 取消全选当前已加载的明细。
+  void _toggleSelectAll() {
+    final loaded = _bills;
+    final allSelected =
+        loaded.isNotEmpty && loaded.every((b) => _selectedIds.contains(b.id));
+    setState(() {
+      if (allSelected) {
+        _selectedIds.removeAll(loaded.map((b) => b.id));
+      } else {
+        _selectedIds.addAll(loaded.map((b) => b.id));
+      }
+    });
+  }
+
+  Future<void> _openBatchEdit() async {
+    if (_batchBusy) return;
+    final selected = _bills.where((b) => _selectedIds.contains(b.id)).toList();
+    if (selected.isEmpty) return;
+    await Navigator.of(
+      context,
+    ).push(XpRoute<void>(builder: (_) => BillBatchEditPage(bills: selected)));
+    if (!mounted) return;
+    _reload();
+  }
+
+  Future<void> _deleteSelected() async {
+    if (_batchBusy) return;
+    final selected = _bills.where((b) => _selectedIds.contains(b.id)).toList();
+    if (selected.isEmpty) return;
+    final ok = await showXpDialog<bool>(
+      context: context,
+      title: '删除 ${selected.length} 笔明细',
+      content:
+          '将删除选中的 ${selected.length} 笔明细，相关账户余额与快照将同步回滚。\n\n'
+          '此操作不可恢复，如需保留请先「备份」。\n\n'
+          '确认需长按按钮 3 秒（松开即取消）。',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('取消'),
+        ),
+        LongPressDeleteButton(
+          seconds: 3,
+          onConfirmed: () => Navigator.pop(context, true),
+        ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _batchBusy = true);
+    final service = ref.read(billServiceProvider);
+    var failed = 0;
+    for (final bill in selected) {
+      try {
+        await service.deleteBill(bill.id);
+        _selectedIds.remove(bill.id);
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _batchBusy = false);
+    final deleted = selected.length - failed;
+    showXpSnack(
+      context,
+      failed == 0 ? '已删除 $deleted 笔明细' : '已删除 $deleted 笔，$failed 笔删除失败',
+      error: failed > 0,
+    );
+    _reload(exitEdit: false);
   }
 
   Future<void> _applyQuick(_QuickAction action) async {
@@ -602,11 +724,75 @@ class _SearchPageState extends ConsumerState<SearchPage>
     final accounts =
         ref.watch(accountsProvider).valueOrNull ?? const <Account>[];
 
+    final content = _searched
+        ? _buildResultBody(categories, tags, tagGroups, accounts)
+        : _buildInitial(categories, tags, tagGroups, accounts);
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('搜索')),
-      body: _searched
-          ? _buildResultBody(categories, tags, tagGroups, accounts)
-          : _buildInitial(categories, tags, tagGroups, accounts),
+      appBar: AppBar(
+        title: const Text('搜索'),
+        actions: [
+          if (_editMode)
+            TextButton(onPressed: _exitEditMode, child: const Text('取消'))
+          else if (_canEnterEditMode)
+            TextButton(onPressed: _enterEditMode, child: const Text('编辑')),
+          const SizedBox(width: XpSpacing.xs),
+        ],
+      ),
+      // 编辑模式下按钮直接浮在结果列表之上（不再占用独立的底栏区域）。
+      body: !_editMode
+          ? content
+          : Stack(
+              children: [
+                Positioned.fill(child: content),
+                // 没有勾选任何明细时不显示底部按钮，避免出现半透明禁用态。
+                if (_selectedIds.isNotEmpty)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _buildEditBottomBar(),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  /// 批量编辑模式的底部操作栏：两个按钮各自悬浮，不再套外层容器。
+  Widget _buildEditBottomBar() {
+    final disabled = _selectedIds.isEmpty || _batchBusy;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(XpSpacing.l, 0, XpSpacing.l, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  elevation: 4,
+                  shape: XpShape.smooth(
+                    borderRadius: BorderRadius.circular(XpRadius.pill),
+                  ),
+                ),
+                onPressed: disabled ? null : _openBatchEdit,
+                child: const Text('编辑'),
+              ),
+            ),
+            const SizedBox(width: XpSpacing.s),
+            Expanded(
+              child: XpButton(
+                variant: XpButtonVariant.danger,
+                borderRadius: XpRadius.pill,
+                height: 48,
+                elevation: 4,
+                onPressed: disabled ? null : _deleteSelected,
+                child: const Text('删除'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -762,6 +948,8 @@ class _SearchPageState extends ConsumerState<SearchPage>
     List<Tag> tags,
     List<Account> accounts,
   ) {
+    // 编辑模式下「排序 / 筛选」这一行整体替换为全选控制。
+    if (_editMode) return _buildSelectAllRow();
     final chips = _activeChips(categories, tags, accounts);
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
@@ -822,6 +1010,47 @@ class _SearchPageState extends ConsumerState<SearchPage>
               ),
               onPressed: _clearAll,
               child: const Text('清空'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 批量编辑模式的「全选 / 取消全选」行（替换排序筛选行）。
+  Widget _buildSelectAllRow() {
+    final scheme = Theme.of(context).colorScheme;
+    final loaded = _bills;
+    final allSelected =
+        loaded.isNotEmpty && loaded.every((b) => _selectedIds.contains(b.id));
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          const SizedBox(width: XpSpacing.s),
+          Checkbox(
+            value: allSelected,
+            onChanged: (_) => _toggleSelectAll(),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleSelectAll,
+            child: Text(
+              allSelected ? '取消全选' : '全选',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.only(right: XpSpacing.l),
+            child: Text(
+              '已选 ${_selectedIds.length} 笔',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -924,7 +1153,14 @@ class _SearchPageState extends ConsumerState<SearchPage>
             XpSegmentedItem(value: _ExploreView.analysis, label: '数据分析'),
           ],
           selected: _view,
-          onChanged: (v) => setState(() => _view = v),
+          onChanged: (v) => setState(() {
+            _view = v;
+            // 批量编辑只在明细列表里可用，切到数据分析自动退出。
+            if (v != _ExploreView.list) {
+              _editMode = false;
+              _selectedIds.clear();
+            }
+          }),
         ),
       ),
     );
@@ -967,6 +1203,11 @@ class _SearchPageState extends ConsumerState<SearchPage>
 
   // ── 账单列表 ────────────────────────────────────────────────
 
+  /// 列表底部留白：编辑模式下给悬浮的「编辑 / 删除」按钮让出位置。
+  double _listBottomInset(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom +
+      (_editMode && _selectedIds.isNotEmpty ? 48 + 10 + XpSpacing.m : 24);
+
   Widget _buildBillList(BillInsights insights, List<Category> categories) {
     final sort = _filters.sort;
     final isTimeSort = sort == BillSort.timeDesc || sort == BillSort.timeAsc;
@@ -978,7 +1219,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: XpSpacing.s,
-        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        bottom: _listBottomInset(context),
       ),
       itemCount: 1 + groups.length + extra,
       itemBuilder: (context, index) {
@@ -1010,6 +1251,9 @@ class _SearchPageState extends ConsumerState<SearchPage>
               income: totals?.income ?? 0,
               transfer: totals?.transfer ?? 0,
               bills: g.bills,
+              selectable: _editMode,
+              selectedIds: _selectedIds,
+              onToggleSelect: _toggleBillSelection,
               onTapBill: (b) => BookkeepingPage.push(context, bill: b),
               onLongPressBill: _confirmDelete,
             ),
@@ -1025,7 +1269,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: XpSpacing.s,
-        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        bottom: _listBottomInset(context),
       ),
       itemCount: 1 + _bills.length + extra,
       itemBuilder: (context, index) {
@@ -1052,8 +1296,15 @@ class _SearchPageState extends ConsumerState<SearchPage>
             ),
             child: _FlatBillRow(
               bill: bill,
-              onTap: () => BookkeepingPage.push(context, bill: bill),
-              onLongPress: () => _confirmDelete(bill),
+              selectable: _editMode,
+              selected: _editMode && _selectedIds.contains(bill.id),
+              onSelectedChanged: _editMode
+                  ? (_) => _toggleBillSelection(bill)
+                  : null,
+              onTap: _editMode
+                  ? () => _toggleBillSelection(bill)
+                  : () => BookkeepingPage.push(context, bill: bill),
+              onLongPress: _editMode ? null : () => _confirmDelete(bill),
             ),
           );
         }
@@ -1687,11 +1938,17 @@ class _FlatBillRow extends StatelessWidget {
     required this.bill,
     required this.onTap,
     required this.onLongPress,
+    this.selectable = false,
+    this.selected = false,
+    this.onSelectedChanged,
   });
 
   final Bill bill;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
+  final bool selectable;
+  final bool selected;
+  final ValueChanged<bool>? onSelectedChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1719,7 +1976,14 @@ class _FlatBillRow extends StatelessWidget {
               ),
             ),
           ),
-          BillTile(bill: bill, onTap: onTap, onLongPress: onLongPress),
+          BillTile(
+            bill: bill,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            selectable: selectable,
+            selected: selected,
+            onSelectedChanged: onSelectedChanged,
+          ),
         ],
       ),
     );
@@ -1735,6 +1999,9 @@ class _ExploreDayCard extends StatelessWidget {
     required this.bills,
     required this.onTapBill,
     required this.onLongPressBill,
+    this.selectable = false,
+    this.selectedIds = const <String>{},
+    this.onToggleSelect,
   });
 
   final DateTime day;
@@ -1744,6 +2011,9 @@ class _ExploreDayCard extends StatelessWidget {
   final List<Bill> bills;
   final ValueChanged<Bill> onTapBill;
   final ValueChanged<Bill> onLongPressBill;
+  final bool selectable;
+  final Set<String> selectedIds;
+  final ValueChanged<Bill>? onToggleSelect;
 
   static const _weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -1797,8 +2067,15 @@ class _ExploreDayCard extends StatelessWidget {
             if (i > 0) const Divider(height: 1, indent: 56),
             BillTile(
               bill: bills[i],
-              onTap: () => onTapBill(bills[i]),
-              onLongPress: () => onLongPressBill(bills[i]),
+              selectable: selectable,
+              selected: selectable && selectedIds.contains(bills[i].id),
+              onSelectedChanged: selectable && onToggleSelect != null
+                  ? (_) => onToggleSelect!(bills[i])
+                  : null,
+              onTap: selectable
+                  ? () => onToggleSelect?.call(bills[i])
+                  : () => onTapBill(bills[i]),
+              onLongPress: selectable ? null : () => onLongPressBill(bills[i]),
             ),
           ],
         ],

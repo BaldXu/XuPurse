@@ -30,18 +30,28 @@ class BillExtra {
 
   factory BillExtra.fromJson(String? json) {
     if (json == null || json.isEmpty) return const BillExtra();
-    final map = jsonDecode(json);
-    if (map is! Map<String, Object?>) return const BillExtra();
-    final other = Map<String, Object?>.from(
-      (map['other'] as Map?)?.cast<String, Object?>() ?? const {},
-    );
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(json);
+    } catch (_) {
+      // 脏/截断的 extra 不能让批量重算或编辑页直接崩（按无标记处理）。
+      return const BillExtra();
+    }
+    if (decoded is! Map) return const BillExtra();
+    final other = <String, Object?>{};
+    final otherRaw = decoded['other'];
+    if (otherRaw is Map) {
+      for (final entry in otherRaw.entries) {
+        if (entry.key is String) other[entry.key as String] = entry.value;
+      }
+    }
     return BillExtra(
-      isAdjustment: map['isAdjustment'] == true,
-      isYimu: map['isYimu'] == true,
-      isZhouhu: map['isZhouhu'] == true,
-      isQianji: map['isQianji'] == true,
+      isAdjustment: decoded['isAdjustment'] == true,
+      isYimu: decoded['isYimu'] == true,
+      isZhouhu: decoded['isZhouhu'] == true,
+      isQianji: decoded['isQianji'] == true,
       excludeFromStats:
-          map['excludeFromStats'] == true || other['notInTotal'] == true,
+          decoded['excludeFromStats'] == true || other['notInTotal'] == true,
       other: other,
     );
   }

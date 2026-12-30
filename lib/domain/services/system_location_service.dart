@@ -37,14 +37,20 @@ class SystemLocationService {
   static bool get autoAskedThisLaunch => _autoAskedThisLaunch;
 
   /// 检查权限；[allowRequest] 为 true 且本次启动没问过时，会弹一次系统框。
-  Future<GeoAccess> ensureAccess({bool allowRequest = true}) async {
+  ///
+  /// [forceRequest] 为 true 时忽略「本次启动已问过」限制，用于用户主动点
+  /// 「现在定位」这类明确动作：没授权就再问一次。
+  Future<GeoAccess> ensureAccess({
+    bool allowRequest = true,
+    bool forceRequest = false,
+  }) async {
     try {
       final enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) return GeoAccess.serviceDisabled;
 
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied && allowRequest) {
-        if (!_autoAskedThisLaunch) {
+        if (forceRequest || !_autoAskedThisLaunch) {
           _autoAskedThisLaunch = true;
           permission = await Geolocator.requestPermission();
         }
@@ -56,8 +62,8 @@ class SystemLocationService {
   }
 
   GeoAccess _map(LocationPermission permission) => switch (permission) {
-    LocationPermission.always || LocationPermission.whileInUse =>
-      GeoAccess.granted,
+    LocationPermission.always ||
+    LocationPermission.whileInUse => GeoAccess.granted,
     LocationPermission.deniedForever => GeoAccess.deniedForever,
     LocationPermission.denied => GeoAccess.denied,
     LocationPermission.unableToDetermine => GeoAccess.unsupported,

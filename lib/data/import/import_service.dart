@@ -386,9 +386,15 @@ class ImportService {
       onSkip?.call();
       return 0;
     }
-    await (_db.update(
+    final affected = await (_db.update(
       table,
     )..where((t) => (t as dynamic).id.equals(id))).write(entry);
+    if (affected == 0) {
+      // 映射还在但目标行已被删（用户删过导入的账单/分类等）：覆盖模式补插，
+      // 否则「重导同一文件」会静默丢记录（update 0 行仍被计成 updated）。
+      await _db.into(table).insert(entry);
+      return 1;
+    }
     onUpdate?.call();
     return 0;
   }
@@ -497,12 +503,14 @@ class ImportService {
     for (final b in rows) {
       final extra = BillExtra.fromJson(b.extra);
       if (extra.skipInRecalculate) continue;
-      switch (BillType.values.byName(b.type)) {
-        case BillType.expense:
+      // 用字符串匹配而不是 BillType.values.byName：脏 type 不应该让整次
+      // 导入/写库事务抛错回滚（未知类型跳过，不参与净变化计算）。
+      switch (b.type) {
+        case 'expense':
           if (b.accountId == accountId) delta -= b.amount;
-        case BillType.income:
+        case 'income':
           if (b.accountId == accountId) delta += b.amount;
-        case BillType.transfer:
+        case 'transfer':
           if (b.accountId == accountId) delta -= b.amount;
           if (b.incomeAccountId == accountId) delta += b.amount;
       }

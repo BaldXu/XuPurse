@@ -172,7 +172,11 @@ class BillService {
     final old = await _bills.getById(id);
     if (old == null) throw NotFoundException('账单不存在: $id');
 
-    final newType = type ?? BillType.values.byName(old.type);
+    final oldType = _typeOf(old.type);
+    final newType = type ?? oldType;
+    if (newType == null) {
+      throw const ValidationException('账单类型无法识别，无法保存（可直接删除这笔账单）');
+    }
     final newAmount = amount ?? old.amount;
     final newAccountId = accountId ?? old.accountId;
     final newIncomeAccountId = incomeAccountId ?? old.incomeAccountId;
@@ -189,35 +193,41 @@ class BillService {
         ? (transferToAmount ?? newAmount)
         : newAmount;
     // 旧转账到账金额（撤销时回滚转入端余额用）
-    final oldToAmount = old.type == BillType.transfer.name
+    final oldToAmount = oldType == BillType.transfer
         ? await _transferToAmountOf(id)
         : null;
 
     await _db.transaction(() async {
       // 旧账单反向 + 旧快照失效
-      await _applyEffect(
-        type: BillType.values.byName(old.type),
-        amount: old.amount,
-        toAmount: oldToAmount ?? old.amount,
-        accountId: old.accountId,
-        incomeAccountId: old.incomeAccountId,
-        time: old.time,
-        billId: id,
-        sign: -1,
-      );
+      // 旧 type 是脏值（无法识别）时没有可回滚的余额语义，跳过反向、仍然
+      // 允许写入新值，避免这类账单永远编辑失败。
+      if (oldType != null) {
+        await _applyEffect(
+          type: oldType,
+          amount: old.amount,
+          toAmount: oldToAmount ?? old.amount,
+          accountId: old.accountId,
+          incomeAccountId: old.incomeAccountId,
+          time: old.time,
+          billId: id,
+          sign: -1,
+        );
+      }
       // 退款回补也随账单走：先撤掉旧账户的回补（不写快照，退款快照交由
       // invalidateByBill 失效），新账单应用后再补到（可能已变更的）账户。
-      final refundTotal = old.type == BillType.expense.name
+      // 无账户的导入账单旧账户为空：没有可撤的回补，跳过（allowMissing）。
+      final refundTotal = oldType == BillType.expense
           ? await _refunds.totalOf(id)
           : 0;
       if (refundTotal != 0) {
         await _shiftBalance(
-          old.accountId!,
+          old.accountId,
           -refundTotal,
           old.time,
           SnapshotType.refund,
           id,
           writeSnapshot: false,
+          allowMissing: true,
         );
       }
       await _snapshots.invalidateByBill(id);
@@ -260,7 +270,7 @@ class BillService {
       if (refundTotal != 0) {
         if (newType == BillType.expense) {
           await _shiftBalance(
-            newAccountId!,
+            newAccountId,
             refundTotal,
             newTime,
             SnapshotType.refund,
@@ -302,39 +312,59 @@ class BillService {
   Future<void> deleteBill(String id) async {
     final old = await _bills.getById(id);
     if (old == null) return; // 幂等删除
-    final oldToAmount = old.type == BillType.transfer.name
+    final oldType = _typeOf(old.type);
+    final oldToAmount = oldType == BillType.transfer
         ? await _transferToAmountOf(id)
         : null;
 
     await _db.transaction(() async {
-      await _applyEffect(
-        type: BillType.values.byName(old.type),
-        amount: old.amount,
-        toAmount: oldToAmount ?? old.amount,
-        accountId: old.accountId,
-        incomeAccountId: old.incomeAccountId,
-        time: old.time,
-        billId: id,
-        sign: -1,
-      );
+      // type 是脏值（无法识别）时没有可回滚的余额语义，跳过反向但仍允许删。
+      if (oldType != null) {
+        await _applyEffect(
+          type: oldType,
+          amount: old.amount,
+          toAmount: oldToAmount ?? old.amount,
+          accountId: old.accountId,
+          incomeAccountId: old.incomeAccountId,
+          time: old.time,
+          billId: id,
+          sign: -1,
+        );
+      }
       await _snapshots.invalidateByBill(id);
-      // 退款回补反向：钱不再退回，退款记录随账单一起删除
-      final refundTotal = old.type == BillType.expense.name
+      // 退款回补反向：钱不再退回，退款记录随账单一起删除。
+      // 无账户的导入账单旧账户为空：没有可撤的回补，跳过（allowMissing）。
+      final refundTotal = oldType == BillType.expense
           ? await _refunds.totalOf(id)
           : 0;
       if (refundTotal != 0) {
         await _shiftBalance(
-          old.accountId!,
+          old.accountId,
           -refundTotal,
           old.time,
           SnapshotType.refund,
           id,
           writeSnapshot: false,
+          allowMissing: true,
         );
       }
       await (_db.delete(_db.billTags)..where((t) => t.billId.equals(id))).go();
       await (_db.delete(_db.transfers)..where((t) => t.billId.equals(id))).go();
       await (_db.delete(_db.refunds)..where((t) => t.billId.equals(id))).go();
+      // 一木导入的报销/分期子记录挂在账单上：账单删除后一并清掉，避免孤儿行。
+      await (_db.delete(
+        _db.reimbursements,
+      )..where((t) => t.billId.equals(id))).go();
+      await (_db.delete(
+        _db.instalments,
+      )..where((t) => t.billId.equals(id))).go();
+      // 借贷记录本身是独立业务数据，只解除对已删账单的关联引用。
+      await _db.customUpdate(
+        'UPDATE lends SET bill_id = NULL WHERE bill_id = ?',
+        variables: [Variable(id)],
+        updates: {_db.lends},
+        updateKind: UpdateKind.update,
+      );
       await _bills.delete(id);
     });
     await _recordStats(stats?.billRemoved(old.time));
@@ -367,7 +397,9 @@ class BillService {
       for (final bill in allBills) {
         final extra = BillExtra.fromJson(bill.extra);
         if (extra.skipInRecalculate) continue;
-        final type = BillType.values.byName(bill.type);
+        final type = _typeOf(bill.type);
+        // 脏 type 无法判断影响方向：跳过这笔，不中断整批重算。
+        if (type == null) continue;
         final amount = bill.amount;
         if (type == BillType.expense) {
           _addTo(balance, bill.accountId, -amount);
@@ -411,6 +443,17 @@ class BillService {
 
   // ---------- 私有 ----------
 
+  /// 解析账单类型字符串；未知/脏值返回 null。
+  ///
+  /// 撤销路径（删除/修改/重算）用它而不是 `BillType.values.byName`——
+  /// 脏 type 不该把整个事务回滚掉（与无账户账单同一类失败模式）。
+  static BillType? _typeOf(String name) {
+    for (final t in BillType.values) {
+      if (t.name == name) return t;
+    }
+    return null;
+  }
+
   void _validate({
     required BillType type,
     required int amount,
@@ -434,6 +477,10 @@ class BillService {
   ///
   /// 反向应用（撤销）只回滚余额，不写快照——中间态快照无追溯价值，
   /// 随后的 invalidateByBill 只应失效账单原本的正向快照。
+  ///
+  /// 撤销方向容错：第三方导入允许「无账户账单」（钱迹 ASSETID=-1、账户缺失
+  /// 时 account_id 为空），这类账单没有可回滚的余额，跳过而不是抛错中断
+  /// 删除/修改事务；正向记账仍严格校验账户。
   Future<void> _applyEffect({
     required BillType type,
     required int amount,
@@ -445,41 +492,46 @@ class BillService {
     required int sign,
   }) async {
     final writeSnapshot = sign > 0;
+    final allowMissing = sign < 0;
     switch (type) {
       case BillType.expense:
         await _shiftBalance(
-          accountId!,
+          accountId,
           -sign * amount,
           time,
           SnapshotType.expense,
           billId,
           writeSnapshot: writeSnapshot,
+          allowMissing: allowMissing,
         );
       case BillType.income:
         await _shiftBalance(
-          accountId!,
+          accountId,
           sign * amount,
           time,
           SnapshotType.income,
           billId,
           writeSnapshot: writeSnapshot,
+          allowMissing: allowMissing,
         );
       case BillType.transfer:
         await _shiftBalance(
-          accountId!,
+          accountId,
           -sign * amount,
           time,
           SnapshotType.transferOut,
           billId,
           writeSnapshot: writeSnapshot,
+          allowMissing: allowMissing,
         );
         await _shiftBalance(
-          incomeAccountId!,
+          incomeAccountId,
           sign * (toAmount ?? amount),
           time,
           SnapshotType.transferIn,
           billId,
           writeSnapshot: writeSnapshot,
+          allowMissing: allowMissing,
         );
     }
   }
@@ -527,17 +579,25 @@ class BillService {
     return row?.toAmount;
   }
 
-  /// 余额增减并按需写入关联快照；返回新余额。
-  Future<int> _shiftBalance(
-    String accountId,
+  /// 余额增减并按需写入关联快照；返回新余额（[allowMissing] 跳过时返回 null）。
+  Future<int?> _shiftBalance(
+    String? accountId,
     int delta,
     int timestamp,
     int snapshotType,
     String billId, {
     bool writeSnapshot = true,
+    bool allowMissing = false,
   }) async {
+    if (accountId == null) {
+      if (allowMissing) return null;
+      throw const ValidationException('必须指定账户');
+    }
     final account = await _accounts.getById(accountId);
-    if (account == null) throw NotFoundException('账户不存在: $accountId');
+    if (account == null) {
+      if (allowMissing) return null;
+      throw NotFoundException('账户不存在: $accountId');
+    }
     final newBalance = account.currentBalance + delta;
     await _accounts.setBalance(accountId, newBalance);
     if (writeSnapshot) {

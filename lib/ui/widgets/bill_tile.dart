@@ -25,11 +25,28 @@ Color semanticColorOf(BillType type) => switch (type) {
 
 /// 单条账单（首页列表行）。
 class BillTile extends ConsumerWidget {
-  const BillTile({super.key, required this.bill, this.onTap, this.onLongPress});
+  const BillTile({
+    super.key,
+    required this.bill,
+    this.onTap,
+    this.onLongPress,
+    this.selectable = false,
+    this.selected = false,
+    this.onSelectedChanged,
+  });
 
   final Bill bill;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// 是否在行首显示勾选框（批量编辑模式）。
+  final bool selectable;
+
+  /// 勾选状态（仅 [selectable] 为 true 时生效）。
+  final bool selected;
+
+  /// 勾选框切换回调；点整行由调用方通过 [onTap] 处理。
+  final ValueChanged<bool>? onSelectedChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +58,12 @@ class BillTile extends ConsumerWidget {
         ref.watch(refundTotalsProvider).value ?? const <String, int>{};
     final catById = {for (final c in categories) c.id: c};
     final accById = {for (final a in accounts) a.id: a};
-    final type = BillType.values.byName(bill.type);
+    // 未知/脏 type 回退支出展示，不让账单列表因为一条脏数据整体崩掉。
+    final type = EnumDbName.fromDbName(
+      BillType.values,
+      bill.type,
+      BillType.expense,
+    );
 
     final iconColor = hexToColor(catById[bill.categoryId]?.color);
     final categoryIcon = catById[bill.categoryId]?.icon;
@@ -56,9 +78,7 @@ class BillTile extends ConsumerWidget {
       BillType.expense => accById[bill.accountId]?.name ?? '',
       BillType.income => accById[bill.accountId]?.name ?? '',
     };
-    final refund = type == BillType.expense
-        ? (refundTotals[bill.id] ?? 0)
-        : 0;
+    final refund = type == BillType.expense ? (refundTotals[bill.id] ?? 0) : 0;
     // 有退款时副标题补一句，主金额展示净额，避免用户以为原金额没变
     final subtitle = refund <= 0
         ? baseSubtitle
@@ -71,29 +91,43 @@ class BillTile extends ConsumerWidget {
         ? '-'
         : (type == BillType.income ? '+' : '');
 
+    final avatar = isCustomIcon
+        ? SizedBox(
+            width: 40,
+            height: 40,
+            child: ClipOval(
+              child: ColoredBox(
+                color: iconColor.withValues(alpha: 0.15),
+                child: AppIcon(name: categoryIcon, size: 40, color: iconColor),
+              ),
+            ),
+          )
+        : CircleAvatar(
+            backgroundColor: iconColor.withValues(alpha: 0.15),
+            foregroundColor: iconColor,
+            child: AppIcon(name: categoryIcon, size: 20),
+          );
+    final leading = selectable
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: selected,
+                onChanged: onSelectedChanged == null
+                    ? null
+                    : (v) => onSelectedChanged!(v ?? false),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              avatar,
+            ],
+          )
+        : avatar;
+
     return ListTile(
       onTap: onTap,
       onLongPress: onLongPress,
-      leading: isCustomIcon
-          ? SizedBox(
-              width: 40,
-              height: 40,
-              child: ClipOval(
-                child: ColoredBox(
-                  color: iconColor.withValues(alpha: 0.15),
-                  child: AppIcon(
-                    name: categoryIcon,
-                    size: 40,
-                    color: iconColor,
-                  ),
-                ),
-              ),
-            )
-          : CircleAvatar(
-              backgroundColor: iconColor.withValues(alpha: 0.15),
-              foregroundColor: iconColor,
-              child: AppIcon(name: categoryIcon, size: 20),
-            ),
+      leading: leading,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle.isEmpty
           ? null

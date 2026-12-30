@@ -15,6 +15,7 @@ import '../../widgets/xp_empty_state.dart';
 import '../../widgets/xp_list.dart';
 import '../../widgets/xp_sheet.dart';
 import '../../widgets/xp_skeleton.dart';
+import '../../widgets/xp_snack.dart';
 import '../bookkeeping_page.dart';
 import '../home/home_bill_sections.dart';
 
@@ -46,7 +47,11 @@ class _BudgetBillsPageState extends ConsumerState<BudgetBillsPage>
       danger: true,
     );
     if (ok && mounted) {
-      await ref.read(billServiceProvider).deleteBill(bill.id);
+      try {
+        await ref.read(billServiceProvider).deleteBill(bill.id);
+      } catch (e) {
+        if (mounted) showXpSnack(context, '删除失败：$e', error: true);
+      }
     }
   }
 

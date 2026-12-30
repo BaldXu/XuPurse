@@ -23,6 +23,7 @@ import '../widgets/xp_stagger_in.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_skeleton.dart';
 import '../widgets/xp_sliding_segmented.dart';
+import '../widgets/xp_snack.dart';
 import 'budget/budget_detail_page.dart';
 import 'budget/budget_shared.dart';
 import 'home/home_bill_sections.dart';
@@ -413,7 +414,13 @@ class _HomePageState extends ConsumerState<HomePage>
       danger: true,
     );
     if (ok && context.mounted) {
-      await ref.read(billServiceProvider).deleteBill(bill.id);
+      try {
+        await ref.read(billServiceProvider).deleteBill(bill.id);
+      } catch (e) {
+        // 删除失败必须让用户看到（此前异常被当成未处理错误静默丢弃，
+        // 表现是「点了删除没反应」）。
+        if (context.mounted) showXpSnack(context, '删除失败：$e', error: true);
+      }
     }
   }
 }

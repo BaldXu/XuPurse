@@ -42,8 +42,34 @@ class LocationCoordinator {
   bool get highRunning => _highCancel != null;
 
   /// 权限/服务状态（详情页只在需要时调用，不会重复弹框）。
-  Future<GeoAccess> access({bool allowRequest = true}) =>
-      _system.ensureAccess(allowRequest: allowRequest);
+  ///
+  /// [forceRequest] 用于用户主动触发的定位动作（如批量修改里的「现在定位」）：
+  /// 未授权时即使本次启动已经问过一次，也会再发起一次权限询问。
+  Future<GeoAccess> access({
+    bool allowRequest = true,
+    bool forceRequest = false,
+  }) => _system.ensureAccess(
+    allowRequest: allowRequest,
+    forceRequest: forceRequest,
+  );
+
+  /// 「现在定位」：权限已确认后请求一次新的系统定位，不读取旧缓存位置。
+  Future<GeoFix?> currentFix({
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    try {
+      final state = await _system.ensureAccess(allowRequest: false);
+      if (state != GeoAccess.granted) return null;
+      final pos = await _system.current(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: timeout,
+      );
+      if (pos == null) return null;
+      return pos.copyWith(source: LocationSource.systemFast);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 第一级：IP 城市级。
   ///

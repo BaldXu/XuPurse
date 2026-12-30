@@ -213,7 +213,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     _recordLocation = bill == null && _precision.isOn;
     final prefill = bill == null ? widget.prefill : null;
     _type = bill != null
-        ? BillType.values.byName(bill.type)
+        ? EnumDbName.fromDbName(BillType.values, bill.type, BillType.expense)
         : (prefill?.type ?? BillType.expense);
     // 分类 / 账户流就绪时补选默认项（原逻辑写在 build 内，已移出）
     ref.listenManual(

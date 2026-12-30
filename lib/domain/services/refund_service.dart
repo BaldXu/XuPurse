@@ -84,10 +84,12 @@ class RefundService {
           ),
         );
       }
-      // 钱退回原账户（余额 + 差额），并写关联快照（type=7 退款）
-      // 支出账单必有账户（_validate 已保证），此处安全非空解包。
+      // 钱退回原账户（余额 + 差额），并写关联快照（type=7 退款）。
+      // 第三方导入允许「无账户账单」（钱迹 ASSETID=-1 等）：没有可回补的
+      // 账户，跳过余额联动；退款记录照常落库（净额统计仍生效），不能因为
+      // 空账户把整个退款事务回滚掉。
       if (delta != 0) {
-        await _shiftBalance(bill.accountId!, delta, bill.time, billId);
+        await _shiftBalance(bill.accountId, delta, bill.time, billId);
       }
       // 退款改变了这笔支出的净额 → 顺带刷新账单 updatedAt，
       // 让「账单变化」驱动的流（首页列表/统计刷新/年报告指纹）同步重算。
@@ -96,15 +98,19 @@ class RefundService {
   }
 
   /// 余额增减并按需写入关联快照（与 [BillService] 同一算法一实现）。
-  Future<int> _shiftBalance(
-    String accountId,
+  ///
+  /// accountId 为空/账户行不存在时跳过并返回 null（无账户导入账单的退款
+  /// 没有可回补的账户）。
+  Future<int?> _shiftBalance(
+    String? accountId,
     int delta,
     int timestamp,
     String billId, {
     bool writeSnapshot = true,
   }) async {
+    if (accountId == null) return null;
     final account = await _accounts.getById(accountId);
-    if (account == null) throw NotFoundException('账户不存在: $accountId');
+    if (account == null) return null;
     final newBalance = account.currentBalance + delta;
     await _accounts.setBalance(accountId, newBalance);
     if (writeSnapshot) {

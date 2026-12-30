@@ -376,7 +376,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
       danger: true,
     );
     if (ok && mounted) {
-      await ref.read(billServiceProvider).deleteBill(bill.id);
+      try {
+        await ref.read(billServiceProvider).deleteBill(bill.id);
+      } catch (e) {
+        if (mounted) showXpSnack(context, '删除失败：$e', error: true);
+      }
     }
   }
 
