@@ -81,7 +81,9 @@ class _AssetOcrPageState extends ConsumerState<AssetOcrPage>
               _buildScreenshotCard(),
               const SizedBox(height: XpSpacing.l),
             ],
-            if (_picked && _candidates.isNotEmpty) ...[
+            if (_picked && _busy)
+              _buildLoadingResult()
+            else if (_picked && _candidates.isNotEmpty) ...[
               _buildResultHeader(),
               const SizedBox(height: XpSpacing.s),
               XpListCard(
@@ -196,23 +198,38 @@ class _AssetOcrPageState extends ConsumerState<AssetOcrPage>
 
   Widget _buildResultHeader() {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '识别到 ${_candidates.length} 个金额，点金额后选择账户',
-            style: theme.textTheme.bodySmall?.copyWith(
+    return Text(
+      '识别到 ${_candidates.length} 个金额，点金额后选择账户',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _buildLoadingResult() {
+    final theme = Theme.of(context);
+    return XpCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: XpSpacing.l,
+        vertical: XpSpacing.xl,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: XpSpacing.m),
+          Text(
+            '正在识别截图…',
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        ),
-        if (_busy)
-          const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -439,6 +456,8 @@ class _AssetOcrPageState extends ConsumerState<AssetOcrPage>
       _busy = true;
       _picked = true;
       _matched.clear();
+      _candidates = const [];
+      _lineCount = 0;
     });
     try {
       final lines = await AutoCapturePlatform.ocrImage(file.path);
@@ -451,7 +470,11 @@ class _AssetOcrPageState extends ConsumerState<AssetOcrPage>
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _candidates = const [];
+        _lineCount = 0;
+      });
       showXpSnack(context, '识别失败：$e', error: true);
     }
   }

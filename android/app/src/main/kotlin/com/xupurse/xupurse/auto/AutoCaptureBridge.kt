@@ -2,6 +2,7 @@ package com.xupurse.xupurse.auto
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
@@ -32,6 +33,7 @@ class AutoCaptureBridge(
 
     companion object {
         const val CHANNEL = "xupurse/auto_capture"
+        private const val OCR_MAX_DIMENSION = 3000
     }
 
     private val channel = MethodChannel(messenger, CHANNEL)
@@ -64,7 +66,7 @@ class AutoCaptureBridge(
                     } else {
                         Thread {
                             try {
-                                val bitmap = BitmapFactory.decodeFile(path)
+                                val bitmap = decodeOcrBitmap(path)
                                 if (bitmap == null) {
                                     activity.runOnUiThread {
                                         result.error("decode_failed", "图片读取失败", null)
@@ -120,6 +122,24 @@ class AutoCaptureBridge(
         } catch (t: Throwable) {
             result.error("auto_capture_failed", t.message ?: t.toString(), null)
         }
+    }
+
+    /**
+     * 解码 OCR 用 Bitmap：先读尺寸，再按最长边 ≤ 3000px 做 2 的幂降采样，
+     * 避免相册大图解码后 OOM。坐标跟着位图走，Dart 只用相对位置。
+     */
+    private fun decodeOcrBitmap(path: String): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        while (maxDim / sample > OCR_MAX_DIMENSION) sample *= 2
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(path, opts)
     }
 
     private fun statusMap(): Map<String, Any> {
