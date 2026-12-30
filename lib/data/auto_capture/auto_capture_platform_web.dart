@@ -19,6 +19,9 @@ class AutoCapturePlatform {
 
   static Future<void> clearQueue() async {}
 
+  /// 识图调账：Web / 桌面没有本机 ML Kit OCR，返回空列表。
+  static Future<List<CaptureNode>> ocrImage(String path) async => const [];
+
   static Future<void> startTrigger() async {}
 
   static Future<void> stopTrigger() async {}

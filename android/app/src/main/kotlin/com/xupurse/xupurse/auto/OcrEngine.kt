@@ -36,7 +36,11 @@ object OcrEngine {
      * 识别一张截图，按阅读顺序（上→下）返回行文本。
      *
      * 失败/超时返回空列表，调用方记 `ocr_failed` 即可，不抛异常。
+     *
+     * 串行化：无障碍服务与相册截图调账都可能调用，ML Kit 识别器不并发使用。
+     * 调用方必须在后台线程（内部阻塞等待识别回调）。
      */
+    @Synchronized
     fun recognize(bitmap: Bitmap): List<Line> {
         val latch = CountDownLatch(1)
         var lines: List<Line> = emptyList()

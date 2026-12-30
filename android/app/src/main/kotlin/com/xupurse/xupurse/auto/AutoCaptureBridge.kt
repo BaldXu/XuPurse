@@ -2,11 +2,14 @@ package com.xupurse.xupurse.auto
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 自动记账的 Flutter 通道（`xupurse/auto_capture`）。
@@ -19,6 +22,7 @@ import io.flutter.plugin.common.MethodChannel
  * - `setConfig`：{enabled}，立即生效；自动监听固定为微信 / 支付宝
  * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
  * - `clearQueue`：丢弃未消费事件
+ * - `ocrImage`：对相册选中的图片做一次本机 OCR，返回行文本 + 坐标（JSON 字符串）
  * - `openSettings` / `openAppDetails` / `openBatterySettings`：权限引导
  */
 class AutoCaptureBridge(
@@ -50,6 +54,48 @@ class AutoCaptureBridge(
                 "clearQueue" -> {
                     AutoCaptureStore.clear(activity)
                     result.success(statusMap())
+                }
+                // 识图调账：对指定图片做一次本机 OCR（不依赖无障碍服务、不写候选队列）。
+                // OcrEngine 内部阻塞等待 ML Kit 回调，必须离开主线程，识别完再回主线程。
+                "ocrImage" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("bad_args", "缺少图片路径", null)
+                    } else {
+                        Thread {
+                            try {
+                                val bitmap = BitmapFactory.decodeFile(path)
+                                if (bitmap == null) {
+                                    activity.runOnUiThread {
+                                        result.error("decode_failed", "图片读取失败", null)
+                                    }
+                                    return@Thread
+                                }
+                                val lines = OcrEngine.recognize(bitmap)
+                                bitmap.recycle()
+                                val arr = JSONArray()
+                                for (line in lines) {
+                                    arr.put(
+                                        JSONObject()
+                                            .put("t", line.text)
+                                            .put(
+                                                "b",
+                                                JSONArray()
+                                                    .put(line.bounds.left)
+                                                    .put(line.bounds.top)
+                                                    .put(line.bounds.right)
+                                                    .put(line.bounds.bottom),
+                                            ),
+                                    )
+                                }
+                                activity.runOnUiThread { result.success(arr.toString()) }
+                            } catch (t: Throwable) {
+                                activity.runOnUiThread {
+                                    result.error("ocr_failed", t.message ?: t.toString(), null)
+                                }
+                            }
+                        }.start()
+                    }
                 }
                 // 状态栏「一键识别」前台服务：用户打开自动记账且已授通知权限时启动。
                 "startTrigger" -> {

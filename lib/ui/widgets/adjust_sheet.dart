@@ -11,16 +11,37 @@ import 'xp_snack.dart';
 
 /// 手动调账弹窗（算法二）：输入目标余额 → 可选生成调账账单 + MANUAL 快照。
 class AdjustSheet extends ConsumerStatefulWidget {
-  const AdjustSheet({super.key, required this.account});
+  const AdjustSheet({
+    super.key,
+    required this.account,
+    this.initialBalance,
+    this.initialNote,
+  });
 
   final Account account;
 
-  static Future<void> show(BuildContext context, Account account) {
-    return showXpSheet(
+  /// 预填目标余额（万分之元）；识图调账等外部入口用。
+  final int? initialBalance;
+
+  /// 预填备注（如「识图调账」）。
+  final String? initialNote;
+
+  /// 返回 true 表示已确认保存（含目标余额与当前相同、无需变动的情况）。
+  static Future<bool?> show(
+    BuildContext context,
+    Account account, {
+    int? initialBalance,
+    String? initialNote,
+  }) {
+    return showXpSheet<bool>(
       context: context,
       heightFactor: 0.6,
       extraHeight: 40,
-      builder: (_) => AdjustSheet(account: account),
+      builder: (_) => AdjustSheet(
+        account: account,
+        initialBalance: initialBalance,
+        initialNote: initialNote,
+      ),
     );
   }
 
@@ -35,6 +56,15 @@ class _AdjustSheetState extends ConsumerState<AdjustSheet> {
 
   /// 是否生成调账账单（默认不勾选：只调余额，不落账单流水）。
   bool _generateBill = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialBalance;
+    if (initial != null) _balanceCtrl.text = formatYuan(initial);
+    final note = widget.initialNote;
+    if (note != null) _noteCtrl.text = note;
+  }
 
   @override
   void dispose() {
@@ -149,7 +179,7 @@ class _AdjustSheetState extends ConsumerState<AdjustSheet> {
             note: _noteCtrl.text.trim(),
             generateBill: _generateBill,
           );
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);

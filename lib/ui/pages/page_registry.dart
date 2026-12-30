@@ -11,6 +11,7 @@ import 'ai_chat_page.dart';
 import 'ai_scope_help_page.dart';
 import 'ai_scope_page.dart';
 import 'ai_settings_page.dart';
+import 'asset_ocr_page.dart';
 import 'auto_capture_page.dart';
 import 'backup_page.dart';
 import 'bill_lists_page.dart';
@@ -248,6 +249,16 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 4,
     keywords: const ['zdjz', '自动', 'auto capture'],
     buildPage: () => const AutoCapturePage(),
+  ),
+  XpPageEntry(
+    id: 'asset-ocr',
+    title: '识图调账',
+    icon: Icons.document_scanner_outlined,
+    accent: XpAccent.autoCapture,
+    group: XpPageGroup.feature,
+    mineOrder: 13,
+    keywords: const ['sttz', '识图调账', '截图调账', '余额', 'ocr'],
+    buildPage: () => const AssetOcrPage(),
   ),
   XpPageEntry(
     id: 'bill-lists',

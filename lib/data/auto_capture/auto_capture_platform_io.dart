@@ -56,6 +56,28 @@ class AutoCapturePlatform {
 
   static Future<void> clearQueue() => _channel.invokeMethod<void>('clearQueue');
 
+  /// 识图调账：对指定图片做一次本机 OCR，返回行文本 + 坐标。
+  ///
+  /// 与状态栏截图识别无关（不经过「像不像账单」的分类），失败返回空列表。
+  static Future<List<CaptureNode>> ocrImage(String path) async {
+    final raw =
+        await _channel.invokeMethod<String>('ocrImage', {'path': path}) ?? '';
+    if (raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final nodes = <CaptureNode>[];
+      for (final item in decoded) {
+        if (item is Map) {
+          nodes.add(CaptureNode.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+      return nodes;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// 启动状态栏「一键识别」前台服务（常驻通知，点一下截图 + OCR）。
   static Future<void> startTrigger() =>
       _channel.invokeMethod<void>('startTrigger');
