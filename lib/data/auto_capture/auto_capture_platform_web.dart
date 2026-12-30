@@ -4,6 +4,8 @@
 /// 页面据此展示「当前平台不支持」而不是报错。
 library;
 
+import '../../domain/asset_ocr/asset_ocr_image.dart';
+import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 
 class AutoCapturePlatform {
@@ -19,8 +21,14 @@ class AutoCapturePlatform {
 
   static Future<void> clearQueue() async {}
 
-  /// 识图调账：Web / 桌面没有本机 ML Kit OCR，返回空列表。
-  static Future<List<CaptureNode>> ocrImage(String path) async => const [];
+  /// 识图调账：Web / 桌面没有本机 ML Kit OCR，返回空结果。
+  static Future<AssetOcrImage> ocrImage(String path) async =>
+      AssetOcrImage.empty;
+
+  static Future<List<AssetOcrImage>> ocrRegions(
+    String path,
+    List<AssetOcrRegion> regions,
+  ) async => const [];
 
   static Future<void> startTrigger() async {}
 

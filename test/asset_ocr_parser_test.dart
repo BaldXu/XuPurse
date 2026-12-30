@@ -113,6 +113,25 @@ void main() {
       expect(list.single.cents, 7939425);
     });
 
+    test('候选保留每次出现的独立标签与区域', () {
+      final list = AssetOcrParser.parse(alipayAssetPage());
+      final byCents = {for (final c in list) c.cents: c};
+      final yuebao = byCents[7939425]!;
+      expect(yuebao.labels, containsAll(['余额宝-可用', '余额宝']));
+      expect(yuebao.occurrences.length, 2);
+      expect(yuebao.occurrences.first.left, 20);
+      expect(yuebao.occurrences.last.left, 250);
+    });
+
+    test('amountCents 只接受纯金额文本', () {
+      expect(AssetOcrParser.amountCents('79,394.25'), 7939425);
+      expect(AssetOcrParser.amountCents('¥ 1,000'), 100000);
+      expect(AssetOcrParser.amountCents('￥99.00'), 9900);
+      expect(AssetOcrParser.amountCents('-40.54'), isNull);
+      expect(AssetOcrParser.amountCents('余额宝 79,394.25'), 7939425);
+      expect(AssetOcrParser.amountCents('abc'), isNull);
+    });
+
     test('没有金额时返回空列表', () {
       expect(
         AssetOcrParser.parse([

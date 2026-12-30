@@ -10,6 +10,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../domain/asset_ocr/asset_ocr_image.dart';
+import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 
 const MethodChannel _channel = MethodChannel('xupurse/auto_capture');
@@ -56,23 +58,47 @@ class AutoCapturePlatform {
 
   static Future<void> clearQueue() => _channel.invokeMethod<void>('clearQueue');
 
-  /// 识图调账：对指定图片做一次本机 OCR，返回行文本 + 坐标。
+  /// 识图调账：对指定图片做一次本机 OCR，返回图宽高 + 行文本/坐标。
   ///
-  /// 与状态栏截图识别无关（不经过「像不像账单」的分类），失败返回空列表。
-  static Future<List<CaptureNode>> ocrImage(String path) async {
+  /// 与状态栏截图识别无关（不经过「像不像账单」的分类），失败返回空结果。
+  static Future<AssetOcrImage> ocrImage(String path) async {
     final raw =
         await _channel.invokeMethod<String>('ocrImage', {'path': path}) ?? '';
+    if (raw.isEmpty) return AssetOcrImage.empty;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return AssetOcrImage.empty;
+      return AssetOcrImage.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return AssetOcrImage.empty;
+    }
+  }
+
+  /// 按归一化区域裁剪 + 放大后分别 OCR（整图漏读时的模板兜底）。
+  ///
+  /// 返回与 [regions] 等长的结果；单块失败/无结果位置返回空结果。
+  static Future<List<AssetOcrImage>> ocrRegions(
+    String path,
+    List<AssetOcrRegion> regions,
+  ) async {
+    if (regions.isEmpty) return const [];
+    final raw =
+        await _channel.invokeMethod<String>('ocrRegions', {
+          'path': path,
+          'regions': [for (final r in regions) r.toJson()],
+        }) ??
+        '';
     if (raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      final nodes = <CaptureNode>[];
-      for (final item in decoded) {
-        if (item is Map) {
-          nodes.add(CaptureNode.fromJson(Map<String, dynamic>.from(item)));
-        }
-      }
-      return nodes;
+      return [
+        for (final item in decoded)
+          if (item is Map)
+            AssetOcrImage.fromJson(Map<String, dynamic>.from(item))
+          else
+            AssetOcrImage.empty,
+      ];
     } catch (_) {
       return const [];
     }

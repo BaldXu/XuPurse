@@ -9,6 +9,26 @@ import 'dart:math' as math;
 
 import '../auto_capture/auto_capture_models.dart';
 
+/// 候选金额在 OCR 图上的像素矩形（供模板归一化 / 区域匹配）。
+class AssetOcrRect {
+  const AssetOcrRect({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final int left;
+  final int top;
+  final int right;
+  final int bottom;
+
+  int get width => right - left;
+  int get height => bottom - top;
+  double get centerX => (left + right) / 2;
+  double get centerY => (top + bottom) / 2;
+}
+
 /// 一个可选余额候选（同值多次出现合并成一条）。
 class AssetAmountCandidate {
   const AssetAmountCandidate({
@@ -18,6 +38,8 @@ class AssetAmountCandidate {
     required this.count,
     required this.top,
     required this.left,
+    this.labels = const [],
+    this.occurrences = const [],
   });
 
   /// 金额（分）：去重与精确计算都用它。
@@ -28,6 +50,12 @@ class AssetAmountCandidate {
 
   /// 数值上方（或同行前缀）最近的文本，多个来源用 " / " 连接。
   final String label;
+
+  /// 每次出现对应的独立标签（模板匹配用；与 [label] 的 " / " 拼接不同）。
+  final List<String> labels;
+
+  /// 每次出现的像素矩形（模板区域匹配 / 保存模板用）。
+  final List<AssetOcrRect> occurrences;
 
   /// 同一金额出现的次数。
   final int count;
@@ -149,6 +177,16 @@ class AssetOcrParser {
           cents: entry.key,
           raw: first.line.node.text.trim(),
           label: _shorten(labels.join(' / ')),
+          labels: List<String>.unmodifiable(labels),
+          occurrences: List<AssetOcrRect>.unmodifiable([
+            for (final f in group)
+              AssetOcrRect(
+                left: f.line.node.left,
+                top: f.line.node.top,
+                right: f.line.node.right,
+                bottom: f.line.node.bottom,
+              ),
+          ]),
           count: group.length,
           top: first.line.node.top,
           left: first.line.node.left,
@@ -160,6 +198,26 @@ class AssetOcrParser {
       return byTop != 0 ? byTop : a.left.compareTo(b.left);
     });
     return out;
+  }
+
+  /// OCR 文本规范化（全角数字/标点归一、折叠空白）；模板匹配复用同一口径。
+  static String normalize(String input) => _normalize(input);
+
+  /// 标签 / 锚点匹配用的紧凑文本：去空白、常见标点、大小写。
+  static String compact(String text) => _normalize(
+    text,
+  ).replaceAll(RegExp(r'[\s\-_/·:：()（）\[\]【】]'), '').toLowerCase();
+
+  /// 把一段金额文本解析成「分」；模板导入 / AI 输出校准用。
+  ///
+  /// 只接受纯金额（允许币符 / 千分位 / 两位小数），带正负号返回 null。
+  static int? amountCents(String text) {
+    final norm = _normalize(text).replaceAll(' ', '');
+    if (norm.isEmpty) return null;
+    final m = _amountTail.firstMatch(norm);
+    if (m == null || m.group(2) != null) return null;
+    final hasCurrency = norm.contains('¥') || norm.contains('￥');
+    return _toCents(m.group(3)!, hasCurrency: hasCurrency);
   }
 
   static _ParsedToken? _parseToken(

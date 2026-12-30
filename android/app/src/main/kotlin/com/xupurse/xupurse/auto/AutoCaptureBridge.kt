@@ -23,7 +23,8 @@ import org.json.JSONObject
  * - `setConfig`：{enabled}，立即生效；自动监听固定为微信 / 支付宝
  * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
  * - `clearQueue`：丢弃未消费事件
- * - `ocrImage`：对相册选中的图片做一次本机 OCR，返回行文本 + 坐标（JSON 字符串）
+ * - `ocrImage`：对相册选中的图片做一次本机 OCR，返回图宽高 + 行文本/坐标
+ * - `ocrRegions`：{path, regions:[{x,y,w,h}]} 对归一化区域裁剪放大后分别 OCR
  * - `openSettings` / `openAppDetails` / `openBatterySettings`：权限引导
  */
 class AutoCaptureBridge(
@@ -73,24 +74,56 @@ class AutoCaptureBridge(
                                     }
                                     return@Thread
                                 }
+                                val width = bitmap.width
+                                val height = bitmap.height
                                 val lines = OcrEngine.recognize(bitmap)
                                 bitmap.recycle()
-                                val arr = JSONArray()
-                                for (line in lines) {
-                                    arr.put(
-                                        JSONObject()
-                                            .put("t", line.text)
-                                            .put(
-                                                "b",
-                                                JSONArray()
-                                                    .put(line.bounds.left)
-                                                    .put(line.bounds.top)
-                                                    .put(line.bounds.right)
-                                                    .put(line.bounds.bottom),
-                                            ),
-                                    )
+                                val out = JSONObject()
+                                    .put("w", width)
+                                    .put("h", height)
+                                    .put("lines", linesJson(lines))
+                                activity.runOnUiThread { result.success(out.toString()) }
+                            } catch (t: Throwable) {
+                                activity.runOnUiThread {
+                                    result.error("ocr_failed", t.message ?: t.toString(), null)
                                 }
-                                activity.runOnUiThread { result.success(arr.toString()) }
+                            }
+                        }.start()
+                    }
+                }
+                // 识图调账·模板补识别：按归一化区域裁剪并放大后 OCR（整图漏读时兜底）。
+                // 返回与 regions 等长的数组，每项 {w,h,lines:[{t,b}]}。
+                "ocrRegions" -> {
+                    val path = call.argument<String>("path")
+                    val regions = call.argument<List<*>>("regions")
+                    if (path.isNullOrBlank() || regions == null) {
+                        result.error("bad_args", "缺少图片路径或区域", null)
+                    } else {
+                        Thread {
+                            try {
+                                val bitmap = decodeOcrBitmap(path)
+                                if (bitmap == null) {
+                                    activity.runOnUiThread {
+                                        result.error("decode_failed", "图片读取失败", null)
+                                    }
+                                    return@Thread
+                                }
+                                val out = try {
+                                    val arr = JSONArray()
+                                    for (region in regions) {
+                                        arr.put(
+                                            if (region is Map<*, *>) {
+                                                cropAndRecognize(bitmap, region)
+                                            } else {
+                                                emptyOcrJson()
+                                            },
+                                        )
+                                    }
+                                    arr
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                                activity.runOnUiThread { result.success(out.toString()) }
                             } catch (t: Throwable) {
                                 activity.runOnUiThread {
                                     result.error("ocr_failed", t.message ?: t.toString(), null)
@@ -140,6 +173,63 @@ class AutoCaptureBridge(
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return BitmapFactory.decodeFile(path, opts)
+    }
+
+    /** OCR 行 → [{t, b:[l,t,r,b]}]。 */
+    private fun linesJson(lines: List<OcrEngine.Line>): JSONArray {
+        val arr = JSONArray()
+        for (line in lines) {
+            arr.put(
+                JSONObject()
+                    .put("t", line.text)
+                    .put(
+                        "b",
+                        JSONArray()
+                            .put(line.bounds.left)
+                            .put(line.bounds.top)
+                            .put(line.bounds.right)
+                            .put(line.bounds.bottom),
+                    ),
+            )
+        }
+        return arr
+    }
+
+    private fun emptyOcrJson(): JSONObject =
+        JSONObject().put("w", 0).put("h", 0).put("lines", JSONArray())
+
+    /**
+     * 裁剪归一化区域（相对解码后的整图）→ 小图最长边 ≤ 800 时放大 2 倍再 OCR。
+     * 返回坐标是小图局部坐标，调用方只用来取金额文本。
+     */
+    private fun cropAndRecognize(base: Bitmap, region: Map<*, *>): JSONObject {
+        val x = (region["x"] as? Number)?.toDouble() ?: 0.0
+        val y = (region["y"] as? Number)?.toDouble() ?: 0.0
+        val w = (region["w"] as? Number)?.toDouble() ?: 0.0
+        val h = (region["h"] as? Number)?.toDouble() ?: 0.0
+        if (w <= 0.0 || h <= 0.0) return emptyOcrJson()
+
+        val left = (x * base.width).toInt().coerceIn(0, base.width - 1)
+        val top = (y * base.height).toInt().coerceIn(0, base.height - 1)
+        val right = ((x + w) * base.width).toInt().coerceIn(left + 1, base.width)
+        val bottom = ((y + h) * base.height).toInt().coerceIn(top + 1, base.height)
+        val crop = Bitmap.createBitmap(base, left, top, right - left, bottom - top)
+        val scale = if (maxOf(crop.width, crop.height) <= 800) 2 else 1
+        val target = if (scale > 1) {
+            Bitmap.createScaledBitmap(crop, crop.width * scale, crop.height * scale, true)
+        } else {
+            crop
+        }
+        return try {
+            val lines = OcrEngine.recognize(target)
+            JSONObject()
+                .put("w", target.width)
+                .put("h", target.height)
+                .put("lines", linesJson(lines))
+        } finally {
+            if (target !== crop) target.recycle()
+            crop.recycle()
+        }
     }
 
     private fun statusMap(): Map<String, Any> {
