@@ -18,6 +18,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 /**
@@ -29,10 +31,10 @@ import java.util.concurrent.Executors
  *    避免阻塞主线程（该回调有系统级超时判定，拖慢会连累整条无障碍通道）。
  * 3. **不写死 XPath**：只把「有文字的节点 + 类名 + 屏幕坐标」如实 dump 出来，
  *    字段解析（金额/商户/时间/单号）统一在 Dart 侧做，规则集中可测。
- * 4. **自动监听固定为微信 / 支付宝**：包名写进 serviceInfo 并在回调里双重
- *    校验；美团等其它应用通过状态栏一键识别（截图 OCR）进入同一套流程。
- * 5. **截图 OCR 只走手动触发**：用户点状态栏通知 → 收起状态栏 → 截图识别。
- *    自动截图在支付宝这类页面上既截不到关键内容也耗电，手动触发最稳。
+ * 4. **自动监听覆盖支付与主流电商 / 本地生活应用**：包名写进 serviceInfo
+ *    并在回调里双重校验；名单见 [MONITOR_PACKAGES]。
+ * 5. **截图 OCR 两条路**：用户点状态栏通知手动识别；以及节点树文字很少、
+ *    重试后仍读不到金额时的自动 OCR 兜底（页面签名冷却 + 60 秒 3 次上限）。
  */
 class AutoCaptureAccessibilityService : AccessibilityService() {
 
@@ -96,14 +98,23 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * 自动监听固定范围：只有微信和支付宝。
+         * 自动监听范围：支付应用 + 主流电商 / 本地生活应用。
          *
-         * 不再提供逐应用开关；其它应用（美团、浏览器等）要用状态栏「识别」
-         * 走截图 OCR，一键识别不受此白名单限制。
+         * 不再提供逐应用开关；名单与 Dart 侧 `kAutoCaptureTargets` 保持一致。
+         * 其它应用仍可用状态栏「识别」走截图 OCR（一键识别不受此名单限制）。
          */
         val MONITOR_PACKAGES = setOf(
-            "com.tencent.mm",
-            "com.eg.android.AlipayGphone",
+            "com.tencent.mm", // 微信
+            "com.eg.android.AlipayGphone", // 支付宝
+            "com.sankuai.meituan", // 美团
+            "com.sankuai.meituan.takeoutnew", // 美团外卖
+            "com.taobao.taobao", // 淘宝
+            "com.jingdong.app.mall", // 京东
+            "com.xunmeng.pinduoduo", // 拼多多
+            "com.ss.android.ugc.aweme", // 抖音
+            "com.taobao.idlefish", // 闲鱼
+            "com.xingin.xhs", // 小红书
+            "me.ele", // 饿了么
         )
 
         /** 最近一次收到目标应用事件的时间（心跳，仅用于状态页展示）。 */
@@ -120,8 +131,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         /** 配置变更后由 MethodChannel 调用，立即生效（无需重启服务）。 */
         fun refreshConfig(context: Context) {
             enabledCache = AutoCaptureStore.isEnabled(context)
-            // 监听范围固定为微信 / 支付宝，不随配置变化。
             instance?.applyMonitorPackages()
+            instance?.reloadTemplateAnchors()
         }
 
         /**
@@ -191,6 +202,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             "退款成功", "已退款", "原路退回",
             "还款成功", "缴费成功", "充值成功", "提现成功", "扣款成功",
             "交易详情", "账单详情", "订单详情", "付款详情", "交易单号", "订单号",
+            "订单编号",
         )
 
         /**
@@ -211,7 +223,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         val SIGNED_AMOUNT_RE = Regex("^[+\\-−＋－]\\s*[¥￥]?\\s*\\d[\\d,]*(?:\\.\\d{1,2})?$")
 
         /** 单号标签（出现即认为值得采集，即使金额没读出来）。 */
-        val TXID_HINT_RE = Regex("(交易单号|订单号|商户单号|流水号)")
+        val TXID_HINT_RE = Regex("(交易单号|订单编号|订单号|商户单号|流水号)")
 
         /** 整屏独立金额节点（`¥ 0.01` / `12.34`）：个人收款结果页只有这种形态。 */
         val STANDALONE_AMOUNT_RE = Regex("^[¥￥]\\s*\\d[\\d,]*(?:\\.\\d{1,2})?$")
@@ -239,6 +251,15 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             size > 24
     }
 
+    /** 自动 OCR 兜底的页面级冷却（包名 + 页面签名 → 上次尝试时间）。 */
+    private val ocrFallbackPages = object : LinkedHashMap<String, Long>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean =
+            size > 24
+    }
+
+    /** 自动 OCR 兜底的滚动窗口：60 秒内最多 3 次（异常保护，不是业务限流）。 */
+    private val ocrFallbackTimes = java.util.ArrayDeque<Long>()
+
     /** 应用名缓存（包名 → 展示名）。 */
     private val labelCache = HashMap<String, String>()
 
@@ -248,6 +269,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         instance = this
         enabledCache = AutoCaptureStore.isEnabled(this)
         applyMonitorPackages()
+        reloadTemplateAnchors()
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -269,9 +291,53 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         cancelSession()
     }
 
+    /** 学习模板的锚点索引：包名 → 锚点文案列表（由 Dart 侧下发并持久化）。 */
+    @Volatile
+    private var templateAnchors: Map<String, List<String>> = emptyMap()
+
+    private fun reloadTemplateAnchors() {
+        val raw = AutoCaptureStore.templateAnchors(this)
+        if (raw.isBlank()) {
+            templateAnchors = emptyMap()
+            return
+        }
+        templateAnchors = try {
+            val arr = JSONArray(raw)
+            val map = HashMap<String, List<String>>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val pkg = obj.optString("p").trim()
+                if (pkg.isEmpty()) continue
+                val anchorsArr = obj.optJSONArray("a") ?: continue
+                val anchors = ArrayList<String>()
+                for (j in 0 until anchorsArr.length()) {
+                    val s = anchorsArr.optString(j).trim()
+                    if (s.isNotEmpty()) anchors.add(s)
+                }
+                if (anchors.isNotEmpty()) map[pkg] = anchors
+            }
+            map
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
+    /** 当前页面是否命中某个学习模板的锚点（命中一半以上）。 */
+    private fun templateMatches(pkg: String, texts: Collection<String>): Boolean {
+        val anchors = templateAnchors[pkg] ?: return false
+        if (anchors.isEmpty()) return false
+        val normalized = texts.map { it.replace(Regex("\\s+"), "").lowercase() }
+        var hits = 0
+        for (anchor in anchors) {
+            val needle = anchor.replace(Regex("\\s+"), "").lowercase()
+            if (needle.isNotEmpty() && normalized.any { it.contains(needle) }) hits++
+        }
+        return hits >= maxOf(1, (anchors.size + 1) / 2)
+    }
+
     /**
-     * 自动监听固定为微信 / 支付宝：把包名写进 serviceInfo，系统层就不投递
-     * 其它应用的事件。一键识别走截图 OCR，不受这个白名单限制。
+     * 把监听包名写进 serviceInfo，系统层就不会投递名单外应用的事件。
+     * 一键识别走截图 OCR，不受这个名单限制。
      */
     private fun applyMonitorPackages() {
         try {
@@ -292,7 +358,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         if (!enabledCache) return
 
         val pkg = event.packageName?.toString() ?: return
-        // 自动监听只覆盖微信 / 支付宝（双重校验，防止个别 ROM 无视 serviceInfo）。
+        // 自动监听只覆盖名单内应用（双重校验，防止个别 ROM 无视 serviceInfo）。
         if (pkg !in MONITOR_PACKAGES) return
 
         lastEventAt = System.currentTimeMillis()
@@ -308,7 +374,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 if (sessionWindowId == event.windowId) {
                     touchSession(pkg)
-                } else if (eventTextLooksRelevant(event)) {
+                } else if (eventTextLooksRelevant(event, pkg)) {
                     startSession(event.windowId, pkg)
                 }
             }
@@ -397,7 +463,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return
         }
 
-        val verdict = classify(best.texts)
+        val verdict = classify(pkg, best.texts)
         // 无论通过与否都留一份"最近页面"样本：真机调参全靠它判断
         // 是规则太窄，还是页面根本读不出节点。
         AutoCaptureStore.noteSample(
@@ -410,6 +476,16 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         )
         if (!verdict.looksLikeTransaction) {
             AutoCaptureStore.noteRejected(this, verdict.reason, firedAt)
+            // H5 / 自绘支付结果页常常只在节点树里露出商户名，金额和「支付成功」
+            // 都读不到（支付宝扫码付款页真机实测只剩一个商户名节点）。
+            // 节点重试仍无结果时，自动截一张当前页面走本地 OCR 兜底。
+            if (verdict.reason == "no_amount_no_txid" &&
+                attempt + 1 >= MAX_ATTEMPTS &&
+                best.texts.size <= 8 &&
+                tryAutoOcrFallback(pkg, pageKey, firedAt)
+            ) {
+                return
+            }
             // 只有「像支付页但金额还没出来」才值得再等一次：
             // H5 / 自绘结果页的金额常比标题晚几百毫秒渲染。
             if (verdict.reason == "no_amount_no_txid") retryCapture(pkg, attempt)
@@ -417,6 +493,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         }
 
         recentPages[pageKey] = firedAt
+        val displayMetrics = resources.displayMetrics
         val event = JSONObject().apply {
             put("id", java.util.UUID.randomUUID().toString())
             put("package", pkg)
@@ -425,6 +502,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             put("status", "ok")
             put("windowTitle", best.windowTitle)
             put("windowClass", best.rootClass)
+            put("w", displayMetrics.widthPixels)
+            put("h", displayMetrics.heightPixels)
             put("texts", JSONArray(best.texts))
             put("nodes", best.nodes)
         }
@@ -445,6 +524,56 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                 capture(pkg, System.currentTimeMillis(), attempt + 1)
             }
         }, RETRY_DELAY_MS)
+    }
+
+    /**
+     * 自动 OCR 兜底：无障碍节点读不到金额时，截一张当前页面交给本地 OCR。
+     *
+     * 同一页面签名 10 秒内只试一次、滚动 60 秒最多 3 次；截图不落盘。
+     * 仅在节点树文字很少（≤ 8 条）且重试后仍 `no_amount_no_txid` 时触发。
+     */
+    private fun tryAutoOcrFallback(
+        pkg: String,
+        pageKey: String,
+        firedAt: Long,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val last = ocrFallbackPages[pageKey]
+        if (last != null && firedAt - last < PAGE_COOLDOWN_MS) return false
+        while (
+            ocrFallbackTimes.isNotEmpty() &&
+            firedAt - ocrFallbackTimes.peekFirst() >= 60_000L
+        ) {
+            ocrFallbackTimes.pollFirst()
+        }
+        if (ocrFallbackTimes.size >= 3) return false
+        ocrFallbackPages[pageKey] = firedAt
+        ocrFallbackTimes.addLast(firedAt)
+        main.postDelayed({
+            if (!enabledCache) return@postDelayed
+            try {
+                takeScreenshot(
+                    Display.DEFAULT_DISPLAY,
+                    mainExecutor,
+                    object : TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: ScreenshotResult) {
+                            handleScreenshot(pkg, screenshot, firedAt, manual = false)
+                        }
+
+                        override fun onFailure(errorCode: Int) {
+                            AutoCaptureStore.noteRejected(
+                                this@AutoCaptureAccessibilityService,
+                                "screenshot_failed_$errorCode",
+                                System.currentTimeMillis(),
+                            )
+                        }
+                    },
+                )
+            } catch (_: Throwable) {
+                AutoCaptureStore.noteRejected(this, "screenshot_failed", firedAt)
+            }
+        }, 120L)
+        return true
     }
 
     // ---------- 状态栏一键识别（截图 + OCR） ----------
@@ -552,7 +681,12 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     }
 
     /** 截图结果转 Bitmap，再丢给工作线程做 OCR（主线程不做识别）。 */
-    private fun handleScreenshot(pkg: String, screenshot: ScreenshotResult, firedAt: Long) {
+    private fun handleScreenshot(
+        pkg: String,
+        screenshot: ScreenshotResult,
+        firedAt: Long,
+        manual: Boolean = true,
+    ) {
         var bitmap: Bitmap? = null
         try {
             val buffer = screenshot.hardwareBuffer
@@ -574,7 +708,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         }
         worker.execute {
             try {
-                processOcrScreenshot(pkg, shot, firedAt)
+                processOcrScreenshot(pkg, shot, firedAt, manual)
             } finally {
                 shot.recycle()
             }
@@ -582,9 +716,22 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     }
 
     /** OCR → 文本行 → 同一套 classify/事件格式，后续解析/去重全在 Dart。 */
-    private fun processOcrScreenshot(pkg: String, bitmap: Bitmap, firedAt: Long) {
+    private fun processOcrScreenshot(
+        pkg: String,
+        bitmap: Bitmap,
+        firedAt: Long,
+        manual: Boolean = true,
+    ) {
         val lines = OcrEngine.recognize(bitmap)
         val texts = lines.map { it.text }
+        // 手动「一键识别」的截图保留最近一张（含 OCR 文本/坐标），供识别失败或
+        // 识别有误时在 App 里「教它识别」；下一次手动识别会覆盖。
+        // 自动兜底截图不保留，只在本次 OCR 内存里用完即回收。
+        val learnShot = if (manual) {
+            saveLearnSample(pkg, bitmap, texts, lines, firedAt)
+        } else {
+            null
+        }
         if (texts.isEmpty()) {
             AutoCaptureStore.noteRejected(this, "ocr_empty", firedAt)
             AutoCaptureStore.noteSample(
@@ -595,11 +742,13 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                 0,
                 lastWindowCount,
             )
-            AutoCaptureTriggerService.updateText(this, "没识别到文字，换个页面再点")
+            if (manual) {
+                AutoCaptureTriggerService.updateText(this, "没识别到文字，换个页面再点")
+            }
             return
         }
 
-        val verdict = classify(texts)
+        val verdict = classify(pkg, texts)
         AutoCaptureStore.noteSample(
             this,
             if (verdict.looksLikeTransaction) "ok_ocr" else verdict.reason,
@@ -610,7 +759,9 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         )
         if (!verdict.looksLikeTransaction) {
             AutoCaptureStore.noteRejected(this, verdict.reason, firedAt)
-            AutoCaptureTriggerService.updateText(this, "这页不像账单，换个页面再点")
+            if (manual) {
+                AutoCaptureTriggerService.updateText(this, "这页不像账单，换个页面再点")
+            }
             return
         }
 
@@ -639,12 +790,65 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             put("status", "ok")
             put("windowTitle", "")
             put("windowClass", "ocr")
+            put("w", bitmap.width)
+            put("h", bitmap.height)
+            put("shot", learnShot ?: "")
             put("texts", JSONArray(texts))
             put("nodes", nodes)
         }
         AutoCaptureStore.append(this, event)
         AutoCaptureStore.noteCaptured(this, firedAt)
-        AutoCaptureTriggerService.notifyCaptured(this)
+        if (manual) AutoCaptureTriggerService.notifyCaptured(this)
+    }
+
+    /**
+     * 暂存最近一次手动识别截图 + OCR 文本/坐标：给 App 的「教它识别」用。
+     * 只写应用私有目录，下一次手动识别覆盖，不联网、不上传。
+     */
+    private fun saveLearnSample(
+        pkg: String,
+        bitmap: Bitmap,
+        texts: List<String>,
+        lines: List<OcrEngine.Line>,
+        firedAt: Long,
+    ): String? {
+        return try {
+            val dir = AutoCaptureStore.captureDir(this)
+            val image = File(dir, "last_manual.jpg")
+            FileOutputStream(image).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+            val nodes = JSONArray()
+            for (line in lines) {
+                if (line.text.length > 200) continue
+                nodes.put(
+                    JSONObject()
+                        .put("t", line.text)
+                        .put("c", "ocr")
+                        .put(
+                            "b",
+                            JSONArray()
+                                .put(line.bounds.left)
+                                .put(line.bounds.top)
+                                .put(line.bounds.right)
+                                .put(line.bounds.bottom),
+                        ),
+                )
+            }
+            val obj = JSONObject()
+                .put("path", image.absolutePath)
+                .put("w", bitmap.width)
+                .put("h", bitmap.height)
+                .put("package", pkg)
+                .put("appLabel", appLabel(pkg))
+                .put("capturedAt", firedAt)
+                .put("texts", JSONArray(texts))
+                .put("nodes", nodes)
+            File(dir, "last_manual.json").writeText(obj.toString(), Charsets.UTF_8)
+            image.absolutePath
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     /** 本次抓取时可见窗口数（诊断用：区分「没读到」与「读错窗口」）。 */
@@ -756,7 +960,9 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
      * 宁缺勿滥：聊天页里出现「¥」或「转账给」不生成（真机实测支付宝
      * 资金往来聊天页会连出 4 条假账单）；纯详情页没有金额也不生成。
      */
-    private fun classify(texts: Collection<String>): Verdict {
+    private fun classify(pkg: String, texts: Collection<String>): Verdict {
+        // 用户教出来的模板：锚点命中即放行，不受通用关键词 / 列表页规则限制。
+        if (templateMatches(pkg, texts)) return Verdict(true, "ok_template")
         var hasStrong = false
         var chatNoise = 0
         var hasAmount = false
@@ -805,7 +1011,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         // 聊天/会话页先排除：它的转账气泡里既有金额也有「转账给」。
         if (chatNoise >= 2) return Verdict(false, "chat_page")
         // 列表页（账单/消息列表）：整屏多个独立金额，是翻阅历史而不是一笔新交易。
-        if (standaloneAmounts >= 3) return Verdict(false, "list_page")
+        // 但带单号标签的订单详情页常有多个商品金额，不能按列表页丢掉。
+        if (standaloneAmounts >= 3 && !hasTxId) return Verdict(false, "list_page")
         return when {
             hasStrong && (hasAmount || hasTxId) -> Verdict(true, "ok")
             // 个人收款/转账结果页：微信这类页面**没有任何「支付成功」字样**，
@@ -824,12 +1031,15 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     }
 
     /** 内容变化事件自带的文本里是否已出现支付特征（金额刷新场景）。 */
-    private fun eventTextLooksRelevant(event: AccessibilityEvent): Boolean {
+    private fun eventTextLooksRelevant(event: AccessibilityEvent, pkg: String): Boolean {
         try {
             val items = event.text ?: return false
+            if (templateMatches(pkg, items.map { it.toString() })) return true
             for (item in items) {
                 val s = item.toString()
                 for (k in STRONG_KEYWORDS) if (s.contains(k)) return true
+                // 电商订单页的金额标签（实付款等）常在标题前先刷出来。
+                if (s.contains("实付款") || s.contains("实付金额")) return true
                 // 结果页有时先刷出金额、关键词在后面的节点里；金额形态也当作线索，
                 // 否则「内容变化 + 没有关键词」的页面会永远不触发会话。
                 if (AMOUNT_RE.containsMatchIn(s)) return true

@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import '../../domain/asset_ocr/asset_ocr_image.dart';
 import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../domain/auto_capture/auto_capture_template.dart';
 
 const MethodChannel _channel = MethodChannel('xupurse/auto_capture');
 
@@ -103,6 +104,35 @@ class AutoCapturePlatform {
       return const [];
     }
   }
+
+  /// 下发学习模板的「包名 + 锚点」索引给原生：原生 classify 前命中锚点即放行，
+  /// 让通用关键词判不出来的页面也能进入 Dart 侧模板解析。
+  static Future<void> setTemplateAnchors(
+    List<AutoCaptureTemplate> templates,
+  ) async {
+    final rules = [
+      for (final t in templates) {'p': t.packageName, 'a': t.anchors},
+    ];
+    await _channel.invokeMethod<void>('setTemplateAnchors', {
+      'rules': jsonEncode(rules),
+    });
+  }
+
+  /// 最近一次手动「一键识别」暂存的截图 + OCR 文本/坐标（学习配置用）。
+  static Future<Map<String, dynamic>?> latestLearnSample() async {
+    final raw = await _channel.invokeMethod<String>('latestLearnSample') ?? '';
+    if (raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> clearLearnSample() =>
+      _channel.invokeMethod<void>('clearLearnSample');
 
   /// 启动状态栏「一键识别」前台服务（常驻通知，点一下截图 + OCR）。
   static Future<void> startTrigger() =>

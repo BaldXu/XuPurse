@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * 自动记账的 Flutter 通道（`xupurse/auto_capture`）。
@@ -20,11 +21,13 @@ import org.json.JSONObject
  *
  * 方法：
  * - `status`：权限/连接/队列/最近抓取与最近一次被丢弃原因（真机调参靠它）
- * - `setConfig`：{enabled}，立即生效；自动监听固定为微信 / 支付宝
+ * - `setConfig`：{enabled}，立即生效；监听名单见 AutoCaptureAccessibilityService
+ * - `setTemplateAnchors`：{rules} 下发学习模板的「包名 + 锚点」索引（原生放行用）
  * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
  * - `clearQueue`：丢弃未消费事件
  * - `ocrImage`：对相册选中的图片做一次本机 OCR，返回图宽高 + 行文本/坐标
  * - `ocrRegions`：{path, regions:[{x,y,w,h}]} 对归一化区域裁剪放大后分别 OCR
+ * - `latestLearnSample` / `clearLearnSample`：最近一次手动识别截图与 OCR 文本（教它识别用）
  * - `openSettings` / `openAppDetails` / `openBatterySettings`：权限引导
  */
 class AutoCaptureBridge(
@@ -52,6 +55,12 @@ class AutoCaptureBridge(
                     AutoCaptureStore.setEnabled(activity, enabled)
                     AutoCaptureAccessibilityService.refreshConfig(activity)
                     result.success(statusMap())
+                }
+                "setTemplateAnchors" -> {
+                    val raw = call.argument<String>("rules") ?: "[]"
+                    AutoCaptureStore.setTemplateAnchors(activity, raw)
+                    AutoCaptureAccessibilityService.refreshConfig(activity)
+                    result.success(true)
                 }
                 "drain" -> result.success(AutoCaptureStore.drain(activity))
                 "clearQueue" -> {
@@ -133,6 +142,13 @@ class AutoCaptureBridge(
                     }
                 }
                 // 状态栏「一键识别」前台服务：用户打开自动记账且已授通知权限时启动。
+                "latestLearnSample" -> result.success(readLearnSample())
+                "clearLearnSample" -> {
+                    val dir = AutoCaptureStore.captureDir(activity)
+                    File(dir, "last_manual.jpg").delete()
+                    File(dir, "last_manual.json").delete()
+                    result.success(true)
+                }
                 "startTrigger" -> {
                     AutoCaptureTriggerService.start(activity)
                     result.success(true)
@@ -229,6 +245,19 @@ class AutoCaptureBridge(
         } finally {
             if (target !== crop) target.recycle()
             crop.recycle()
+        }
+    }
+
+    /** 最近一次手动识别暂存的截图 + OCR 文本（识别失败 / 有误时给学习配置用）。 */
+    private fun readLearnSample(): String? {
+        val dir = AutoCaptureStore.captureDir(activity)
+        val json = File(dir, "last_manual.json")
+        val image = File(dir, "last_manual.jpg")
+        if (!json.exists() || !image.exists()) return null
+        return try {
+            json.readText(Charsets.UTF_8)
+        } catch (_: Throwable) {
+            null
         }
     }
 

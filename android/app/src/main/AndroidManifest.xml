@@ -133,5 +133,14 @@
              名称（getApplicationInfo 抛异常，待确认里会显示包名而不是「支付宝」）。 -->
         <package android:name="com.eg.android.AlipayGphone"/>
         <package android:name="com.tencent.mm"/>
+        <package android:name="com.sankuai.meituan"/>
+        <package android:name="com.sankuai.meituan.takeoutnew"/>
+        <package android:name="com.taobao.taobao"/>
+        <package android:name="com.jingdong.app.mall"/>
+        <package android:name="com.xunmeng.pinduoduo"/>
+        <package android:name="com.ss.android.ugc.aweme"/>
+        <package android:name="com.taobao.idlefish"/>
+        <package android:name="com.xingin.xhs"/>
+        <package android:name="me.ele"/>
     </queries>
 </manifest>

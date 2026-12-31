@@ -11,16 +11,21 @@ library;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/utils/amount.dart';
 import '../../data/auto_capture/auto_capture_platform.dart';
+import '../../data/auto_capture/auto_capture_template_store.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../domain/auto_capture/auto_capture_snapshot.dart';
+import '../../domain/auto_capture/auto_capture_template.dart';
 import '../../state/auto_capture_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import 'auto_capture_result_page.dart';
 import 'help/auto_capture_help_page.dart';
+import '../widgets/auto_capture_learn_sheet.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_param_row.dart';
@@ -262,8 +267,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 title: '还没有待确认账单',
                 message: settings.enabled
                     ? (kReleaseMode
-                          ? '在支付宝 / 微信完成支付，或点状态栏「识别」后回到这里看看。'
-                          : '在支付宝 / 微信完成支付，或点状态栏「识别」后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
+                          ? '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。'
+                          : '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
                     : '先打开上面的总开关，并授予无障碍权限。',
               ),
             )
@@ -288,11 +293,14 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _bullet(
-                  '自动监听仅限支付宝 / 微信；在美团等其它应用付款时，'
-                  '下拉状态栏点「识别」即可截图 OCR，一键识别不限制应用。',
+                  '自动监听覆盖支付宝 / 微信 / 美团 / 淘宝 / 京东等主流应用；'
+                  '其它应用可下拉状态栏点「识别」截图 OCR，一键识别不限制应用。',
                 ),
                 _bullet('页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。'),
-                _bullet('支付完成后会自动读取页面文字生成待确认账单；不联网、不上传，也不会在后台截图。'),
+                _bullet(
+                  '支付完成后自动读取页面文字生成待确认；节点读不到金额时会在监听应用内'
+                  '自动截一张当前页面做本地 OCR 兜底（带冷却，不联网、不上传、不留截图）。',
+                ),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
                 _bullet(
                   '识别到的账单同时会作为待办出现在「动态中心」，'
@@ -303,7 +311,10 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                   '如果自动识别没触发：下拉通知栏，点「自动记账」里的「识别」按钮，'
                   '会截一张当前页面做本地 OCR 兜底（仅点击那一刻截图）。',
                 ),
-                _bullet('OCR 只在本机识别，不保留截图、不上传。'),
+                _bullet(
+                  'OCR 只在本机识别；手动「识别」的截图仅在应用私有目录保留最近一张，'
+                  '供识别失败 / 有误时「教它识别」，下次手动识别会覆盖，不上传。',
+                ),
                 const SizedBox(height: XpSpacing.s),
                 if (!kReleaseMode) ...[
                   XpParamRow(
@@ -311,6 +322,22 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                     label: '模拟一条（开发用）',
                     subtitle: '插入假候选，验证「动态中心待办 → 结果页 → 入账」',
                     onTap: _simulateDraft,
+                  ),
+                  const XpParamDivider(),
+                ],
+                if (status.supported) ...[
+                  XpParamRow(
+                    leadingIcon: Icons.school_outlined,
+                    label: '教它识别',
+                    subtitle: '选一张截图（或最近一次手动识别）教它金额 / 商户位置和默认分类',
+                    onTap: _learnFromScreenshot,
+                  ),
+                  const XpParamDivider(),
+                  XpParamRow(
+                    leadingIcon: Icons.bookmark_border,
+                    label: '我的识别模板',
+                    subtitle: '查看 / 删除已保存的页面识别模板',
+                    onTap: _openTemplates,
                   ),
                   const XpParamDivider(),
                 ],
@@ -482,12 +509,143 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     }
   }
 
+  // ---------- 学习识别 ----------
+
+  Future<void> _learnFromScreenshot() async {
+    Map<String, dynamic>? sample;
+    try {
+      sample = await AutoCapturePlatform.latestLearnSample();
+    } catch (_) {
+      sample = null;
+    }
+    if (!mounted) return;
+    if (sample != null) {
+      final useLast = await _chooseLearnMethod();
+      if (!mounted || useLast == null) return;
+      if (useLast) {
+        final source = AutoCaptureLearnSource.fromSampleJson(sample);
+        if (source == null) {
+          showXpSnack(context, '最近一次截图样本已失效，请从相册选图', error: true);
+          return;
+        }
+        await showAutoCaptureLearnSheet(context, source: source);
+        return;
+      }
+    }
+    final target = await _pickTargetApp();
+    if (!mounted || target == null) return;
+    XFile? file;
+    try {
+      file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    } catch (e) {
+      if (mounted) showXpSnack(context, '选择图片失败：$e', error: true);
+      return;
+    }
+    if (file == null || !mounted) return;
+    try {
+      final ocr = await AutoCapturePlatform.ocrImage(file.path);
+      if (!mounted) return;
+      if (ocr.width <= 0 || ocr.height <= 0 || ocr.lines.isEmpty) {
+        showXpSnack(context, '没识别到文字，换一张截图', error: true);
+        return;
+      }
+      final snapshot = AutoCaptureSnapshot(
+        width: ocr.width,
+        height: ocr.height,
+        windowClass: 'ocr',
+        nodes: ocr.lines,
+      );
+      await showAutoCaptureLearnSheet(
+        context,
+        source: AutoCaptureLearnSource(
+          packageName: target.packageName,
+          appLabel: target.label,
+          snapshot: snapshot,
+        ),
+      );
+    } catch (e) {
+      if (mounted) showXpSnack(context, '识别失败：$e', error: true);
+    }
+  }
+
+  Future<bool?> _chooseLearnMethod() {
+    return showXpSheet<bool>(
+      context: context,
+      heightFactor: 0.36,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          XpSpacing.l,
+          0,
+          XpSpacing.l,
+          XpSpacing.l,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('最近一次手动识别截图'),
+              subtitle: const Text('识别没成功或不对时，直接用这张图教它'),
+              onTap: () => Navigator.of(sheetCtx).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('从相册选一张截图'),
+              onTap: () => Navigator.of(sheetCtx).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<AutoCaptureTarget?> _pickTargetApp() {
+    return showXpSheet<AutoCaptureTarget>(
+      context: context,
+      heightFactor: 0.65,
+      builder: (sheetCtx) => ListView(
+        padding: const EdgeInsets.fromLTRB(
+          XpSpacing.l,
+          0,
+          XpSpacing.l,
+          XpSpacing.l,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: XpSpacing.s),
+            child: Text(
+              '这张截图来自哪个应用？',
+              style: Theme.of(
+                sheetCtx,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          for (final t in kAutoCaptureTargets)
+            ListTile(
+              title: Text(t.label),
+              subtitle: Text(t.packageName),
+              onTap: () => Navigator.of(sheetCtx).pop(t),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openTemplates() async {
+    await showXpSheet<void>(
+      context: context,
+      heightFactor: 0.65,
+      builder: (_) => const _AutoCaptureTemplateListSheet(),
+    );
+  }
+
   // ---------- 文案 ----------
 
   String _rejectLabel(String reason) => switch (reason) {
     '' => '—',
     'ok' => '已通过：生成待确认',
     'ok_ocr' => '已通过：截图 OCR 识别',
+    'ok_template' => '已通过：学习模板命中',
     'ok_result_page' => '已通过：收款/转账结果页',
     'chat_page' => '聊天/会话页（不是交易结果页）',
     'list_page' => '列表页（整屏多笔金额，不是单笔交易）',
@@ -560,5 +718,128 @@ class _SectionLabel extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 自动记账学习模板列表（查看 / 删除）。
+class _AutoCaptureTemplateListSheet extends StatefulWidget {
+  const _AutoCaptureTemplateListSheet();
+
+  @override
+  State<_AutoCaptureTemplateListSheet> createState() =>
+      _AutoCaptureTemplateListSheetState();
+}
+
+class _AutoCaptureTemplateListSheetState
+    extends State<_AutoCaptureTemplateListSheet> {
+  static const _store = AutoCaptureTemplateStore();
+  bool _loading = true;
+  List<AutoCaptureTemplate> _templates = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final templates = await _store.load();
+    if (!mounted) return;
+    setState(() {
+      _templates = templates;
+      _loading = false;
+    });
+  }
+
+  Future<void> _delete(AutoCaptureTemplate template) async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '删除模板「${template.name}」？',
+      content: '只删除这份识别模板，不影响已入账的账单。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (ok != true) return;
+    final updated = await _store.remove(template.id);
+    try {
+      await AutoCapturePlatform.setTemplateAnchors(updated);
+    } catch (_) {
+      // 非 Android 平台无通道。
+    }
+    if (!mounted) return;
+    setState(() => _templates = updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            XpSpacing.l,
+            0,
+            XpSpacing.l,
+            XpSpacing.s,
+          ),
+          child: Text(
+            '我的识别模板（${_templates.length}）',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _templates.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(XpSpacing.l),
+                  child: Text(
+                    '还没有模板。识别不准时，在自动记账页点「教它识别」保存一个。',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    0,
+                    XpSpacing.l,
+                    XpSpacing.l,
+                  ),
+                  children: [
+                    for (final t in _templates)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t.name),
+                        subtitle: Text(
+                          '${targetOfPackage(t.packageName)?.label ?? t.packageName} · '
+                          '${_fieldCount(t)} 项 · 锚点：${t.anchors.join(' / ')}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: IconButton(
+                          tooltip: '删除模板',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _delete(t),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  int _fieldCount(AutoCaptureTemplate t) {
+    var count = 0;
+    if (t.amount != null) count++;
+    if (t.merchant != null) count++;
+    if (t.time != null) count++;
+    if (t.txId != null) count++;
+    return count;
   }
 }

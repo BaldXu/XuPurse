@@ -56,6 +56,7 @@ class AutoCaptureRepository {
   Future<void> insert(
     TransactionCandidate candidate, {
     required String fingerprint,
+    String? pageSnapshot,
   }) {
     final now = nowMs();
     return _db
@@ -82,6 +83,7 @@ class AutoCaptureRepository {
             captureStatus: Value(candidate.captureStatus),
             capturedAt: candidate.capturedAt == 0 ? now : candidate.capturedAt,
             mergedFrom: Value('["accessibility"]'),
+            pageSnapshot: Value(pageSnapshot),
           ),
         );
   }
@@ -89,8 +91,9 @@ class AutoCaptureRepository {
   /// 多源合并：只补空缺字段，不覆盖已有值（节点文本 > OCR > 通知）。
   Future<void> mergeMissing(
     AutoCaptureDraft existing,
-    TransactionCandidate candidate,
-  ) async {
+    TransactionCandidate candidate, {
+    String? pageSnapshot,
+  }) async {
     final merged = <String>{
       ..._splitMerged(existing.mergedFrom),
       'accessibility',
@@ -132,6 +135,9 @@ class AutoCaptureRepository {
         ),
         missingFields: Value(_missingOf(existing, candidate)),
         mergedFrom: Value('[${merged.map((e) => '"$e"').join(',')}]'),
+        pageSnapshot: existing.pageSnapshot == null && pageSnapshot != null
+            ? Value(pageSnapshot)
+            : const Value.absent(),
       ),
     );
   }
@@ -167,6 +173,12 @@ class AutoCaptureRepository {
     String? merchant,
     int? time,
     String? type,
+    String? txId,
+    String? suggestedCategoryName,
+    String? paymentHint,
+    String? missingFields,
+    int? confidence,
+    int? suggestedCategoryScore,
   }) {
     return (_db.update(
       _db.autoCaptureDrafts,
@@ -176,6 +188,22 @@ class AutoCaptureRepository {
         merchant: merchant == null ? const Value.absent() : Value(merchant),
         time: time == null ? const Value.absent() : Value(time),
         type: type == null ? const Value.absent() : Value(type),
+        txId: txId == null ? const Value.absent() : Value(txId),
+        suggestedCategoryName: suggestedCategoryName == null
+            ? const Value.absent()
+            : Value(suggestedCategoryName),
+        paymentHint: paymentHint == null
+            ? const Value.absent()
+            : Value(paymentHint),
+        missingFields: missingFields == null
+            ? const Value.absent()
+            : Value(missingFields),
+        confidence: confidence == null
+            ? const Value.absent()
+            : Value(confidence),
+        suggestedCategoryScore: suggestedCategoryScore == null
+            ? const Value.absent()
+            : Value(suggestedCategoryScore),
       ),
     );
   }

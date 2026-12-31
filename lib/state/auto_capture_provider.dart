@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/enums.dart';
 import '../data/auto_capture/auto_capture_platform.dart';
+import '../data/auto_capture/auto_capture_template_store.dart';
 import '../data/database/app_database.dart';
 import '../data/notifications/notification_permission.dart';
 import '../data/repositories/auto_capture_repository.dart';
@@ -17,7 +18,7 @@ import 'providers.dart';
 
 /// 自动记账设置（全局偏好，跨账本共享）。
 ///
-/// 自动监听范围固定为微信 / 支付宝，不再提供逐应用开关。
+/// 自动监听范围覆盖支付与主流电商应用，不再提供逐应用开关。
 class AutoCaptureSettings {
   const AutoCaptureSettings({required this.enabled});
 
@@ -42,9 +43,7 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
   @override
   AutoCaptureSettings build() {
     final prefs = _prefsCache;
-    return AutoCaptureSettings(
-      enabled: prefs?.getBool(_keyEnabled) ?? false,
-    );
+    return AutoCaptureSettings(enabled: prefs?.getBool(_keyEnabled) ?? false);
   }
 
   /// 总开关。
@@ -126,7 +125,7 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
     }
   }
 
-  /// 把总开关下发给原生（自动监听固定微信 / 支付宝，不再下发白名单）。
+  /// 把总开关下发给原生（监听名单由原生与 Dart 常量同步维护，不下发白名单）。
   Future<void> pushConfig() async {
     await AutoCapturePlatform.setConfig(enabled: state.enabled);
   }
@@ -176,6 +175,8 @@ class AutoCaptureController {
     final settings = _ref.read(autoCaptureSettingsProvider);
     try {
       await AutoCapturePlatform.setConfig(enabled: settings.enabled);
+      final templates = await const AutoCaptureTemplateStore().load();
+      await AutoCapturePlatform.setTemplateAnchors(templates);
     } catch (_) {
       // 非 Android 平台（Web/桌面）没有通道，静默跳过。
     }

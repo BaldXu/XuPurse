@@ -5,9 +5,12 @@
 library;
 
 import '../../data/auto_capture/auto_capture_platform.dart';
+import '../../data/auto_capture/auto_capture_template_store.dart';
 import '../../data/repositories/auto_capture_repository.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_parser.dart';
+import '../../domain/auto_capture/auto_capture_snapshot.dart';
+import '../../domain/auto_capture/auto_capture_template_matcher.dart';
 
 /// 一次同步的结果（用于页面提示与调试）。
 class AutoCaptureSyncResult {
@@ -36,10 +39,15 @@ class AutoCaptureSyncResult {
 }
 
 class AutoCaptureService {
-  AutoCaptureService(this._repo, {this.parser = const AutoCaptureParser()});
+  AutoCaptureService(
+    this._repo, {
+    this.parser = const AutoCaptureParser(),
+    AutoCaptureTemplateStore? templateStore,
+  }) : templateStore = templateStore ?? const AutoCaptureTemplateStore();
 
   final AutoCaptureRepository _repo;
   final AutoCaptureParser parser;
+  final AutoCaptureTemplateStore templateStore;
 
   /// 超过该时长的事件视为过期（用户可能很久没开 App，旧事件补记没有意义）。
   static const int _staleMs = 7 * 24 * 60 * 60 * 1000;
@@ -47,6 +55,7 @@ class AutoCaptureService {
   Future<AutoCaptureSyncResult> sync() async {
     final events = await AutoCapturePlatform.drain();
     if (events.isEmpty) return AutoCaptureSyncResult.empty;
+    final templates = await templateStore.load();
 
     final now = DateTime.now().millisecondsSinceEpoch;
     var inserted = 0;
@@ -54,7 +63,23 @@ class AutoCaptureService {
     var skipped = 0;
 
     for (final event in events) {
-      final candidate = parser.parse(event);
+      final snapshot = AutoCaptureSnapshot.fromEvent(event);
+      var candidate = parser.parse(event);
+      if (templates.isNotEmpty && event.packageName.isNotEmpty) {
+        final match = AutoCaptureTemplateMatcher.find(
+          templates: templates,
+          packageName: event.packageName,
+          texts: event.texts,
+        );
+        if (match != null && snapshot.isUsable) {
+          candidate = AutoCaptureTemplateMatcher.apply(
+            template: match.template,
+            base: candidate,
+            snapshot: snapshot,
+          );
+        }
+      }
+      final snapshotJson = snapshot.isUsable ? snapshot.toJsonString() : null;
       // 噪声：金额与商户都没有，说明不是支付结果页（关键词误命中）。
       if (candidate.amount == null && candidate.merchant == null) {
         skipped++;
@@ -68,10 +93,18 @@ class AutoCaptureService {
       final fingerprint = fingerprintOf(candidate);
       final existing = await _repo.findByFingerprint(fingerprint);
       if (existing == null) {
-        await _repo.insert(candidate, fingerprint: fingerprint);
+        await _repo.insert(
+          candidate,
+          fingerprint: fingerprint,
+          pageSnapshot: snapshotJson,
+        );
         inserted++;
       } else {
-        await _repo.mergeMissing(existing, candidate);
+        await _repo.mergeMissing(
+          existing,
+          candidate,
+          pageSnapshot: snapshotJson,
+        );
         merged++;
       }
     }

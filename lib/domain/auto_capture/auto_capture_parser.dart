@@ -258,7 +258,9 @@ class AutoCaptureParser {
   // ---------- 商户 ----------
 
   static final List<RegExp> _merchantPatterns = [
-    RegExp(r'(?:付款给|转账给|收款方|收款人|商户名称|商户)[:：\s]*([^\s，,。]{2,24})'),
+    RegExp(
+      r'(?:付款给|转账给|收款方|收款人|商户名称|商户|商家名称|商家|店铺名称|店铺|卖家)[:：\s]*([^\s，,。]{2,24})',
+    ),
     RegExp(r'向\s*([^\s，,。]{2,24})\s*付款'),
   ];
 
@@ -315,7 +317,18 @@ class AutoCaptureParser {
   String? _extractMerchant(List<_OrderedText> ordered, int? amountIndex) {
     // 0) 标签与值分行：支付宝账单详情里「商户名称」「收款方」是独立一行，
     //    值在下一行。只靠正则（要求同一行）会漏掉这种最常见的布局。
-    const splitLabels = ['商户名称', '商户全称', '收款方', '收款人', '商户'];
+    const splitLabels = [
+      '商户名称',
+      '商户全称',
+      '收款方',
+      '收款人',
+      '商户',
+      '商家名称',
+      '商家',
+      '店铺名称',
+      '店铺',
+      '卖家',
+    ];
     for (var i = 0; i + 1 < ordered.length; i++) {
       final label = ordered[i].text.trim().replaceAll(RegExp(r'[:：]$'), '');
       if (!splitLabels.contains(label)) continue;
@@ -490,7 +503,7 @@ class AutoCaptureParser {
   // ---------- 交易单号 ----------
 
   static final RegExp _txIdLabeled = RegExp(
-    r'(?:交易单号|订单号|商户单号|流水号|交易号)[:：\s]*([0-9A-Za-z]{8,40})',
+    r'(?:交易单号|订单编号|订单号|商户单号|流水号|交易号)[:：\s]*([0-9A-Za-z-]{8,40})',
   );
   static final RegExp _txIdBare = RegExp(
     r'(?:^|[^0-9])([0-9]{18,32})(?:[^0-9]|$)',

@@ -17,7 +17,7 @@ import java.io.File
  *
  * 配置走独立 prefs（`xupurse_auto_capture`），不读 Flutter 的
  * FlutterSharedPreferences：原生组件可能先于 Flutter 启动。
- * 自动监听范围固定为微信 / 支付宝，不再保存逐应用白名单。
+ * 自动监听范围见 AutoCaptureAccessibilityService.MONITOR_PACKAGES。
  */
 object AutoCaptureStore {
     private const val PREFS_NAME = "xupurse_auto_capture"
@@ -26,6 +26,7 @@ object AutoCaptureStore {
     private const val KEY_LAST_REJECT_REASON = "last_reject_reason"
     private const val KEY_LAST_REJECT_AT = "last_reject_at"
     private const val KEY_LAST_SAMPLE = "last_sample"
+    private const val KEY_TEMPLATE_ANCHORS = "template_anchors"
 
     /** 队列文件超过该体积时裁剪（防止用户长期不开 App 撑爆存储）。 */
     private const val MAX_FILE_BYTES = 256 * 1024
@@ -62,6 +63,21 @@ object AutoCaptureStore {
 
     fun lastRejectAt(context: Context): Long =
         prefs(context).getLong(KEY_LAST_REJECT_AT, 0L)
+
+    /** 学习模板的锚点索引（JSON 字符串，由 Dart 下发）。 */
+    fun templateAnchors(context: Context): String =
+        prefs(context).getString(KEY_TEMPLATE_ANCHORS, "") ?: ""
+
+    fun setTemplateAnchors(context: Context, raw: String) {
+        prefs(context).edit().putString(KEY_TEMPLATE_ANCHORS, raw).apply()
+    }
+
+    /** 自动记账的私有目录（队列、最近一次手动识别截图都在这里）。 */
+    fun captureDir(context: Context): File {
+        val dir = File(context.applicationContext.filesDir, "auto_capture")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
 
     /**
      * 记录「最近一次被判定过的页面」原文样本。
@@ -103,9 +119,7 @@ object AutoCaptureStore {
     }
 
     private fun queueFile(context: Context): File {
-        val dir = File(context.applicationContext.filesDir, "auto_capture")
-        if (!dir.exists()) dir.mkdirs()
-        return File(dir, "queue.jsonl")
+        return File(captureDir(context), "queue.jsonl")
     }
 
     /**

@@ -31,7 +31,9 @@ abstract final class CaptureStatus {
 
 /// 已知平台的元信息（用于来源展示、图标与兜底账户匹配）。
 ///
-/// 自动监听只覆盖微信 / 支付宝；这张表用于来源展示与兜底账户匹配。
+/// 自动监听范围 = 支付应用 + 主流电商 / 本地生活应用，名单与原生
+/// `AutoCaptureAccessibilityService.MONITOR_PACKAGES` 保持一致。
+/// 电商应用没有对应的支付账户类型，`accountType` 留空。
 class AutoCaptureTarget {
   const AutoCaptureTarget({
     required this.packageName,
@@ -58,6 +60,47 @@ const List<AutoCaptureTarget> kAutoCaptureTargets = [
     label: '支付宝',
     accountType: 'alipay',
   ),
+  AutoCaptureTarget(
+    packageName: 'com.sankuai.meituan',
+    label: '美团',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.sankuai.meituan.takeoutnew',
+    label: '美团外卖',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.taobao.taobao',
+    label: '淘宝',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.jingdong.app.mall',
+    label: '京东',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.xunmeng.pinduoduo',
+    label: '拼多多',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.ss.android.ugc.aweme',
+    label: '抖音',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.taobao.idlefish',
+    label: '闲鱼',
+    accountType: '',
+  ),
+  AutoCaptureTarget(
+    packageName: 'com.xingin.xhs',
+    label: '小红书',
+    accountType: '',
+  ),
+  AutoCaptureTarget(packageName: 'me.ele', label: '饿了么', accountType: ''),
 ];
 
 /// 目标应用包名 → 元信息。
@@ -126,6 +169,10 @@ class NativeCaptureEvent {
     required this.windowTitle,
     required this.texts,
     required this.nodes,
+    this.windowClass = '',
+    this.width = 0,
+    this.height = 0,
+    this.screenshotPath = '',
   });
 
   final String id;
@@ -136,6 +183,16 @@ class NativeCaptureEvent {
   final String windowTitle;
   final List<String> texts;
   final List<CaptureNode> nodes;
+
+  /// 窗口根节点类名（诊断 / 快照用）。
+  final String windowClass;
+
+  /// 采集时的画面尺寸（节点 / OCR 坐标的归一化基准）；0 = 旧事件未知。
+  final int width;
+  final int height;
+
+  /// 手动「一键识别」截图在应用私有缓存里的路径（用于模板区域补识别 / 学习）。
+  final String screenshotPath;
 
   factory NativeCaptureEvent.fromJson(Map<String, dynamic> json) {
     final nodes = <CaptureNode>[];
@@ -158,6 +215,10 @@ class NativeCaptureEvent {
           (json['texts'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
       nodes: nodes,
+      windowClass: (json['windowClass'] as String?) ?? '',
+      width: (json['w'] as num?)?.toInt() ?? 0,
+      height: (json['h'] as num?)?.toInt() ?? 0,
+      screenshotPath: (json['shot'] as String?) ?? '',
     );
   }
 }
@@ -210,7 +271,7 @@ class TransactionCandidate {
   /// 0..100，仅供 UI 显示「建议分类」置信度，不自动入账。
   final int categoryMatchScore;
 
-  /// 推断出的付款方式（支付宝 / 微信 / 花呗 / 余额宝 / XX银行）；null = 没识别出来。
+  /// 推断出的付款方式（支付宝 / 微信 / 花呗 / 余额宝 / XX银行 / 其它钱包）；null = 没识别出来。
   final String? paymentHint;
 
   /// [BillType] 的 dbName，或 refund / unknown。
@@ -232,6 +293,44 @@ class TransactionCandidate {
 
   /// 缺金额时不能直接确认入账，UI 需要强制用户补。
   bool get needsAmount => amount == null || amount! <= 0;
+
+  /// 模板套用 / 补识别后的字段覆盖（不传的字段保持原值）。
+  TransactionCandidate copyWith({
+    int? amount,
+    String? merchant,
+    int? time,
+    String? type,
+    String? txId,
+    String? note,
+    String? categoryName,
+    int? categoryMatchScore,
+    String? paymentHint,
+    int? confidence,
+    List<String>? missingFields,
+    String? captureStatus,
+    int? capturedAt,
+    int? amountSign,
+  }) {
+    return TransactionCandidate(
+      sourceApp: sourceApp,
+      appLabel: appLabel,
+      amount: amount ?? this.amount,
+      merchant: merchant ?? this.merchant,
+      time: time ?? this.time,
+      type: type ?? this.type,
+      txId: txId ?? this.txId,
+      rawText: rawText,
+      confidence: confidence ?? this.confidence,
+      missingFields: missingFields ?? this.missingFields,
+      captureStatus: captureStatus ?? this.captureStatus,
+      capturedAt: capturedAt ?? this.capturedAt,
+      amountSign: amountSign ?? this.amountSign,
+      note: note ?? this.note,
+      categoryName: categoryName ?? this.categoryName,
+      categoryMatchScore: categoryMatchScore ?? this.categoryMatchScore,
+      paymentHint: paymentHint ?? this.paymentHint,
+    );
+  }
 }
 
 /// 原生能力/权限/连接状态快照。

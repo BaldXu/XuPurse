@@ -7,6 +7,7 @@ library;
 import '../../domain/asset_ocr/asset_ocr_image.dart';
 import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../domain/auto_capture/auto_capture_template.dart';
 
 class AutoCapturePlatform {
   const AutoCapturePlatform._();
@@ -29,6 +30,14 @@ class AutoCapturePlatform {
     String path,
     List<AssetOcrRegion> regions,
   ) async => const [];
+
+  static Future<void> setTemplateAnchors(
+    List<AutoCaptureTemplate> templates,
+  ) async {}
+
+  static Future<Map<String, dynamic>?> latestLearnSample() async => null;
+
+  static Future<void> clearLearnSample() async {}
 
   static Future<void> startTrigger() async {}
 

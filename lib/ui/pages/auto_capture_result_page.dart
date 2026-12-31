@@ -21,12 +21,14 @@ import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/auto_capture/auto_capture_defaults.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
+import '../../domain/auto_capture/auto_capture_snapshot.dart';
 import '../../state/auto_capture_provider.dart';
 import '../../state/default_account_provider.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/auto_capture_learn_sheet.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
@@ -200,6 +202,21 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
           const SizedBox(height: XpSpacing.l),
           _sectionLabel('识别原文'),
           _rawCard(draft),
+        ],
+        if (AutoCaptureSnapshot.tryParse(draft.pageSnapshot)
+            case final snapshot? when snapshot.isUsable) ...[
+          const SizedBox(height: XpSpacing.l),
+          _sectionLabel('识别不准？'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: XpParamRow(
+              leadingIcon: Icons.school_outlined,
+              label: '教它识别',
+              subtitle: '点一下正确的金额 / 商户文字，下次同页面直接套用',
+              onTap: () => _openLearn(draft, snapshot),
+            ),
+          ),
         ],
         const SizedBox(height: XpSpacing.l),
         Text(
@@ -468,6 +485,23 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
   }
 
   // ---------- 动作 ----------
+
+  Future<void> _openLearn(
+    AutoCaptureDraft draft,
+    AutoCaptureSnapshot snapshot,
+  ) async {
+    final saved = await showAutoCaptureLearnSheet(
+      context,
+      source: AutoCaptureLearnSource(
+        packageName: draft.sourceApp ?? '',
+        appLabel: autoCaptureAppLabel(draft.sourceApp, draft.appLabel),
+        snapshot: snapshot,
+        draft: draft,
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await _load();
+  }
 
   /// 编辑：带预填值进入标准记账页（编辑明细），保存后回写候选并关闭本页。
   Future<void> _edit() async {
