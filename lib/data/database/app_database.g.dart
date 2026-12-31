@@ -4037,6 +4037,354 @@ class BillTagsCompanion extends UpdateCompanion<BillTag> {
   }
 }
 
+class $BillPhotosTable extends BillPhotos
+    with TableInfo<$BillPhotosTable, BillPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BillPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _billIdMeta = const VerificationMeta('billId');
+  @override
+  late final GeneratedColumn<String> billId = GeneratedColumn<String>(
+    'bill_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortMeta = const VerificationMeta('sort');
+  @override
+  late final GeneratedColumn<int> sort = GeneratedColumn<int>(
+    'sort',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, billId, path, sort, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bill_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BillPhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('bill_id')) {
+      context.handle(
+        _billIdMeta,
+        billId.isAcceptableOrUnknown(data['bill_id']!, _billIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_billIdMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('sort')) {
+      context.handle(
+        _sortMeta,
+        sort.isAcceptableOrUnknown(data['sort']!, _sortMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BillPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BillPhoto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      billId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bill_id'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      sort: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BillPhotosTable createAlias(String alias) {
+    return $BillPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class BillPhoto extends DataClass implements Insertable<BillPhoto> {
+  final String id;
+  final String billId;
+  final String path;
+  final int sort;
+  final int createdAt;
+  const BillPhoto({
+    required this.id,
+    required this.billId,
+    required this.path,
+    required this.sort,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['bill_id'] = Variable<String>(billId);
+    map['path'] = Variable<String>(path);
+    map['sort'] = Variable<int>(sort);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  BillPhotosCompanion toCompanion(bool nullToAbsent) {
+    return BillPhotosCompanion(
+      id: Value(id),
+      billId: Value(billId),
+      path: Value(path),
+      sort: Value(sort),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory BillPhoto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BillPhoto(
+      id: serializer.fromJson<String>(json['id']),
+      billId: serializer.fromJson<String>(json['billId']),
+      path: serializer.fromJson<String>(json['path']),
+      sort: serializer.fromJson<int>(json['sort']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'billId': serializer.toJson<String>(billId),
+      'path': serializer.toJson<String>(path),
+      'sort': serializer.toJson<int>(sort),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  BillPhoto copyWith({
+    String? id,
+    String? billId,
+    String? path,
+    int? sort,
+    int? createdAt,
+  }) => BillPhoto(
+    id: id ?? this.id,
+    billId: billId ?? this.billId,
+    path: path ?? this.path,
+    sort: sort ?? this.sort,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  BillPhoto copyWithCompanion(BillPhotosCompanion data) {
+    return BillPhoto(
+      id: data.id.present ? data.id.value : this.id,
+      billId: data.billId.present ? data.billId.value : this.billId,
+      path: data.path.present ? data.path.value : this.path,
+      sort: data.sort.present ? data.sort.value : this.sort,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BillPhoto(')
+          ..write('id: $id, ')
+          ..write('billId: $billId, ')
+          ..write('path: $path, ')
+          ..write('sort: $sort, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, billId, path, sort, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BillPhoto &&
+          other.id == this.id &&
+          other.billId == this.billId &&
+          other.path == this.path &&
+          other.sort == this.sort &&
+          other.createdAt == this.createdAt);
+}
+
+class BillPhotosCompanion extends UpdateCompanion<BillPhoto> {
+  final Value<String> id;
+  final Value<String> billId;
+  final Value<String> path;
+  final Value<int> sort;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const BillPhotosCompanion({
+    this.id = const Value.absent(),
+    this.billId = const Value.absent(),
+    this.path = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BillPhotosCompanion.insert({
+    required String id,
+    required String billId,
+    required String path,
+    this.sort = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       billId = Value(billId),
+       path = Value(path),
+       createdAt = Value(createdAt);
+  static Insertable<BillPhoto> custom({
+    Expression<String>? id,
+    Expression<String>? billId,
+    Expression<String>? path,
+    Expression<int>? sort,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (billId != null) 'bill_id': billId,
+      if (path != null) 'path': path,
+      if (sort != null) 'sort': sort,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BillPhotosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? billId,
+    Value<String>? path,
+    Value<int>? sort,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return BillPhotosCompanion(
+      id: id ?? this.id,
+      billId: billId ?? this.billId,
+      path: path ?? this.path,
+      sort: sort ?? this.sort,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (billId.present) {
+      map['bill_id'] = Variable<String>(billId.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (sort.present) {
+      map['sort'] = Variable<int>(sort.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BillPhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('billId: $billId, ')
+          ..write('path: $path, ')
+          ..write('sort: $sort, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $BillLocationsTable extends BillLocations
     with TableInfo<$BillLocationsTable, BillLocation> {
   @override
@@ -21725,6 +22073,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TagGroupsTable tagGroups = $TagGroupsTable(this);
   late final $BillsTable bills = $BillsTable(this);
   late final $BillTagsTable billTags = $BillTagsTable(this);
+  late final $BillPhotosTable billPhotos = $BillPhotosTable(this);
   late final $BillLocationsTable billLocations = $BillLocationsTable(this);
   late final $BillListsTable billLists = $BillListsTable(this);
   late final $BillListItemsTable billListItems = $BillListItemsTable(this);
@@ -21788,6 +22137,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_bill_tags_tag',
     'CREATE INDEX idx_bill_tags_tag ON bill_tags (tag_id)',
   );
+  late final Index idxBillPhotosBill = Index(
+    'idx_bill_photos_bill',
+    'CREATE INDEX idx_bill_photos_bill ON bill_photos (bill_id, sort)',
+  );
   late final Index idxBillLocationsCity = Index(
     'idx_bill_locations_city',
     'CREATE INDEX idx_bill_locations_city ON bill_locations (city)',
@@ -21847,6 +22200,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tagGroups,
     bills,
     billTags,
+    billPhotos,
     billLocations,
     billLists,
     billListItems,
@@ -21882,6 +22236,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxBillsAccount,
     idxBillsCategory,
     idxBillTagsTag,
+    idxBillPhotosBill,
     idxBillLocationsCity,
     idxBillLocationsDistrict,
     idxBillListsUpdated,
@@ -23796,6 +24151,203 @@ typedef $$BillTagsTableProcessedTableManager =
       $$BillTagsTableUpdateCompanionBuilder,
       (BillTag, BaseReferences<_$AppDatabase, $BillTagsTable, BillTag>),
       BillTag,
+      PrefetchHooks Function()
+    >;
+typedef $$BillPhotosTableCreateCompanionBuilder =
+    BillPhotosCompanion Function({
+      required String id,
+      required String billId,
+      required String path,
+      Value<int> sort,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$BillPhotosTableUpdateCompanionBuilder =
+    BillPhotosCompanion Function({
+      Value<String> id,
+      Value<String> billId,
+      Value<String> path,
+      Value<int> sort,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+class $$BillPhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $BillPhotosTable> {
+  $$BillPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BillPhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $BillPhotosTable> {
+  $$BillPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BillPhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BillPhotosTable> {
+  $$BillPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get billId =>
+      $composableBuilder(column: $table.billId, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<int> get sort =>
+      $composableBuilder(column: $table.sort, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$BillPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BillPhotosTable,
+          BillPhoto,
+          $$BillPhotosTableFilterComposer,
+          $$BillPhotosTableOrderingComposer,
+          $$BillPhotosTableAnnotationComposer,
+          $$BillPhotosTableCreateCompanionBuilder,
+          $$BillPhotosTableUpdateCompanionBuilder,
+          (
+            BillPhoto,
+            BaseReferences<_$AppDatabase, $BillPhotosTable, BillPhoto>,
+          ),
+          BillPhoto,
+          PrefetchHooks Function()
+        > {
+  $$BillPhotosTableTableManager(_$AppDatabase db, $BillPhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BillPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BillPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BillPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> billId = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<int> sort = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BillPhotosCompanion(
+                id: id,
+                billId: billId,
+                path: path,
+                sort: sort,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String billId,
+                required String path,
+                Value<int> sort = const Value.absent(),
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BillPhotosCompanion.insert(
+                id: id,
+                billId: billId,
+                path: path,
+                sort: sort,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BillPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BillPhotosTable,
+      BillPhoto,
+      $$BillPhotosTableFilterComposer,
+      $$BillPhotosTableOrderingComposer,
+      $$BillPhotosTableAnnotationComposer,
+      $$BillPhotosTableCreateCompanionBuilder,
+      $$BillPhotosTableUpdateCompanionBuilder,
+      (BillPhoto, BaseReferences<_$AppDatabase, $BillPhotosTable, BillPhoto>),
+      BillPhoto,
       PrefetchHooks Function()
     >;
 typedef $$BillLocationsTableCreateCompanionBuilder =
@@ -32484,6 +33036,8 @@ class $AppDatabaseManager {
       $$BillsTableTableManager(_db, _db.bills);
   $$BillTagsTableTableManager get billTags =>
       $$BillTagsTableTableManager(_db, _db.billTags);
+  $$BillPhotosTableTableManager get billPhotos =>
+      $$BillPhotosTableTableManager(_db, _db.billPhotos);
   $$BillLocationsTableTableManager get billLocations =>
       $$BillLocationsTableTableManager(_db, _db.billLocations);
   $$BillListsTableTableManager get billLists =>

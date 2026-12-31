@@ -54,6 +54,9 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
       // 重置为默认分类/账户种子（同一事务，失败一起回滚）。
       await mgr.seedBook(db);
     });
+    // 清空所有业务表时 bill_photos 已随动态表清单清掉，再同步删除当前账本
+    // 的照片文件目录，避免留下无主图片文件。
+    await ref.read(billPhotoServiceProvider).deleteAllForBook();
     // customStatement 的 DELETE 不会通知 drift 流查询（seedBook 只通知分类/账户
     // 表），不手动标记的话明细/资产/统计等 watch 页面会停留在清空前旧数据。
     db.markTablesUpdated(db.allTables);

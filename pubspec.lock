@@ -529,7 +529,7 @@ packages:
     source: hosted
     version: "4.1.3"
   image:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: image
       sha256: c67d4eaad33702d3f0a9fb4becd90bc770ef2b9ffd10410a73335d8ce00b0b05
@@ -1189,6 +1189,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.2.0"
+  viewfinder:
+    dependency: "direct main"
+    description:
+      name: viewfinder
+      sha256: ca97e1acc331496f21bb1fedc2c13b14e872ffad4b4cb563e571e12320776147
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.1.0"
   vm_service:
     dependency: transitive
     description:

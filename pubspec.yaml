@@ -60,6 +60,12 @@ dependencies:
   image_picker: ^1.2.4
   crop_your_image: ^2.0.1
 
+  # 全屏照片查看器：1.1.0 是兼容当前 SDK 基线的最后一版；
+  # 1.2.0+ 要求 Dart 3.14 / Flutter 3.50，不能跟随升级。
+  viewfinder: 1.1.0
+  # 照片压缩（crop_your_image 已传递依赖，这里显式声明直接使用）。
+  image: ^4.14.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

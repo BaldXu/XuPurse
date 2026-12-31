@@ -18,6 +18,7 @@ part 'app_database.g.dart';
     TagGroups,
     Bills,
     BillTags,
+    BillPhotos,
     BillLocations,
     BillLists,
     BillListItems,
@@ -67,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -273,16 +274,9 @@ WHERE NOT EXISTS (
         // v19：自动记账候选保存页面文字快照（教它识别模板用）。
         await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.pageSnapshot);
       }
-      if (from < 20) {
-        // v20：快捷记账支持指定记账币种（null = 跟随账户币种）。
-        // 从 v17 之前一路升上来时 createTable 已按当前 schema 建好，先查列。
-        final columns = await customSelect(
-          'PRAGMA table_info(quick_entries)',
-        ).get();
-        final existing = {for (final row in columns) row.read<String>('name')};
-        if (existing.isNotEmpty && !existing.contains('currency')) {
-          await m.addColumn(quickEntries, quickEntries.currency);
-        }
+      if (from < 21) {
+        // v21：明细照片关联（文件本体在应用私有目录，本轮不随备份导出）。
+        await m.createTable(billPhotos);
       }
     },
   );

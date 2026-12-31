@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/amount_expression.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/bill_extra.dart';
 import '../../core/utils/icons.dart';
+import '../../data/bill_photo/bill_photo_service.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/location/geo_fix.dart';
 import '../../domain/services/currency_service.dart';
@@ -24,6 +26,10 @@ import '../tokens/currency_meta.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/amount_keyboard_controller.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/bill_photo_actions.dart';
+import '../widgets/bill_photo_card.dart';
+import '../widgets/bill_photo_image.dart';
+import '../widgets/bill_photo_manager_sheet.dart';
 import '../widgets/calculator_view.dart';
 import '../widgets/category_icon_field.dart';
 import '../widgets/floating_calculator_container.dart';
@@ -39,6 +45,7 @@ import '../widgets/xp_picker_sheet.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
+import 'bill_photo_viewer_page.dart';
 
 /// 分类网格列数与单元格宽高比。
 const int _categoryColumns = 5;
@@ -158,6 +165,21 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   final Set<String> _tagIds = {};
 
+  /// 本次编辑新增、尚未落库的照片（保存账单时写入 bill_photos）。
+  final List<Uint8List> _pendingPhotos = [];
+
+  /// 编辑明细时从数据库加载的照片基线（用于保存时计算删除）。
+  final List<BillPhoto> _photoBaseline = [];
+
+  /// 编辑态当前保留的已有照片；删除只移出草稿，保存时才真正删库删文件。
+  final List<BillPhoto> _photoExisting = [];
+
+  bool _photosLoaded = false;
+  Future<void>? _photoLoadFuture;
+
+  /// 保存后照片写入失败的提示（账单本身已成功）。
+  String? _photoSaveWarning;
+
   /// 不计入收支：仅记流水与余额，不参与收入/支出统计。
   bool _excludeFromStats = false;
 
@@ -182,6 +204,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   /// 用户手动输入过地点：之后迟到的自动定位结果不再覆盖它。
   bool _manualLocked = false;
+
+  /// 编辑明细时用户是否主动改过位置。
+  /// 没改过则保存时原样保留旧位置（即使已过期），不重新定位、不清理。
+  bool _locationChanged = false;
 
   /// 三级定位调度器（懒创建，不用定位的页面不建 HTTP client）。
   LocationCoordinator? _coordinator;
@@ -254,7 +280,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       _applyPrefillCategory();
     }
     // 位置：编辑时读已有；新增时按设置档位在后台起定位。
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initPlace());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initPlace();
+      if (_isEdit) unawaited(_ensurePhotosLoaded());
+    });
     // 秒开模式：等 push 转场结束再弹出键盘，避免与页面转场抢帧。
     if (bill == null && widget.autoOpenKeyboard) {
       xpRunWhenSettled(_openKeyboard);
@@ -267,7 +296,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       final loc = await ref
           .read(billLocationRepoProvider)
           .getByBillId(widget.initialBill!.id);
-      if (!mounted) return;
+      // 用户可能在读取期间已经主动改了位置，别用旧记录覆盖。
+      if (!mounted || _locationChanged) return;
       setState(() {
         _recordLocation = loc != null;
         if (loc == null) return;
@@ -327,7 +357,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   /// 切换「记录位置」：打开时立刻补一次定位，关闭即放弃本次位置。
   void _setRecordLocation(bool value) {
-    setState(() => _recordLocation = value);
+    setState(() {
+      _recordLocation = value;
+      _locationChanged = true;
+    });
     if (value && _fix == null && !_locating) {
       unawaited(_startLocate(force: true));
     }
@@ -379,8 +412,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     if (!mounted) return;
     switch (action) {
       case 'locate':
+        _locationChanged = true;
         await _startLocate(force: true);
       case 'ip':
+        _locationChanged = true;
         _manualLocked = false;
         final fix = await _coord.ipFix(force: true);
         _mergeFix(fix);
@@ -390,6 +425,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
         setState(() {
           _fix = null;
           _manualLocked = true;
+          _locationChanged = true;
         });
     }
   }
@@ -429,6 +465,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     final name = input.trim();
     setState(() {
       _manualLocked = name.isNotEmpty;
+      _locationChanged = true;
       _fix = name.isEmpty
           ? null
           : GeoFix(
@@ -635,9 +672,14 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     widget.onSaved?.call(billId);
     // 先收起面板，再出定位等待框——避免两个覆盖层叠在一起。
     if (_calculatorOpen) setState(() => _calculatorOpen = false);
-    if (_recordLocation && _precision.waitsOnSave) {
+    // 只有新建账单才在保存时等第三级精确定位；编辑保存不再自动重新定位，
+    // 用户没主动改过位置时原样保留旧记录。
+    if (!_isEdit && _recordLocation && _precision.waitsOnSave) {
       await _refineLocation(billId);
       if (!mounted) return;
+    }
+    if (_photoSaveWarning != null && mounted) {
+      showXpSnack(context, _photoSaveWarning!, error: true);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -781,6 +823,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   ///
   /// 返回 null 表示校验失败或保存异常，调用方据此中止后续定位。
   Future<String?> _save() async {
+    _photoSaveWarning = null;
     // 键盘可能是算式（12.5+3×2），这里统一折叠成金额再校验。
     final amountInput = parseAmountInput(_amountKeyboard.text);
     if (amountInput == null || amountInput <= 0) {
@@ -923,24 +966,36 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
             .read(refundServiceProvider)
             .setRefund(billId: savedBillId, amount: refundAmount);
       }
-      // 位置（可选）：开关关 / 没拿到位置 / 位置明显过期时清掉旧记录，
-      // 避免编辑后残留一条不该有的位置。
+      // 位置（可选）：编辑且用户没改过时原样保留旧位置（即使已过期，
+      // 也不因为保存而被清掉）；用户改过或新建时才按当前选择重写/清理。
       if (savedBillId != null) {
-        final locationRepo = ref.read(billLocationRepoProvider);
-        final fix = _fix;
-        final writable =
-            _recordLocation &&
-            fix != null &&
-            (!fix.isStale() || fix.source == LocationSource.manual);
-        if (!writable) {
-          await locationRepo.delete(savedBillId);
-        } else {
-          await _writeLocation(savedBillId, fix);
+        if (!_isEdit || _locationChanged) {
+          final locationRepo = ref.read(billLocationRepoProvider);
+          final fix = _fix;
+          final writable =
+              _recordLocation &&
+              fix != null &&
+              (_isEdit ||
+                  !fix.isStale() ||
+                  fix.source == LocationSource.manual);
+          if (!writable) {
+            await locationRepo.delete(savedBillId);
+          } else {
+            await _writeLocation(savedBillId, fix);
+          }
         }
         // 从消费清单进入：保存后自动把这笔加入清单。
         final listId = widget.listId;
         if (listId != null) {
           await ref.read(billListRepoProvider).addBills(listId, [savedBillId]);
+        }
+      }
+      // 照片草稿：新建写入、编辑按增删一起提交；失败不影响账单本身。
+      if (savedBillId != null && (_pendingPhotos.isNotEmpty || _isEdit)) {
+        try {
+          await _commitPhotos(savedBillId);
+        } catch (_) {
+          _photoSaveWarning = '照片保存失败，可在明细详情页重新添加';
         }
       }
       return savedBillId;
@@ -968,6 +1023,177 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
 
   void _toast(String msg) {
     showXpSnack(context, msg);
+  }
+
+  /// 编辑明细时加载已有照片作为草稿基线；新建明细无需加载。
+  Future<void> _ensurePhotosLoaded() {
+    if (!_isEdit || _photosLoaded) return Future.value();
+    return _photoLoadFuture ??= _loadPhotos();
+  }
+
+  Future<void> _loadPhotos() async {
+    final billId = widget.initialBill?.id;
+    if (billId == null) return;
+    try {
+      final photos = await ref
+          .read(billPhotoServiceProvider)
+          .listPhotos(billId);
+      if (!mounted) return;
+      setState(() {
+        _photoBaseline
+          ..clear()
+          ..addAll(photos);
+        _photoExisting
+          ..clear()
+          ..addAll(photos);
+        _photosLoaded = true;
+      });
+    } catch (_) {
+      // 下次打开面板/保存时允许重试。
+      _photoLoadFuture = null;
+    }
+  }
+
+  /// 照片设置项入口：所有增删先改草稿，点保存明细才真正落库/删文件。
+  Future<void> _openPhotos() async {
+    await _ensurePhotosLoaded();
+    if (!mounted) return;
+    if (_isEdit && !_photosLoaded) {
+      showXpSnack(context, '照片加载失败，请稍后重试', error: true);
+      return;
+    }
+    if (_photoExisting.isEmpty && _pendingPhotos.isEmpty) {
+      await _pickPhotosToStaging();
+      return;
+    }
+    await showXpSheet<void>(
+      context: context,
+      builder: (_) => BillPhotoManagerSheet(
+        initialExisting: List<BillPhoto>.unmodifiable(_photoExisting),
+        initialPending: List<Uint8List>.unmodifiable(_pendingPhotos),
+        onChanged: (staging) {
+          if (!mounted) return;
+          setState(() {
+            _photoExisting
+              ..clear()
+              ..addAll(staging.existing);
+            _pendingPhotos
+              ..clear()
+              ..addAll(staging.pending);
+          });
+        },
+      ),
+    );
+  }
+
+  Future<void> _pickPhotosToStaging() async {
+    final remaining = BillPhotoService.maxPhotos - _photoCountForUi();
+    final picked = await pickBillPhotoBytes(
+      context: context,
+      remaining: remaining,
+      busyMessage: '正在处理照片…',
+    );
+    if (picked == null || !mounted) return;
+    final processed = await compressBillPhotoBytes(picked.raw);
+    if (!mounted) return;
+    setState(() {
+      _pendingPhotos.addAll(processed.take(remaining));
+    });
+    if (processed.isEmpty) {
+      showXpSnack(context, '没有可保存的照片', error: true);
+    } else if (picked.truncated) {
+      showXpSnack(context, '已添加 ${processed.length} 张，超出上限的照片已忽略；保存明细后生效');
+    } else {
+      showXpSnack(context, '已添加 ${processed.length} 张，保存明细后生效');
+    }
+  }
+
+  /// 打开当前草稿（已有 + 新增）的全屏查看器。
+  Future<void> _openPhotoViewer() async {
+    final service = ref.read(billPhotoServiceProvider);
+    final bytes = <Uint8List?>[];
+    for (final photo in _photoExisting) {
+      bytes.add(await service.read(photo.path));
+    }
+    bytes.addAll(_pendingPhotos);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      XpRoute<void>(
+        builder: (_) => BillPhotoViewerPage.fromBytes(bytes: bytes),
+      ),
+    );
+  }
+
+  Widget _photoCard() {
+    final count = _photoCountForUi();
+    if (count == 0) return const SizedBox.shrink();
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final Widget cover;
+    if (_photoExisting.isNotEmpty) {
+      cover = BillPhotoImage(
+        path: _photoExisting.first.path,
+        fit: BoxFit.cover,
+        cacheWidth: (screenWidth * dpr).ceil(),
+      );
+    } else {
+      cover = Image.memory(
+        _pendingPhotos.first,
+        fit: BoxFit.cover,
+        cacheWidth: (screenWidth * dpr).ceil(),
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const BillPhotoPlaceholder(),
+      );
+    }
+    return BillPhotoCardShell(
+      count: count,
+      cover: cover,
+      onTap: _openPhotoViewer,
+    );
+  }
+
+  int _photoCountForUi() => _photoExisting.length + _pendingPhotos.length;
+
+  /// 保存明细时提交照片草稿：删除已移出的旧照片，再写入本次新增。
+  Future<void> _commitPhotos(String billId) async {
+    final service = ref.read(billPhotoServiceProvider);
+    var failed = 0;
+    if (_isEdit) {
+      await _ensurePhotosLoaded();
+      if (_photosLoaded) {
+        final keepIds = {for (final photo in _photoExisting) photo.id};
+        final removed = _photoBaseline
+            .where((photo) => !keepIds.contains(photo.id))
+            .toList(growable: false);
+        for (final photo in removed) {
+          try {
+            await service.deletePhoto(photo);
+          } catch (_) {
+            failed++;
+          }
+        }
+      }
+    }
+    if (_pendingPhotos.isNotEmpty) {
+      try {
+        final result = await service.addPhotos(
+          billId,
+          List<Uint8List>.of(_pendingPhotos),
+        );
+        failed += result.failed;
+      } catch (_) {
+        failed += _pendingPhotos.length;
+      }
+    }
+    if (failed > 0) {
+      _photoSaveWarning = '有 $failed 张照片保存失败，可在明细详情页重新添加';
+    }
+    if (_pendingPhotos.isNotEmpty) _pendingPhotos.clear();
+    if (_isEdit && _photosLoaded) {
+      _photoBaseline
+        ..clear()
+        ..addAll(_photoExisting);
+    }
   }
 
   /// 切换支出 / 收入 / 转账：重置分类并补默认项（标准与简约模式共用）。
@@ -1099,6 +1325,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
                       const SizedBox(height: XpSpacing.m),
                     ],
                     _buildSettingsSection(scheme),
+                    _photoCard(),
                   ],
                 ),
               ),
@@ -1192,9 +1419,15 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
                   top: XpSpacing.s,
                   bottom: panelReserve + XpSpacing.l,
                 ),
-                child: _type == BillType.transfer
-                    ? _buildSimpleTransferSummary(scheme)
-                    : _buildCategoryBody(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _type == BillType.transfer
+                        ? _buildSimpleTransferSummary(scheme)
+                        : _buildCategoryBody(),
+                    _photoCard(),
+                  ],
+                ),
               ),
             ),
             Positioned(
@@ -1386,17 +1619,37 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   }
 
   /// 键盘上方横向参数胶囊条（可左右滑动）。
+  ///
+  /// 照片入口固定在左侧，不随横向参数条滚走，保证新建/编辑明细都能看到。
   Widget _buildSimpleCapsules() {
     final chips = _simpleChips();
+    final photoCount = _photoCountForUi();
     return SizedBox(
       // 胶囊条与首行数字键的间隔收紧：底部只留 2dp。
       height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(XpSpacing.l, 4, XpSpacing.l, 2),
-        itemCount: chips.length,
-        separatorBuilder: (_, __) => const SizedBox(width: XpSpacing.s),
-        itemBuilder: (_, i) => chips[i],
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(XpSpacing.l, 4, 0, 2),
+            child: XpCapsuleChip(
+              icon: Icons.photo_library_outlined,
+              label: photoCount == 0 ? '添加照片' : '管理照片',
+              selected: photoCount > 0,
+              onTap: _openPhotos,
+              maxWidth: 130,
+            ),
+          ),
+          const SizedBox(width: XpSpacing.s),
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(0, 4, XpSpacing.l, 2),
+              itemCount: chips.length,
+              separatorBuilder: (_, __) => const SizedBox(width: XpSpacing.s),
+              itemBuilder: (_, i) => chips[i],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2180,6 +2433,19 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
         ),
       );
     }
+
+    final photoCount = _photoCountForUi();
+    add(
+      XpParamRow(
+        leadingIcon: Icons.photo_library_outlined,
+        label: '照片',
+        subtitle: photoCount >= BillPhotoService.maxPhotos
+            ? '已达上限 ${BillPhotoService.maxPhotos} 张'
+            : '最多 ${BillPhotoService.maxPhotos} 张',
+        value: photoCount == 0 ? '添加照片' : '管理照片',
+        onTap: _openPhotos,
+      ),
+    );
 
     add(
       XpParamRow(

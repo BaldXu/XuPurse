@@ -137,6 +137,8 @@ class BackupService {
       'quick_recommendation_states': await _rows(
         db.select(db.quickRecommendationStates),
       ),
+      // bill_photos 本轮不导出：照片备份按需求留到后续阶段，届时需连同
+      // 文件本体、关联关系与顺序一起处理和恢复。
     };
   }
 

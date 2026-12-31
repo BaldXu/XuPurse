@@ -171,6 +171,24 @@ class BillTags extends Table {
   Set<Column> get primaryKey => {billId, tagId};
 }
 
+/// 明细照片（只存相对路径，文件本体在应用私有目录，本轮不进入备份）。
+///
+/// path 相对账本照片根目录：`<billId>/<photoId>.jpg`，文件实际位于
+/// `ApplicationSupport/bill_photos/<bookId>/<billId>/<photoId>.jpg`
+/// （Web 为 OPFS 中的同构目录）。sort 按添加顺序递增，0 为封面。
+@TableIndex(name: 'idx_bill_photos_bill', columns: {#billId, #sort})
+class BillPhotos extends Table {
+  TextColumn get id => text()();
+  TextColumn get billId =>
+      text().references(Bills, #id, onDelete: KeyAction.cascade)();
+  TextColumn get path => text()();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 账单位置（1:1，与 bills 分离：便于按城市/区县聚合做消费地图）
 ///
 /// 坐标存原始值 + [coordSystem] 说明坐标系（WGS-84 / GCJ-02），

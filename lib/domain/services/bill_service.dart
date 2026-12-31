@@ -4,6 +4,7 @@ import '../../core/constants/enums.dart';
 import '../../core/errors.dart';
 import '../../core/utils/bill_extra.dart';
 import '../../core/utils/ids.dart';
+import '../../data/bill_photo/bill_photo_service.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/bill_repository.dart';
@@ -16,13 +17,16 @@ import '../../data/repositories/snapshot_repository.dart';
 ///
 /// 所有写操作在单事务内完成：账单 + 余额 + 快照同生共死（单一数据源红线）。
 class BillService {
-  BillService(this._db, {this.stats})
+  BillService(this._db, {this.stats, this.photos})
     : _accounts = AccountRepository(_db),
       _bills = BillRepository(_db),
       _refunds = RefundRepository(_db),
       _snapshots = SnapshotRepository(_db);
 
   final AppDatabase _db;
+
+  /// 明细照片服务（可选；测试 / 无账本上下文场景不传）。
+  final BillPhotoService? photos;
 
   /// 我的页用户卡统计缓存（可选；测试与无全局库场景不传）。
   final BookStatsSink? stats;
@@ -367,6 +371,9 @@ class BillService {
       );
       await _bills.delete(id);
     });
+    // 数据库关联行已随 bills 外键级联删除；再清理照片目录，避免遗留无用文件。
+    // 清理失败不影响删除结果（照片服务内部已吞掉异常）。
+    await photos?.deleteBillDirectory(id);
     await _recordStats(stats?.billRemoved(old.time));
   }
 

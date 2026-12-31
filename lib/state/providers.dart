@@ -7,6 +7,7 @@ import '../data/database/app_database.dart';
 import '../data/database/database_manager.dart';
 import '../data/database/global_database.dart' show Book;
 import '../data/import/import_service.dart';
+import '../data/bill_photo/bill_photo_service.dart';
 import '../data/repositories/account_repository.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/bill_location_repository.dart';
@@ -44,6 +45,21 @@ final dbProvider = Provider<AppDatabase>(
 final billRepoProvider = Provider(
   (ref) => BillRepository(ref.watch(dbProvider)),
 );
+
+/// 明细照片服务：当前账本内有效，文件按账本隔离。
+final billPhotoServiceProvider = Provider<BillPhotoService>((ref) {
+  final manager = ref.watch(databaseManagerProvider);
+  return BillPhotoService(
+    ref.watch(dbProvider),
+    bookId: manager.currentBookId ?? '',
+  );
+});
+
+/// 照片字节；文件缺失 / 读取失败返回 null，由 UI 显示占位。
+final billPhotoBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>(
+      (ref, path) => ref.watch(billPhotoServiceProvider).read(path),
+    );
 final accountRepoProvider = Provider(
   (ref) => AccountRepository(ref.watch(dbProvider)),
 );
@@ -76,9 +92,7 @@ final wishRepoProvider = Provider(
   (ref) => WishRepository(ref.watch(dbProvider)),
 );
 
-final wishImageServiceProvider = Provider(
-  (ref) => const WishImageService(),
-);
+final wishImageServiceProvider = Provider((ref) => const WishImageService());
 
 final wishServiceProvider = Provider(
   (ref) => WishService(
@@ -98,63 +112,71 @@ final wishAllSavingsProvider =
       (ref) => ref.watch(wishRepoProvider).watchAllSavings(),
     );
 
-final wishAllPricesProvider =
-    StreamProvider.autoDispose<List<WishPriceRecord>>(
-      (ref) => ref.watch(wishRepoProvider).watchAllPrices(),
-    );
+final wishAllPricesProvider = StreamProvider.autoDispose<List<WishPriceRecord>>(
+  (ref) => ref.watch(wishRepoProvider).watchAllPrices(),
+);
 
 /// 愿望列表聚合：名称/价格/已攒金额/进度全部由记录实时算出。
 final wishSummariesProvider =
     Provider.autoDispose<AsyncValue<List<WishSummary>>>((ref) {
-  final wishes = ref.watch(wishListProvider);
-  final savings = ref.watch(wishAllSavingsProvider);
-  final prices = ref.watch(wishAllPricesProvider);
-  if (wishes.hasError) {
-    return AsyncError(wishes.error!, wishes.stackTrace ?? StackTrace.current);
-  }
-  if (savings.hasError) {
-    return AsyncError(savings.error!, savings.stackTrace ?? StackTrace.current);
-  }
-  if (prices.hasError) {
-    return AsyncError(prices.error!, prices.stackTrace ?? StackTrace.current);
-  }
-  if (!wishes.hasValue || !savings.hasValue || !prices.hasValue) {
-    return const AsyncLoading();
-  }
-  final savingByWish = <String, List<WishSavingRecord>>{};
-  for (final s in savings.requireValue) {
-    (savingByWish[s.wishId] ??= []).add(s);
-  }
-  final priceByWish = <String, List<WishPriceRecord>>{};
-  for (final p in prices.requireValue) {
-    (priceByWish[p.wishId] ??= []).add(p);
-  }
-  return AsyncData([
-    for (final wish in wishes.requireValue)
-      buildWishSummary(
-        wish,
-        savingByWish[wish.id] ?? const [],
-        priceByWish[wish.id] ?? const [],
-      ),
-  ]);
-});
+      final wishes = ref.watch(wishListProvider);
+      final savings = ref.watch(wishAllSavingsProvider);
+      final prices = ref.watch(wishAllPricesProvider);
+      if (wishes.hasError) {
+        return AsyncError(
+          wishes.error!,
+          wishes.stackTrace ?? StackTrace.current,
+        );
+      }
+      if (savings.hasError) {
+        return AsyncError(
+          savings.error!,
+          savings.stackTrace ?? StackTrace.current,
+        );
+      }
+      if (prices.hasError) {
+        return AsyncError(
+          prices.error!,
+          prices.stackTrace ?? StackTrace.current,
+        );
+      }
+      if (!wishes.hasValue || !savings.hasValue || !prices.hasValue) {
+        return const AsyncLoading();
+      }
+      final savingByWish = <String, List<WishSavingRecord>>{};
+      for (final s in savings.requireValue) {
+        (savingByWish[s.wishId] ??= []).add(s);
+      }
+      final priceByWish = <String, List<WishPriceRecord>>{};
+      for (final p in prices.requireValue) {
+        (priceByWish[p.wishId] ??= []).add(p);
+      }
+      return AsyncData([
+        for (final wish in wishes.requireValue)
+          buildWishSummary(
+            wish,
+            savingByWish[wish.id] ?? const [],
+            priceByWish[wish.id] ?? const [],
+          ),
+      ]);
+    });
 
 final wishProvider = StreamProvider.autoDispose.family<Wish?, String>(
   (ref, id) => ref.watch(wishRepoProvider).watchWish(id),
 );
 
-final wishSavingsProvider =
-    StreamProvider.autoDispose.family<List<WishSavingRecord>, String>(
+final wishSavingsProvider = StreamProvider.autoDispose
+    .family<List<WishSavingRecord>, String>(
       (ref, id) => ref.watch(wishRepoProvider).watchSavings(id),
     );
 
-final wishPricesProvider =
-    StreamProvider.autoDispose.family<List<WishPriceRecord>, String>(
+final wishPricesProvider = StreamProvider.autoDispose
+    .family<List<WishPriceRecord>, String>(
       (ref, id) => ref.watch(wishRepoProvider).watchPrices(id),
     );
 
-final wishMilestonesProvider =
-    StreamProvider.autoDispose.family<List<WishMilestone>, String>(
+final wishMilestonesProvider = StreamProvider.autoDispose
+    .family<List<WishMilestone>, String>(
       (ref, id) => ref.watch(wishRepoProvider).watchMilestones(id),
     );
 
@@ -197,6 +219,7 @@ final billServiceProvider = Provider((ref) {
   return BillService(
     db,
     stats: bookId == null ? null : BookStatsSink(statsRepo, db, bookId),
+    photos: ref.watch(billPhotoServiceProvider),
   );
 });
 final accountServiceProvider = Provider((ref) {

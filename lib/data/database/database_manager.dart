@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 
 import '../../core/utils/ids.dart';
+import '../bill_photo/bill_photo_store.dart';
 import '../seed/default_accounts.dart';
 import '../seed/default_categories.dart';
 import 'app_database.dart';
@@ -205,6 +206,9 @@ class DatabaseManager {
       globalDb.bookStats,
     )..where((t) => t.bookId.equals(bookId))).go();
     if (_currentBookId == bookId) _currentBookId = null;
+    // 账本照片文件不在数据库里：随账本一起清掉目录，避免重装/删除后残留。
+    // 失败忽略（账本删除本身以数据库结果为准）。
+    await deleteBookPhotoDirectory(bookId);
   }
 
   /// 切换账本

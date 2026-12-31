@@ -745,6 +745,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'BillListDetailPage': '需要清单 id 与标题',
   'BillListPickerPage': '需要清单 id',
   'BillListSectionsPage': '需要清单 id',
+  'BillPhotoViewerPage': '需要明细照片列表上下文',
   'RecurringDetailPage': '需要周期规则 id',
   'WishDetailPage': '需要愿望 id',
   'WishReportPage': '需要愿望报告数据',
