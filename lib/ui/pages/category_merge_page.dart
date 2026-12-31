@@ -2,19 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/enums.dart';
-import '../../core/utils/icons.dart';
+import '../../core/utils/app_colors.dart';
 import '../../data/database/app_database.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
-import '../widgets/app_icon.dart';
+import '../widgets/category_color_picker.dart';
+import '../widgets/category_icon_badge.dart';
+import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
-import '../widgets/xp_snack.dart';
+import '../widgets/xp_fab.dart';
+import '../widgets/xp_list.dart';
+import '../widgets/xp_search_field.dart';
+import '../widgets/xp_skeleton.dart';
+import '../widgets/xp_sliding_segmented.dart';
+import 'category_merge_target_page.dart';
 
 /// 分类合并页（分类管理页 - 标题栏「分类合并」进入）。
 ///
-/// 两步：① 多选同类型分类（选中父分类会连同其全部子分类一并合并）；
-/// ② 输入/选择合并后分类名称与图标，确认后合并为一个分类。
+/// 第一步：勾选 2 个及以上同类型分类（分类只做两级，含子分类的一级分类
+/// 不可勾选，只能勾选叶子分类）；「下一步」用标准页转场进入
+/// [CategoryMergeTargetPage] 确认合并结果。
 class CategoryMergePage extends ConsumerStatefulWidget {
   const CategoryMergePage({super.key});
 
@@ -24,21 +32,18 @@ class CategoryMergePage extends ConsumerStatefulWidget {
 
 class _CategoryMergePageState extends ConsumerState<CategoryMergePage>
     with XpPageScaffold<CategoryMergePage> {
-  /// 当前合并的类型（同类型才能合并）
+  /// 当前合并的类型（同类型才能合并）。
   BillType _type = BillType.expense;
 
-  /// 已勾选的分类 id
+  /// 已勾选的分类 id（按勾选先后保存，用于预填合并后的名称/图标/颜色）。
   final Set<String> _selected = {};
 
-  /// 第二步：合并后名称（预填首个所选分类名，可改/可输入新名）
-  final TextEditingController _nameCtrl = TextEditingController();
-  String _icon = 'bookmark';
-  bool _step2 = false;
-  bool _busy = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -47,26 +52,114 @@ class _CategoryMergePageState extends ConsumerState<CategoryMergePage>
     final scheme = Theme.of(context).colorScheme;
     return buildXpScaffold(
       appBar: AppBar(
-        title: Text(_step2 ? '选择合并后分类' : '分类合并'),
-        leading: _step2
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: '返回选择分类',
-                onPressed: _busy ? null : () => setState(() => _step2 = false),
-              )
-            : null,
+        title: const Text('分类合并'),
+        actions: [
+          if (_selected.isNotEmpty)
+            TextButton(
+              onPressed: () => setState(_selected.clear),
+              child: const Text('清空'),
+            ),
+        ],
       ),
-      body: _step2 ? _buildTargetStep() : _buildSelectStep(scheme),
+      body: _buildSelectStep(),
+      floatingActionButton: XpFab(
+        onPressed: _selected.length >= 2 ? _goTarget : null,
+        icon: const Icon(Icons.arrow_forward),
+        label: Text('下一步 · 已选 ${_selected.length} 个'),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+      ),
     );
   }
 
   // ---------- 第一步：多选分类 ----------
 
-  Widget _buildSelectStep(ColorScheme scheme) {
-    final all = ref.watch(categoriesProvider).valueOrNull ?? [];
-    final typed = all.where((c) => c.type == _type.name).toList();
+  Widget _buildSelectStep() {
+    return ref
+        .watch(categoriesProvider)
+        .when(
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: XpSpacing.m),
+            child: XpSkeletonList(itemCount: 6),
+          ),
+          error: (e, _) => XpErrorState(
+            title: '分类加载失败',
+            message: '$e',
+            actionLabel: '重试',
+            onAction: () => ref.invalidate(categoriesProvider),
+          ),
+          data: _buildSelectBody,
+        );
+  }
+
+  Widget _buildSelectBody(List<Category> all) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final typed = all.where((c) => c.type == _type.name).toList()
+      ..sort((a, b) {
+        final bySort = a.sort.compareTo(b.sort);
+        return bySort != 0 ? bySort : a.name.compareTo(b.name);
+      });
+    final parents = typed.where((c) => c.parentId == null).toList();
+    final childrenByParent = <String, List<Category>>{};
+    for (final c in typed) {
+      if (c.parentId != null) (childrenByParent[c.parentId!] ??= []).add(c);
+    }
+    final query = _query.trim().toLowerCase();
+    final groups = <_MergeGroup>[];
+    for (final parent in parents) {
+      final kids = childrenByParent[parent.id] ?? const <Category>[];
+      if (query.isEmpty) {
+        groups.add(_MergeGroup(parent: parent, children: kids));
+        continue;
+      }
+      final parentHit = parent.name.toLowerCase().contains(query);
+      final matchedKids = parentHit
+          ? kids
+          : [
+              for (final kid in kids)
+                if (kid.name.toLowerCase().contains(query)) kid,
+            ];
+      if (parentHit || matchedKids.isNotEmpty) {
+        groups.add(_MergeGroup(parent: parent, children: matchedKids));
+      }
+    }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            XpSpacing.l,
+            XpSpacing.s,
+            XpSpacing.l,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              XpSlidingSegmented<BillType>(
+                items: const [
+                  XpSegmentedItem(value: BillType.expense, label: '支出'),
+                  XpSegmentedItem(value: BillType.income, label: '收入'),
+                  XpSegmentedItem(value: BillType.transfer, label: '转账'),
+                ],
+                selected: _type,
+                onChanged: (v) => setState(() {
+                  _type = v;
+                  _selected.clear();
+                  _searchCtrl.clear();
+                  _query = '';
+                }),
+              ),
+              const SizedBox(height: XpSpacing.s),
+              XpSearchField(
+                controller: _searchCtrl,
+                hintText: '搜索分类名称',
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             XpSpacing.l,
@@ -74,26 +167,24 @@ class _CategoryMergePageState extends ConsumerState<CategoryMergePage>
             XpSpacing.l,
             XpSpacing.xs,
           ),
-          child: Text(
-            '勾选 2 个及以上同类型分类合并；选中父分类会连同其全部子分类一并合并。',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-          child: SegmentedButton<BillType>(
-            segments: const [
-              ButtonSegment(value: BillType.expense, label: Text('支出')),
-              ButtonSegment(value: BillType.income, label: Text('收入')),
-              ButtonSegment(value: BillType.transfer, label: Text('转账')),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: XpSpacing.xs),
+              Expanded(
+                child: Text(
+                  '勾选 2 个及以上同类型分类合并；含子分类的一级分类不可勾选，请勾选它的子分类。',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ],
-            selected: {_type},
-            onSelectionChanged: (s) => setState(() {
-              _type = s.first;
-              _selected.clear();
-            }),
           ),
         ),
         Expanded(
@@ -103,236 +194,206 @@ class _CategoryMergePageState extends ConsumerState<CategoryMergePage>
                   title: '暂无分类',
                   message: '该类型下还没有分类',
                 )
-              : _buildCategoryList(typed),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(XpSpacing.m),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _selected.length >= 2 ? _goStep2 : null,
-                child: Text('下一步（已选 ${_selected.length} 个）'),
-              ),
-            ),
-          ),
+              : groups.isEmpty
+              ? const XpEmptyState(
+                  icon: Icons.search_off,
+                  title: '没有匹配的分类',
+                  message: '换个关键词试试',
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    XpSpacing.l,
+                    XpSpacing.xs,
+                    XpSpacing.l,
+                    96,
+                  ),
+                  children: [
+                    for (var i = 0; i < groups.length; i++) ...[
+                      if (i > 0) const SizedBox(height: XpSpacing.s),
+                      _buildGroupCard(
+                        groups[i],
+                        childrenByParent[groups[i].parent.id]?.length ?? 0,
+                      ),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildCategoryList(List<Category> typed) {
-    final parents = typed.where((c) => c.parentId == null).toList();
-    final childrenByParent = <String, List<Category>>{};
-    for (final c in typed) {
-      if (c.parentId != null) {
-        (childrenByParent[c.parentId!] ??= []).add(c);
-      }
-    }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 12),
-      children: [
-        for (final parent in parents) ...[
-          _CategoryCheckTile(
+  Widget _buildGroupCard(_MergeGroup group, int childCount) {
+    final parent = group.parent;
+    // 分类只做两级：有子分类的一级分类不可勾选（不显示勾选框），
+    // 只能勾选它的子分类（或没有子分类的一级分类）。
+    final parentSelectable = childCount == 0;
+    return XpCard(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MergeCategoryTile(
             category: parent,
-            checked: _selected.contains(parent.id),
-            subtitle:
-                '${childrenByParent[parent.id]?.length ?? 0} 个子分类'
-                '（合并时一并合并）',
-            onChanged: (v) => _toggle(parent.id, v),
+            selectable: parentSelectable,
+            checked: parentSelectable && _selected.contains(parent.id),
+            subtitle: childCount > 0 ? '$childCount 个子分类' : '一级分类',
+            onTap: parentSelectable ? () => _toggle(parent.id) : null,
           ),
-          for (final child in childrenByParent[parent.id] ?? [])
-            _CategoryCheckTile(
+          for (final child in group.children) ...[
+            const XpRowDivider(),
+            _MergeCategoryTile(
               category: child,
               indent: true,
+              selectable: true,
               checked: _selected.contains(child.id),
-              subtitle: '子分类',
-              onChanged: (v) => _toggle(child.id, v),
+              onTap: () => _toggle(child.id),
             ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
-  void _toggle(String id, bool value) {
+  void _toggle(String id) {
     setState(() {
-      if (value) {
-        _selected.add(id);
-      } else {
-        _selected.remove(id);
-      }
+      if (!_selected.remove(id)) _selected.add(id);
     });
   }
 
-  // ---------- 第二步：名称 + 图标 ----------
+  // ---------- 下一步：标准页转场进入「合并结果」 ----------
 
-  void _goStep2() {
-    final all = ref.read(categoriesProvider).valueOrNull ?? [];
-    final first = all
-        .where((c) => _selected.contains(c.id))
-        .toList()
-        .firstOrNull;
-    _nameCtrl.text = first?.name ?? '';
-    _icon = first?.icon ?? 'bookmark';
-    setState(() => _step2 = true);
-  }
-
-  Widget _buildTargetStep() {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              XpSpacing.l,
-              XpSpacing.m,
-              XpSpacing.l,
-              XpSpacing.l,
-            ),
-            children: [
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: '合并后分类名称',
-                  hintText: '可保留所选分类名，或输入新名称',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: XpSpacing.l),
-              Text('图标', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: XpSpacing.s),
-              Wrap(
-                spacing: XpSpacing.s,
-                runSpacing: XpSpacing.s,
-                children: [
-                  for (final name in iconRegistry.keys.toList()..sort())
-                    GestureDetector(
-                      onTap: _busy ? null : () => setState(() => _icon = name),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _icon == name
-                              ? scheme.primary.withValues(alpha: 0.12)
-                              : scheme.surfaceContainerHighest,
-                          border: Border.all(
-                            color: _icon == name
-                                ? scheme.primary
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: AppIcon(name: name, size: 22),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: XpSpacing.l),
-              Text(
-                '合并后，所选分类及其全部子分类的账单都会归到该分类下。',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(XpSpacing.m),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _busy ? null : _merge,
-                child: Text(_busy ? '合并中…' : '完成合并'),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _merge() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      showXpSnack(context, '请输入合并后分类名称', error: true);
-      return;
-    }
-    final all = ref.read(categoriesProvider).valueOrNull ?? [];
-    final typedSelected = all.where((c) => _selected.contains(c.id)).toList();
-    // 名称命中某个所选分类 → 保留它；否则新建同名分类
-    String? targetId;
-    for (final c in typedSelected) {
-      if (c.name == name) {
-        targetId = c.id;
+  Future<void> _goTarget() async {
+    if (_selected.length < 2) return;
+    final all = ref.read(categoriesProvider).valueOrNull ?? const <Category>[];
+    final firstId = _selected.first;
+    Category? first;
+    for (final c in all) {
+      if (c.id == firstId) {
+        first = c;
         break;
       }
     }
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(categoryServiceProvider)
-          .mergeCategories(
-            type: _type,
-            selectedIds: _selected.toList(),
-            targetId: targetId,
-            name: name,
-            icon: _icon,
-          );
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      showXpSnack(context, '合并失败：$e', error: true);
-    }
+    final icon = first?.icon;
+    final color = first?.color;
+    final merged = await Navigator.of(context).push<bool>(
+      XpRoute<bool>(
+        builder: (_) => CategoryMergeTargetPage(
+          type: _type,
+          selectedIds: _selected.toList(),
+          initialName: first?.name ?? '',
+          initialIcon: (icon == null || icon.isEmpty) ? 'bookmark' : icon,
+          initialColor: (color == null || color.isEmpty)
+              ? kCategoryDefaultColor
+              : color,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (merged == true) Navigator.of(context).pop(true);
   }
 }
 
-/// 分类勾选行：复选框 + 图标 + 名称/副标题（子分类缩进）。
-class _CategoryCheckTile extends StatelessWidget {
-  const _CategoryCheckTile({
+/// 列表分组：一个一级分类 + 其（可见的）子分类。
+class _MergeGroup {
+  const _MergeGroup({required this.parent, required this.children});
+
+  final Category parent;
+  final List<Category> children;
+}
+
+/// 合并分类列表里的一行：图标 + 名称/副标题 + 尾部勾选圈。
+///
+/// 不可选的行（含子分类的一级分类）不显示勾选圈，只做展示。
+class _MergeCategoryTile extends StatelessWidget {
+  const _MergeCategoryTile({
     required this.category,
     required this.checked,
-    required this.onChanged,
-    this.indent = false,
+    required this.selectable,
     this.subtitle,
+    this.indent = false,
+    this.onTap,
   });
 
   final Category category;
   final bool checked;
-  final ValueChanged<bool> onChanged;
-  final bool indent;
+  final bool selectable;
   final String? subtitle;
+  final bool indent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colorHex = category.color ?? '#4D3C77';
-    final color = _parseColor(colorHex);
-    return CheckboxListTile(
-      value: checked,
-      onChanged: (v) => onChanged(v ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: EdgeInsets.only(left: indent ? 40 : 16, right: 16),
-      title: Text(category.name),
-      subtitle: subtitle == null ? null : Text(subtitle!),
-      secondary: CircleAvatar(
-        radius: 16,
-        backgroundColor: color.withValues(alpha: 0.15),
-        child: AppIcon(name: category.icon, size: 16, color: color),
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final color = hexToColor(category.color, fallback: scheme.primary);
+    return Ink(
+      color: selectable && checked
+          ? scheme.primary.withValues(alpha: 0.06)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: selectable ? onTap : null,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: indent ? XpSpacing.l + 28 : XpSpacing.l,
+            right: XpSpacing.l,
+            top: XpSpacing.m,
+            bottom: XpSpacing.m,
+          ),
+          child: Row(
+            children: [
+              CategoryIconBadge(
+                icon: category.icon,
+                color: color,
+                size: 36,
+                iconSize: 20,
+              ),
+              const SizedBox(width: XpSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyLarge,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (selectable) ...[
+                const SizedBox(width: XpSpacing.s),
+                AnimatedContainer(
+                  duration: XpMotion.micro,
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: checked ? scheme.primary : Colors.transparent,
+                    border: Border.all(
+                      color: checked ? scheme.primary : scheme.outlineVariant,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: checked
+                      ? Icon(Icons.check, size: 14, color: scheme.onPrimary)
+                      : null,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
-}
-
-Color _parseColor(String color) {
-  final hex = color.replaceFirst('#', '');
-  final value = int.tryParse(hex, radix: 16) ?? 0x4D3C77;
-  return Color(0xFF000000 | value);
 }

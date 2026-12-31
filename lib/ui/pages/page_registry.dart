@@ -759,6 +759,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'BillBatchEditPage': '批量编辑页，依赖搜索页勾选带入的账单列表',
   'AccountFormPage': '账户编辑表单，需要已有账户上下文',
   'CategoryFormPage': '分类编辑表单，需要分类 / 父分类上下文',
+  'CategoryMergeTargetPage': '合并结果确认页，需要类型与已选分类上下文',
   'RecurringFormPage': '周期规则编辑表单，需要规则上下文',
   'QuickEntryFormPage': '快捷项目新建 / 编辑表单，需要项目上下文',
   'WishFormPage': '愿望编辑表单，需要愿望上下文',

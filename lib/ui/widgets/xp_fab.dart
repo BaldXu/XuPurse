@@ -18,6 +18,8 @@ class XpFab extends StatefulWidget {
     this.label,
     this.tooltip,
     this.heroTag,
+    this.backgroundColor,
+    this.foregroundColor,
   }) : assert(icon != null || label != null, 'icon 与 label 至少提供一个');
 
   final VoidCallback? onPressed;
@@ -30,6 +32,12 @@ class XpFab extends StatefulWidget {
 
   final String? tooltip;
   final Object? heroTag;
+
+  /// 可选覆盖底色（如页面主操作传主题主色）。禁用态固定为实心灰，忽略此值。
+  final Color? backgroundColor;
+
+  /// 可选覆盖前景色（如配合主色底传 onPrimary）。
+  final Color? foregroundColor;
 
   @override
   State<XpFab> createState() => _XpFabState();
@@ -60,14 +68,26 @@ class _XpFabState extends State<XpFab> {
                 borderRadius: BorderRadius.all(Radius.circular(16)),
               );
 
+    // 禁用态：SDK 的 FAB 在 onPressed 为 null 时不会自动变灰（官方注释
+    // 明说要调用方自己改底色），这里统一用实心灰底白字（不透明、不叠磨砂），
+    // 避免「看着能点、点了没反应」。启用态才允许底色/前景色覆盖。
+    final disabled = widget.onPressed == null;
+    final backgroundColor = disabled
+        ? scheme.outline
+        : (widget.backgroundColor ??
+              (cardsOn ? Colors.transparent : cardColor));
+    final foregroundColor = disabled
+        ? Colors.white
+        : (widget.foregroundColor ?? scheme.primary);
+
     Widget fab;
     if (widget.label != null) {
       fab = FloatingActionButton.extended(
         heroTag: widget.heroTag,
         tooltip: widget.tooltip,
         onPressed: widget.onPressed,
-        backgroundColor: cardsOn ? Colors.transparent : cardColor,
-        foregroundColor: scheme.primary,
+        backgroundColor: backgroundColor,
+        foregroundColor: foregroundColor,
         elevation: cardsOn ? 0 : null,
         icon: widget.icon,
         label: widget.label!,
@@ -77,8 +97,8 @@ class _XpFabState extends State<XpFab> {
         heroTag: widget.heroTag,
         tooltip: widget.tooltip,
         onPressed: widget.onPressed,
-        backgroundColor: cardsOn ? Colors.transparent : cardColor,
-        foregroundColor: scheme.primary,
+        backgroundColor: backgroundColor,
+        foregroundColor: foregroundColor,
         elevation: cardsOn ? 0 : null,
         shape: cardsOn ? shape : null,
         child: widget.icon,
@@ -101,7 +121,7 @@ class _XpFabState extends State<XpFab> {
       );
     }
 
-    if (cardsOn) {
+    if (cardsOn && !disabled) {
       // 结构/参数对齐 XpCard._frostCard：普通 BackdropFilter + src、
       // RepaintBoundary（grouped 共享快照的闪灰黑问题见 xp_card.dart 注释）。
       fab = RepaintBoundary(child: _frostFab(fab, shape));

@@ -10,6 +10,7 @@ import '../../state/providers.dart';
 import '../layout/breakpoints.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../widgets/category_color_picker.dart';
 import '../widgets/category_icon_badge.dart';
 import '../widgets/category_icon_field.dart';
 import '../widgets/xp_card.dart';
@@ -42,23 +43,6 @@ class CategoryFormPage extends ConsumerStatefulWidget {
 
 class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
     with XpPageScaffold<CategoryFormPage> {
-  static const _palette = [
-    '#5470C6',
-    '#91CC75',
-    '#FAC858',
-    '#EE6666',
-    '#73C0DE',
-    '#3BA272',
-    '#EA7CCC',
-    '#9A60B4',
-    '#FC8452',
-    '#F472B6',
-    '#4D3C77',
-    '#FF0000',
-  ];
-
-  static const _defaultColor = '#4D3C77';
-
   late final TextEditingController _nameCtrl;
   late BillType _type;
   String? _parentId;
@@ -77,7 +61,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
         ? EnumDbName.fromDbName(BillType.values, c.type, BillType.expense)
         : widget.initialType;
     _parentId = c?.parentId ?? (c == null ? widget.parentId : null);
-    _color = c?.color ?? _defaultColor;
+    _color = c?.color ?? kCategoryDefaultColor;
     _icon = c?.icon ?? kDefaultCategoryIcon;
   }
 
@@ -430,19 +414,10 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
                   ),
                 ),
                 const SizedBox(height: XpSpacing.s),
-                Wrap(
-                  spacing: XpSpacing.s,
-                  runSpacing: XpSpacing.s,
-                  children: [
-                    for (final hex in _palette)
-                      _ColorDot(
-                        hex: hex,
-                        selected: _color == hex,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() => _color = hex),
-                      ),
-                  ],
+                CategoryColorPicker(
+                  selected: _color,
+                  enabled: !_saving,
+                  onChanged: (v) => setState(() => _color = v),
                 ),
               ],
             ),
@@ -495,46 +470,6 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage>
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ColorDot extends StatelessWidget {
-  const _ColorDot({
-    required this.hex,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String hex;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = hexToColor(hex, fallback: scheme.primary);
-    final checkColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: XpMotion.micro,
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected ? scheme.primary : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: selected ? Icon(Icons.check, size: 16, color: checkColor) : null,
       ),
     );
   }
