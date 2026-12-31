@@ -67,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 20;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -268,6 +268,21 @@ WHERE NOT EXISTS (
       if (from < 18) {
         // v18：快捷推荐的上次分析标记（手动刷新推荐用）。
         await m.createTable(quickRecommendationStates);
+      }
+      if (from < 19) {
+        // v19：自动记账候选保存页面文字快照（教它识别模板用）。
+        await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.pageSnapshot);
+      }
+      if (from < 20) {
+        // v20：快捷记账支持指定记账币种（null = 跟随账户币种）。
+        // 从 v17 之前一路升上来时 createTable 已按当前 schema 建好，先查列。
+        final columns = await customSelect(
+          'PRAGMA table_info(quick_entries)',
+        ).get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (existing.isNotEmpty && !existing.contains('currency')) {
+          await m.addColumn(quickEntries, quickEntries.currency);
+        }
       }
     },
   );

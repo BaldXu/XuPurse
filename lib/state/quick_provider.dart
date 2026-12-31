@@ -27,6 +27,8 @@ final quickEntryServiceProvider = Provider<QuickEntryService>(
     accounts: ref.watch(accountRepoProvider),
     categories: ref.watch(categoryRepoProvider),
     tags: ref.watch(tagRepoProvider),
+    currencyRates: ref.watch(currencyServiceProvider),
+    baseCurrency: ref.watch(baseCurrencyProvider).value ?? 'CNY',
   ),
 );
 
@@ -36,9 +38,10 @@ final quickEntriesProvider = StreamProvider<List<QuickEntry>>(
 );
 
 /// 推荐忽略记录（随账本走）。
-final recommendationIgnoresProvider = StreamProvider<List<RecommendationIgnore>>(
-  (ref) => ref.watch(quickEntryRepoProvider).watchIgnores(),
-);
+final recommendationIgnoresProvider =
+    StreamProvider<List<RecommendationIgnore>>(
+      (ref) => ref.watch(quickEntryRepoProvider).watchIgnores(),
+    );
 
 /// 上次推荐分析标记（null = 还没分析过）。
 final quickRecommendationStateProvider =
@@ -155,8 +158,9 @@ final quickRecommendationsProvider =
 // 一键记账 / 撤销 / 忽略
 // ---------------------------------------------------------------------------
 
-final quickBookkeepingControllerProvider =
-    Provider<QuickBookkeepingController>(QuickBookkeepingController.new);
+final quickBookkeepingControllerProvider = Provider<QuickBookkeepingController>(
+  QuickBookkeepingController.new,
+);
 
 class QuickBookkeepingController {
   QuickBookkeepingController(this._ref);
@@ -191,7 +195,11 @@ class QuickBookkeepingController {
           : prefs.expenseAccountId;
       return await _ref
           .read(quickEntryServiceProvider)
-          .book(entry, amountOverride: amountOverride, defaultAccountId: fallback);
+          .book(
+            entry,
+            amountOverride: amountOverride,
+            defaultAccountId: fallback,
+          );
     } finally {
       _running = false;
     }

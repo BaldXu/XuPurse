@@ -30,6 +30,8 @@ class QuickHomeCard extends ConsumerWidget {
     final categories =
         ref.watch(categoriesProvider).value ?? const <Category>[];
     final catById = {for (final c in categories) c.id: c};
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final accById = {for (final a in accounts) a.id: a};
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -62,9 +64,7 @@ class QuickHomeCard extends ConsumerWidget {
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.of(context).push(
-                        XpRoute<void>(
-                          builder: (_) => const QuickManagePage(),
-                        ),
+                        XpRoute<void>(builder: (_) => const QuickManagePage()),
                       ),
                       style: TextButton.styleFrom(
                         minimumSize: Size.zero,
@@ -101,30 +101,30 @@ class QuickHomeCard extends ConsumerWidget {
               ),
               const SizedBox(height: XpSpacing.xs),
               SizedBox(
-                height: 72,
+                height: 86,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: XpSpacing.l,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
                   itemCount: entries.length + 1,
                   separatorBuilder: (_, __) =>
                       const SizedBox(width: XpSpacing.m),
                   itemBuilder: (context, i) {
                     if (i == entries.length) {
                       return _AddItem(
-                        onTap: () =>
-                            QuickEntryFormPage.push(context),
+                        onTap: () => QuickEntryFormPage.push(context),
                       );
                     }
                     final entry = entries[i];
                     final category = catById[entry.categoryId];
+                    final currencyCode =
+                        entry.currency ?? accById[entry.accountId]?.currency;
                     final mode = QuickAmountMode.parse(entry.amountMode);
                     if (mode == QuickAmountMode.fixed) {
                       // 固定金额：一键落账（不展开）。
                       return _QuickHomeItem(
                         entry: entry,
                         category: category,
+                        currencyCode: currencyCode,
                         onTap: () => runQuickBooking(context, entry),
                       );
                     }
@@ -139,10 +139,12 @@ class QuickHomeCard extends ConsumerWidget {
                           trigger: _QuickHomeItem(
                             entry: entry,
                             category: category,
+                            currencyCode: currencyCode,
                           ),
                           contentBuilder: (popoverCtx, close) =>
                               QuickAmountPopoverContent(
                                 entry: entry,
+                                currencyCode: currencyCode,
                                 onCancel: close,
                                 onConfirm: (amount) {
                                   close();
@@ -185,11 +187,15 @@ class _QuickHomeItem extends StatelessWidget {
   const _QuickHomeItem({
     required this.entry,
     required this.category,
+    this.currencyCode,
     this.onTap,
   });
 
   final QuickEntry entry;
   final Category? category;
+
+  /// 展示用币种：项目币种 ?? 账户币种 ?? CNY。
+  final String? currencyCode;
 
   /// null = 纯视觉（作为液态弹窗的 trigger，由弹窗接管点击）。
   final VoidCallback? onTap;
@@ -205,8 +211,15 @@ class _QuickHomeItem extends StatelessWidget {
           entry.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.labelMedium?.copyWith(
-            fontWeight: FontWeight.w500,
+          style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          quickEntryHintLabel(entry, currencyCode: currencyCode),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -250,11 +263,7 @@ class _AddItem extends StatelessWidget {
                 ),
               ),
               alignment: Alignment.center,
-              child: Icon(
-                Icons.add,
-                size: 22,
-                color: scheme.onSurfaceVariant,
-              ),
+              child: Icon(Icons.add, size: 22, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 4),
             Text(

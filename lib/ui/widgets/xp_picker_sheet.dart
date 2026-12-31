@@ -66,8 +66,8 @@ Future<PickerChoice?> showAccountPickerSheet({
       title: title,
       children: [
         if (autoLabel != null) ...[
-          _PickerOption(
-            leading: const _AutoAvatar(),
+          XpPickerOption(
+            leading: const XpAutoAvatar(),
             title: autoLabel,
             subtitle: '记账时自动选择一个账户',
             selected: selectedId == null,
@@ -77,11 +77,11 @@ Future<PickerChoice?> showAccountPickerSheet({
         ],
         for (var i = 0; i < accounts.length; i++) ...[
           if (i > 0) const XpParamDivider(),
-          _PickerOption(
-            leading: _AccountAvatar(account: accounts[i]),
+          XpPickerOption(
+            leading: XpAccountAvatar(account: accounts[i]),
             title: accounts[i].name,
             subtitle: accounts[i].remark,
-            trailing: _AccountBalance(account: accounts[i]),
+            trailing: XpAccountBalance(account: accounts[i]),
             selected: accounts[i].id == selectedId,
             onTap: () =>
                 Navigator.pop(sheetContext, PickerChoice(accounts[i].id)),
@@ -108,8 +108,8 @@ Future<PickerChoice?> showCurrencyPickerSheet({
     builder: (sheetContext) => _PickerShell(
       title: '记账币种',
       children: [
-        _PickerOption(
-          leading: _Flag(code: accountCurrency),
+        XpPickerOption(
+          leading: XpFlagAvatar(code: accountCurrency),
           title: '跟随账户',
           subtitle: accountCurrency,
           selected: currentCode == null,
@@ -117,8 +117,8 @@ Future<PickerChoice?> showCurrencyPickerSheet({
         ),
         for (final code in codes) ...[
           const XpParamDivider(),
-          _PickerOption(
-            leading: _Flag(code: code),
+          XpPickerOption(
+            leading: XpFlagAvatar(code: code),
             title: code,
             subtitle: code == accountCurrency ? '账户币种' : null,
             selected: effective == code,
@@ -130,7 +130,12 @@ Future<PickerChoice?> showCurrencyPickerSheet({
   );
 }
 
-/// 分类单选面板（预算限定分类等）。
+/// 分类单选面板（快捷记账 / 识图学习默认分类等）。
+///
+/// 传入的分类含父子关系时按层级展示：只列出**一级分类**，点带子分类的
+/// 一级分类是展开/收起二级分类（不直接选中），点无子分类的一级分类或
+/// 二级分类才选中并回传。传入的本来就是扁平列表（没有可挂回的父分类）
+/// 时退化为平铺单选，行为与旧版一致。
 ///
 /// [allLabel] 非空时首项为「全部」，回传 [PickerChoice] 的 value 为 null；
 /// 关闭（点遮罩 / 下拉）返回 null，调用方应视为「未更改」。
@@ -142,38 +147,214 @@ Future<PickerChoice?> showCategoryPickerSheet({
   String? allLabel,
 }) {
   final byId = {for (final c in categories) c.id: c};
-  final rows = categories.length + (allLabel == null ? 0 : 1);
+  final hasTree = categories.any(
+    (c) => c.parentId != null && byId.containsKey(c.parentId),
+  );
+  if (!hasTree) {
+    final rows = categories.length + (allLabel == null ? 0 : 1);
+    return showXpSheet<PickerChoice>(
+      context: context,
+      heightFactor: _pickerHeightFactor(context, rows: rows),
+      builder: (sheetContext) => _PickerShell(
+        title: title,
+        children: [
+          if (allLabel != null) ...[
+            XpPickerOption(
+              leading: const XpCategoryAvatar(icon: Icons.all_inclusive),
+              title: allLabel,
+              selected: selectedId == null,
+              onTap: () =>
+                  Navigator.pop(sheetContext, const PickerChoice(null)),
+            ),
+            if (categories.isNotEmpty) const XpParamDivider(),
+          ],
+          for (var i = 0; i < categories.length; i++) ...[
+            if (i > 0) const XpParamDivider(),
+            XpPickerOption(
+              leading: XpCategoryAvatar(category: categories[i]),
+              title: categories[i].name,
+              subtitle: categories[i].parentId == null
+                  ? null
+                  : byId[categories[i].parentId]?.name,
+              selected: selectedId == categories[i].id,
+              onTap: () =>
+                  Navigator.pop(sheetContext, PickerChoice(categories[i].id)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // 一级分类：parentId 为空，或父分类不在本次传入范围内（孤立子项也当根）。
+  final primaries = categories
+      .where((c) => c.parentId == null || !byId.containsKey(c.parentId))
+      .toList();
+  final childrenOf = <String, List<Category>>{};
+  for (final c in categories) {
+    final pid = c.parentId;
+    if (pid == null || !byId.containsKey(pid)) continue;
+    (childrenOf[pid] ??= []).add(c);
+  }
+  // 初始高度：一级分类行 + 当前选中值所在的一组二级分类（会默认展开）。
+  final selected = selectedId == null ? null : byId[selectedId];
+  final expandedRows = selected?.parentId == null
+      ? 0
+      : (childrenOf[selected!.parentId]?.length ?? 0);
+  final rows = primaries.length + (allLabel == null ? 0 : 1) + expandedRows;
   return showXpSheet<PickerChoice>(
     context: context,
     heightFactor: _pickerHeightFactor(context, rows: rows),
     builder: (sheetContext) => _PickerShell(
       title: title,
       children: [
-        if (allLabel != null) ...[
-          _PickerOption(
-            leading: const _CategoryAvatar(icon: Icons.all_inclusive),
-            title: allLabel,
-            selected: selectedId == null,
-            onTap: () => Navigator.pop(sheetContext, const PickerChoice(null)),
-          ),
-          if (categories.isNotEmpty) const XpParamDivider(),
-        ],
-        for (var i = 0; i < categories.length; i++) ...[
-          if (i > 0) const XpParamDivider(),
-          _PickerOption(
-            leading: _CategoryAvatar(category: categories[i]),
-            title: categories[i].name,
-            subtitle: categories[i].parentId == null
-                ? null
-                : byId[categories[i].parentId]?.name,
-            selected: selectedId == categories[i].id,
-            onTap: () =>
-                Navigator.pop(sheetContext, PickerChoice(categories[i].id)),
-          ),
-        ],
+        CategoryTreePickerList(
+          categories: categories,
+          selectedId: selectedId,
+          allLabel: allLabel,
+          onSelected: (id) => Navigator.pop(sheetContext, PickerChoice(id)),
+        ),
       ],
     ),
   );
+}
+
+/// 分类两级展开选择列表（不含滚动容器，可放进底部弹窗或液态弹窗）。
+///
+/// 传入分类含父子关系时：只列一级分类，点带子分类的一级分类展开/收起，
+/// 点无子分类的一级分类或二级分类即选中；传入扁平列表时逐项平铺。
+class CategoryTreePickerList extends StatefulWidget {
+  const CategoryTreePickerList({
+    super.key,
+    required this.categories,
+    required this.selectedId,
+    required this.onSelected,
+    this.allLabel,
+  });
+
+  /// 完整分类列表（只在含父子关系时按树展示）。
+  final List<Category> categories;
+
+  /// 当前选中分类 id。
+  final String? selectedId;
+
+  /// 选中回调；null 只会来自 [allLabel] 项。
+  final ValueChanged<String?> onSelected;
+
+  /// 非空时首项为「全部」，回传 null。
+  final String? allLabel;
+
+  @override
+  State<CategoryTreePickerList> createState() => _CategoryTreePickerListState();
+}
+
+class _CategoryTreePickerListState extends State<CategoryTreePickerList> {
+  /// 默认展开当前选中值所属的一级分类，其余折叠。
+  late final Set<String> _expanded = _initialExpanded();
+
+  Set<String> _initialExpanded() {
+    final selected = widget.selectedId;
+    if (selected == null) return <String>{};
+    for (final c in widget.categories) {
+      if (c.id == selected && c.parentId != null) return {c.parentId!};
+    }
+    return <String>{};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final categories = widget.categories;
+    final byId = {for (final c in categories) c.id: c};
+    final hasTree = categories.any(
+      (c) => c.parentId != null && byId.containsKey(c.parentId),
+    );
+    final roots = hasTree
+        ? categories
+              .where((c) => c.parentId == null || !byId.containsKey(c.parentId))
+              .toList()
+        : categories;
+    final childrenOf = <String, List<Category>>{};
+    if (hasTree) {
+      for (final c in categories) {
+        final pid = c.parentId;
+        if (pid == null || !byId.containsKey(pid)) continue;
+        (childrenOf[pid] ??= []).add(c);
+      }
+    }
+
+    final rows = <Widget>[];
+    if (widget.allLabel != null) {
+      rows.add(
+        XpPickerOption(
+          leading: const XpCategoryAvatar(icon: Icons.all_inclusive),
+          title: widget.allLabel!,
+          selected: widget.selectedId == null,
+          onTap: () => widget.onSelected(null),
+        ),
+      );
+      if (roots.isNotEmpty) rows.add(const XpParamDivider());
+    }
+    for (var i = 0; i < roots.length; i++) {
+      final parent = roots[i];
+      final subs = childrenOf[parent.id] ?? const <Category>[];
+      final expanded = _expanded.contains(parent.id);
+      if (i > 0) rows.add(const XpParamDivider());
+      rows.add(
+        XpPickerOption(
+          leading: XpCategoryAvatar(category: parent),
+          title: parent.name,
+          subtitle: subs.isEmpty ? null : '${subs.length} 个子分类',
+          trailing: subs.isEmpty
+              ? null
+              : AnimatedRotation(
+                  turns: expanded ? 0.25 : 0,
+                  duration: XpMotion.micro,
+                  child: Icon(
+                    Icons.chevron_right,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+          selected: widget.selectedId == parent.id,
+          onTap: () {
+            if (subs.isEmpty) {
+              widget.onSelected(parent.id);
+            } else {
+              setState(() {
+                if (!_expanded.remove(parent.id)) _expanded.add(parent.id);
+              });
+            }
+          },
+        ),
+      );
+      if (!expanded) continue;
+      for (final sub in subs) {
+        // 与分类管理页同一套缩进：二级分类在一级分类文字列下再缩进。
+        rows.add(
+          const Padding(
+            padding: EdgeInsets.only(left: 28),
+            child: XpParamDivider(),
+          ),
+        );
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 28),
+            child: XpPickerOption(
+              leading: XpCategoryAvatar(category: sub, radius: 14),
+              title: sub.name,
+              selected: widget.selectedId == sub.id,
+              onTap: () => widget.onSelected(sub.id),
+            ),
+          ),
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
+  }
 }
 
 /// 标签选择面板（多选）：点「完成」回传选中的标签 id 集合。
@@ -243,8 +424,9 @@ class _PickerShell extends StatelessWidget {
 }
 
 /// 通用选项行：前导 + 标题/副标题 + 尾部值 + 选中勾。
-class _PickerOption extends StatelessWidget {
-  const _PickerOption({
+class XpPickerOption extends StatelessWidget {
+  const XpPickerOption({
+    super.key,
     required this.title,
     required this.selected,
     required this.onTap,
@@ -316,8 +498,8 @@ class _PickerOption extends StatelessWidget {
 }
 
 /// 「自动」项头像（中性色）。
-class _AutoAvatar extends StatelessWidget {
-  const _AutoAvatar();
+class XpAutoAvatar extends StatelessWidget {
+  const XpAutoAvatar({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -332,8 +514,8 @@ class _AutoAvatar extends StatelessWidget {
 }
 
 /// 账户头像（按账户色着色）。
-class _AccountAvatar extends StatelessWidget {
-  const _AccountAvatar({required this.account});
+class XpAccountAvatar extends StatelessWidget {
+  const XpAccountAvatar({super.key, required this.account});
 
   final Account account;
 
@@ -350,8 +532,8 @@ class _AccountAvatar extends StatelessWidget {
 }
 
 /// 账户余额（旗帜 + 按币种着色的 tabular 数字）。
-class _AccountBalance extends StatelessWidget {
-  const _AccountBalance({required this.account});
+class XpAccountBalance extends StatelessWidget {
+  const XpAccountBalance({super.key, required this.account});
 
   final Account account;
 
@@ -382,8 +564,8 @@ class _AccountBalance extends StatelessWidget {
 }
 
 /// 币种旗帜。
-class _Flag extends StatelessWidget {
-  const _Flag({required this.code});
+class XpFlagAvatar extends StatelessWidget {
+  const XpFlagAvatar({super.key, required this.code});
 
   final String code;
 
@@ -435,7 +617,7 @@ class _TagPickerBodyState extends State<_TagPickerBody> {
       children: [
         for (var i = 0; i < widget.tags.length; i++) ...[
           if (i > 0) const XpParamDivider(),
-          _PickerOption(
+          XpPickerOption(
             leading: _TagAvatar(tag: widget.tags[i]),
             title: widget.tags[i].name,
             subtitle: widget.tags[i].preferCurrency == null
@@ -454,11 +636,19 @@ class _TagPickerBodyState extends State<_TagPickerBody> {
 }
 
 /// 分类头像（按分类色着色；[category] 为 null 表示「全部」）。
-class _CategoryAvatar extends StatelessWidget {
-  const _CategoryAvatar({this.category, this.icon});
+class XpCategoryAvatar extends StatelessWidget {
+  const XpCategoryAvatar({
+    super.key,
+    this.category,
+    this.icon,
+    this.radius = 18,
+  });
 
   final Category? category;
   final IconData? icon;
+
+  /// 头像半径：一级分类 18，缩进的二级分类 14。
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -467,10 +657,14 @@ class _CategoryAvatar extends StatelessWidget {
         ? colorScheme.primary
         : hexToColor(category!.color);
     return CircleAvatar(
-      radius: 18,
+      radius: radius,
       backgroundColor: color.withValues(alpha: 0.15),
       foregroundColor: color,
-      child: AppIcon(name: category?.icon, icon: icon, size: 20),
+      child: AppIcon(
+        name: category?.icon,
+        icon: icon,
+        size: radius <= 14 ? 16 : 20,
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/amount.dart';
+import '../../core/utils/money_display.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/quick/quick_types.dart';
 import '../../domain/services/quick_entry_service.dart';
@@ -48,11 +49,15 @@ class QuickAmountPopoverContent extends StatefulWidget {
   const QuickAmountPopoverContent({
     super.key,
     required this.entry,
+    this.currencyCode,
     required this.onConfirm,
     required this.onCancel,
   });
 
   final QuickEntry entry;
+
+  /// 项目未指定币种时的账户币种（用于金额符号）。
+  final String? currencyCode;
   final ValueChanged<int> onConfirm;
   final VoidCallback onCancel;
 
@@ -120,6 +125,7 @@ class _QuickAmountPopoverContentState extends State<QuickAmountPopoverContent> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final code = widget.entry.currency ?? widget.currencyCode ?? 'CNY';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         XpSpacing.l,
@@ -149,7 +155,7 @@ class _QuickAmountPopoverContentState extends State<QuickAmountPopoverContent> {
                     const SizedBox(height: 2),
                     Text(
                       widget.entry.amount > 0
-                          ? '上次 ¥${formatYuan(widget.entry.amount)}'
+                          ? '上次 ${formatMoney(widget.entry.amount, code)}'
                           : '输入金额',
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -180,7 +186,7 @@ class _QuickAmountPopoverContentState extends State<QuickAmountPopoverContent> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '¥',
+                currencyPrefix(code),
                 style: textTheme.headlineSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -315,9 +321,9 @@ Future<void> showQuickMatchesSheet(
                     const SizedBox(width: XpSpacing.s),
                     Text(
                       '¥${formatYuan(b.amount)}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600).tabular,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600)
+                          .tabular,
                     ),
                   ],
                 ),

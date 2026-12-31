@@ -5,22 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/enums.dart';
 import '../../../core/utils/amount.dart';
 import '../../../core/utils/app_colors.dart';
+import '../../../core/utils/money_display.dart';
 import '../../../data/database/app_database.dart';
 import '../../../domain/quick/quick_types.dart';
+import '../../../domain/services/currency_service.dart';
 import '../../../domain/services/quick_entry_service.dart';
+import '../../../state/default_account_provider.dart';
 import '../../../state/providers.dart';
 import '../../../state/quick_provider.dart';
 import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/currency_flag.dart';
 import '../../widgets/xp_card.dart';
+import '../../widgets/xp_glass_menu.dart';
 import '../../widgets/xp_list.dart';
-import '../../widgets/xp_picker_sheet.dart';
 import '../../widgets/xp_sliding_segmented.dart';
 import '../../widgets/xp_snack.dart';
 import '../../widgets/xp_sheet.dart';
 import '../../widgets/xp_param_row.dart';
 import '../category_icon_picker_page.dart';
+import 'quick_entry_pickers.dart';
 
 /// 新建 / 编辑快捷记账项目（整页表单）。
 class QuickEntryFormPage extends ConsumerStatefulWidget {
@@ -32,9 +37,7 @@ class QuickEntryFormPage extends ConsumerStatefulWidget {
   /// 返回 `'saved'` / `'deleted'`，取消返回 null。
   static Future<String?> push(BuildContext context, {QuickEntry? entry}) {
     return Navigator.of(context).push<String>(
-      XpRoute<String>(
-        builder: (_) => QuickEntryFormPage(entry: entry),
-      ),
+      XpRoute<String>(builder: (_) => QuickEntryFormPage(entry: entry)),
     );
   }
 
@@ -53,6 +56,9 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
   QuickAmountMode _mode = QuickAmountMode.fixed;
   String? _categoryId;
   String? _accountId;
+
+  /// 记账币种（null = 跟随账户币种）。
+  String? _currency;
   Set<String> _tagIds = {};
 
   bool _saving = false;
@@ -76,6 +82,7 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
       _mode = QuickAmountMode.parse(entry.amountMode);
       _categoryId = entry.categoryId;
       _accountId = entry.accountId;
+      _currency = entry.currency;
       _tagIds = decodeQuickTagIds(entry.tagIds).toSet();
     }
   }
@@ -90,7 +97,8 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
     final catById = {for (final c in categories) c.id: c};
@@ -98,6 +106,131 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
     final tagById = {for (final t in tags) t.id: t};
     final category = _categoryId == null ? null : catById[_categoryId];
     final account = _accountId == null ? null : accById[_accountId];
+    final defaultAccount = ref.watch(defaultAccountProvider);
+    final presetAccountId = _type == BillType.income
+        ? defaultAccount.incomeAccountId
+        : defaultAccount.expenseAccountId;
+    final fallbackAccount = presetAccountId == null
+        ? null
+        : accById[presetAccountId];
+    final scopedCategories = categories
+        .where((c) => c.type == _type.name)
+        .toList();
+    // 「跟随账户」时展示的币种：优先已选账户，其次默认账户，最后 CNY。
+    final accountCurrency = (account ?? fallbackAccount)?.currency ?? 'CNY';
+    final displayCurrency = _currency ?? accountCurrency;
+    final popoverWidth = quickPickerWidth(context);
+
+    final categoryRow = scopedCategories.isEmpty
+        ? XpParamRow(
+            label: '分类',
+            value: '请选择',
+            onTap: () => showXpSnack(
+              context,
+              '还没有${_type == BillType.income ? '收入' : '支出'}分类',
+              error: true,
+            ),
+          )
+        : XpGlassPopover(
+            width: popoverWidth,
+            height: 448,
+            semanticLabel: '选择分类',
+            trigger: XpParamRow(
+              label: '分类',
+              value: category?.name ?? '请选择',
+              leading: category == null
+                  ? null
+                  : AppIcon(
+                      name: category.icon,
+                      size: 18,
+                      color: hexToColor(category.color),
+                    ),
+            ),
+            contentBuilder: (_, close) => QuickCategoryPopoverContent(
+              categories: scopedCategories,
+              selectedId: _categoryId,
+              onSelected: (id) {
+                close();
+                setState(() => _categoryId = id);
+              },
+            ),
+          );
+
+    final accountRow = accounts.isEmpty
+        ? XpParamRow(
+            label: '账户',
+            value: '默认账户',
+            onTap: () => showXpSnack(context, '还没有账户，请先添加账户', error: true),
+          )
+        : XpGlassPopover(
+            width: popoverWidth,
+            height: 420,
+            semanticLabel: '选择账户',
+            trigger: XpParamRow(label: '账户', value: account?.name ?? '默认账户'),
+            contentBuilder: (_, close) => QuickAccountPopoverContent(
+              accounts: accounts,
+              selectedId: _accountId,
+              onSelected: (id) {
+                close();
+                setState(() => _accountId = id);
+              },
+            ),
+          );
+
+    final currencyRow = XpGlassPopover(
+      width: popoverWidth,
+      height: 400,
+      semanticLabel: '选择货币类型',
+      trigger: XpParamRow(
+        label: '货币类型',
+        value: _currency == null
+            ? (account == null ? '跟随账户' : '跟随账户（${account.currency}）')
+            : _currency!,
+        leading: SizedBox(
+          width: 24,
+          height: 24,
+          child: CurrencyFlagView(code: displayCurrency, size: 22),
+        ),
+      ),
+      contentBuilder: (_, close) => QuickCurrencyPopoverContent(
+        codes: CurrencyService.supportedCodes,
+        accountCurrency: accountCurrency,
+        selectedCode: _currency,
+        onSelected: (code) {
+          close();
+          setState(() => _currency = code);
+        },
+      ),
+    );
+
+    final tagRow = tags.isEmpty
+        ? XpParamRow(
+            label: '标签',
+            value: '无',
+            onTap: () => showXpSnack(context, '还没有标签，请先在标签管理里创建', error: true),
+          )
+        : XpGlassPopover(
+            width: popoverWidth,
+            height: 420,
+            semanticLabel: '选择标签',
+            trigger: XpParamRow(
+              label: '标签',
+              value: _tagIds.isEmpty
+                  ? '无'
+                  : _tagIds
+                        .map((id) => tagById[id]?.name)
+                        .whereType<String>()
+                        .join('、'),
+            ),
+            contentBuilder: (_, close) => QuickTagPopoverContent(
+              tags: tags,
+              initialIds: _tagIds,
+              onConfirm: (ids) {
+                close();
+                setState(() => _tagIds = ids);
+              },
+            ),
+          );
 
     return buildXpScaffold(
       appBar: AppBar(
@@ -217,13 +350,18 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
                     ),
                     child: Row(
                       children: [
-                        Text('固定金额', style: Theme.of(context).textTheme.bodyLarge),
+                        Text(
+                          '固定金额',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
                         const Spacer(),
                         Text(
-                          '¥',
+                          currencyPrefix(displayCurrency),
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                         ),
                         const SizedBox(width: XpSpacing.xs),
@@ -231,12 +369,13 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
                           width: 140,
                           child: TextField(
                             controller: _amountCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             inputFormatters: [
-                              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.]'),
+                              ),
                             ],
                             textAlign: TextAlign.right,
                             style: Theme.of(context).textTheme.headlineSmall
@@ -279,35 +418,13 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                XpParamRow(
-                  label: '分类',
-                  value: category?.name ?? '请选择',
-                  leading: category == null
-                      ? null
-                      : AppIcon(
-                          name: category.icon,
-                          size: 18,
-                          color: hexToColor(category.color),
-                        ),
-                  onTap: _pickCategory,
-                ),
+                categoryRow,
                 const XpRowDivider(),
-                XpParamRow(
-                  label: '账户',
-                  value: account?.name ?? '默认账户',
-                  onTap: _pickAccount,
-                ),
+                accountRow,
                 const XpRowDivider(),
-                XpParamRow(
-                  label: '标签',
-                  value: _tagIds.isEmpty
-                      ? '无'
-                      : _tagIds
-                            .map((id) => tagById[id]?.name)
-                            .whereType<String>()
-                            .join('、'),
-                  onTap: _pickTags,
-                ),
+                currencyRow,
+                const XpRowDivider(),
+                tagRow,
                 const XpRowDivider(),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -354,58 +471,6 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
     setState(() => _icon = picked);
   }
 
-  Future<void> _pickCategory() async {
-    final categories = ref.read(categoriesProvider).value ?? const <Category>[];
-    final all = categories.where((c) => c.type == _type.name).toList();
-    // 只记到二级分类（有子分类的一级分类不可选，与记账页一致）。
-    final options = [
-      for (final c in all)
-        if (!all.any((x) => x.parentId == c.id)) c,
-    ];
-    if (options.isEmpty) {
-      showXpSnack(context, '还没有${_type == BillType.income ? '收入' : '支出'}分类', error: true);
-      return;
-    }
-    final picked = await showCategoryPickerSheet(
-      context: context,
-      categories: options,
-      selectedId: _categoryId,
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _categoryId = picked.value);
-  }
-
-  Future<void> _pickAccount() async {
-    final accounts = ref.read(accountsProvider).value ?? const <Account>[];
-    if (accounts.isEmpty) {
-      showXpSnack(context, '还没有账户，请先添加账户', error: true);
-      return;
-    }
-    final picked = await showAccountPickerSheet(
-      context: context,
-      accounts: accounts,
-      selectedId: _accountId,
-      autoLabel: '默认账户（跟随默认设置）',
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _accountId = picked.value);
-  }
-
-  Future<void> _pickTags() async {
-    final tags = ref.read(tagsProvider).value ?? const <Tag>[];
-    if (tags.isEmpty) {
-      showXpSnack(context, '还没有标签，请先在标签管理里创建', error: true);
-      return;
-    }
-    final picked = await showTagPickerSheet(
-      context: context,
-      tags: tags,
-      selectedIds: _tagIds,
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _tagIds = picked);
-  }
-
   // ---------- 保存 / 删除 ----------
 
   Future<void> _save() async {
@@ -428,6 +493,7 @@ class _QuickEntryFormPageState extends ConsumerState<QuickEntryFormPage>
           : (entry?.amount ?? 0),
       categoryId: _categoryId,
       accountId: _accountId,
+      currency: _currency,
       tagIds: _tagIds.toList(),
       comment: _commentCtrl.text,
     );

@@ -11961,6 +11961,17 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _pageSnapshotMeta = const VerificationMeta(
+    'pageSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> pageSnapshot = GeneratedColumn<String>(
+    'page_snapshot',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11985,6 +11996,7 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     billId,
     capturedAt,
     mergedFrom,
+    pageSnapshot,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -12153,6 +12165,15 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
         mergedFrom.isAcceptableOrUnknown(data['merged_from']!, _mergedFromMeta),
       );
     }
+    if (data.containsKey('page_snapshot')) {
+      context.handle(
+        _pageSnapshotMeta,
+        pageSnapshot.isAcceptableOrUnknown(
+          data['page_snapshot']!,
+          _pageSnapshotMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -12254,6 +12275,10 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
         DriftSqlType.string,
         data['${effectivePrefix}merged_from'],
       ),
+      pageSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_snapshot'],
+      ),
     );
   }
 
@@ -12323,6 +12348,9 @@ class AutoCaptureDraft extends DataClass
 
   /// 参与合并的来源 JSON（如 ["accessibility","notification"]）。
   final String? mergedFrom;
+
+  /// 采集页面文字快照 JSON（节点 + 坐标 + 画面尺寸），用于「教它识别」。
+  final String? pageSnapshot;
   const AutoCaptureDraft({
     required this.id,
     required this.fingerprint,
@@ -12346,6 +12374,7 @@ class AutoCaptureDraft extends DataClass
     this.billId,
     required this.capturedAt,
     this.mergedFrom,
+    this.pageSnapshot,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -12398,6 +12427,9 @@ class AutoCaptureDraft extends DataClass
     if (!nullToAbsent || mergedFrom != null) {
       map['merged_from'] = Variable<String>(mergedFrom);
     }
+    if (!nullToAbsent || pageSnapshot != null) {
+      map['page_snapshot'] = Variable<String>(pageSnapshot);
+    }
     return map;
   }
 
@@ -12445,6 +12477,9 @@ class AutoCaptureDraft extends DataClass
       mergedFrom: mergedFrom == null && nullToAbsent
           ? const Value.absent()
           : Value(mergedFrom),
+      pageSnapshot: pageSnapshot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pageSnapshot),
     );
   }
 
@@ -12480,6 +12515,7 @@ class AutoCaptureDraft extends DataClass
       billId: serializer.fromJson<String?>(json['billId']),
       capturedAt: serializer.fromJson<int>(json['capturedAt']),
       mergedFrom: serializer.fromJson<String?>(json['mergedFrom']),
+      pageSnapshot: serializer.fromJson<String?>(json['pageSnapshot']),
     );
   }
   @override
@@ -12510,6 +12546,7 @@ class AutoCaptureDraft extends DataClass
       'billId': serializer.toJson<String?>(billId),
       'capturedAt': serializer.toJson<int>(capturedAt),
       'mergedFrom': serializer.toJson<String?>(mergedFrom),
+      'pageSnapshot': serializer.toJson<String?>(pageSnapshot),
     };
   }
 
@@ -12536,6 +12573,7 @@ class AutoCaptureDraft extends DataClass
     Value<String?> billId = const Value.absent(),
     int? capturedAt,
     Value<String?> mergedFrom = const Value.absent(),
+    Value<String?> pageSnapshot = const Value.absent(),
   }) => AutoCaptureDraft(
     id: id ?? this.id,
     fingerprint: fingerprint ?? this.fingerprint,
@@ -12564,6 +12602,7 @@ class AutoCaptureDraft extends DataClass
     billId: billId.present ? billId.value : this.billId,
     capturedAt: capturedAt ?? this.capturedAt,
     mergedFrom: mergedFrom.present ? mergedFrom.value : this.mergedFrom,
+    pageSnapshot: pageSnapshot.present ? pageSnapshot.value : this.pageSnapshot,
   );
   AutoCaptureDraft copyWithCompanion(AutoCaptureDraftsCompanion data) {
     return AutoCaptureDraft(
@@ -12609,6 +12648,9 @@ class AutoCaptureDraft extends DataClass
       mergedFrom: data.mergedFrom.present
           ? data.mergedFrom.value
           : this.mergedFrom,
+      pageSnapshot: data.pageSnapshot.present
+          ? data.pageSnapshot.value
+          : this.pageSnapshot,
     );
   }
 
@@ -12636,7 +12678,8 @@ class AutoCaptureDraft extends DataClass
           ..write('status: $status, ')
           ..write('billId: $billId, ')
           ..write('capturedAt: $capturedAt, ')
-          ..write('mergedFrom: $mergedFrom')
+          ..write('mergedFrom: $mergedFrom, ')
+          ..write('pageSnapshot: $pageSnapshot')
           ..write(')'))
         .toString();
   }
@@ -12665,6 +12708,7 @@ class AutoCaptureDraft extends DataClass
     billId,
     capturedAt,
     mergedFrom,
+    pageSnapshot,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -12691,7 +12735,8 @@ class AutoCaptureDraft extends DataClass
           other.status == this.status &&
           other.billId == this.billId &&
           other.capturedAt == this.capturedAt &&
-          other.mergedFrom == this.mergedFrom);
+          other.mergedFrom == this.mergedFrom &&
+          other.pageSnapshot == this.pageSnapshot);
 }
 
 class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
@@ -12717,6 +12762,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
   final Value<String?> billId;
   final Value<int> capturedAt;
   final Value<String?> mergedFrom;
+  final Value<String?> pageSnapshot;
   final Value<int> rowid;
   const AutoCaptureDraftsCompanion({
     this.id = const Value.absent(),
@@ -12741,6 +12787,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.billId = const Value.absent(),
     this.capturedAt = const Value.absent(),
     this.mergedFrom = const Value.absent(),
+    this.pageSnapshot = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AutoCaptureDraftsCompanion.insert({
@@ -12766,6 +12813,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.billId = const Value.absent(),
     required int capturedAt,
     this.mergedFrom = const Value.absent(),
+    this.pageSnapshot = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        fingerprint = Value(fingerprint),
@@ -12794,6 +12842,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Expression<String>? billId,
     Expression<int>? capturedAt,
     Expression<String>? mergedFrom,
+    Expression<String>? pageSnapshot,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12821,6 +12870,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
       if (billId != null) 'bill_id': billId,
       if (capturedAt != null) 'captured_at': capturedAt,
       if (mergedFrom != null) 'merged_from': mergedFrom,
+      if (pageSnapshot != null) 'page_snapshot': pageSnapshot,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12848,6 +12898,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Value<String?>? billId,
     Value<int>? capturedAt,
     Value<String?>? mergedFrom,
+    Value<String?>? pageSnapshot,
     Value<int>? rowid,
   }) {
     return AutoCaptureDraftsCompanion(
@@ -12875,6 +12926,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
       billId: billId ?? this.billId,
       capturedAt: capturedAt ?? this.capturedAt,
       mergedFrom: mergedFrom ?? this.mergedFrom,
+      pageSnapshot: pageSnapshot ?? this.pageSnapshot,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12952,6 +13004,9 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     if (mergedFrom.present) {
       map['merged_from'] = Variable<String>(mergedFrom.value);
     }
+    if (pageSnapshot.present) {
+      map['page_snapshot'] = Variable<String>(pageSnapshot.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12983,6 +13038,7 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
           ..write('billId: $billId, ')
           ..write('capturedAt: $capturedAt, ')
           ..write('mergedFrom: $mergedFrom, ')
+          ..write('pageSnapshot: $pageSnapshot, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -20404,6 +20460,17 @@ class $QuickEntriesTable extends QuickEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _tagIdsMeta = const VerificationMeta('tagIds');
   @override
   late final GeneratedColumn<String> tagIds = GeneratedColumn<String>(
@@ -20466,6 +20533,7 @@ class $QuickEntriesTable extends QuickEntries
     amountMode,
     categoryId,
     accountId,
+    currency,
     tagIds,
     comment,
     sort,
@@ -20535,6 +20603,12 @@ class $QuickEntriesTable extends QuickEntries
       context.handle(
         _accountIdMeta,
         accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
       );
     }
     if (data.containsKey('tag_ids')) {
@@ -20612,6 +20686,10 @@ class $QuickEntriesTable extends QuickEntries
         DriftSqlType.string,
         data['${effectivePrefix}account_id'],
       ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      ),
       tagIds: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tag_ids'],
@@ -20650,6 +20728,9 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
   final String amountMode;
   final String? categoryId;
   final String? accountId;
+
+  /// 记账币种（null = 跟随账户币种）；与账户币种不同时入账按当时汇率折算。
+  final String? currency;
   final String? tagIds;
   final String? comment;
   final int sort;
@@ -20664,6 +20745,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
     required this.amountMode,
     this.categoryId,
     this.accountId,
+    this.currency,
     this.tagIds,
     this.comment,
     required this.sort,
@@ -20686,6 +20768,9 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
     }
     if (!nullToAbsent || accountId != null) {
       map['account_id'] = Variable<String>(accountId);
+    }
+    if (!nullToAbsent || currency != null) {
+      map['currency'] = Variable<String>(currency);
     }
     if (!nullToAbsent || tagIds != null) {
       map['tag_ids'] = Variable<String>(tagIds);
@@ -20713,6 +20798,9 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
       accountId: accountId == null && nullToAbsent
           ? const Value.absent()
           : Value(accountId),
+      currency: currency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currency),
       tagIds: tagIds == null && nullToAbsent
           ? const Value.absent()
           : Value(tagIds),
@@ -20739,6 +20827,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
       amountMode: serializer.fromJson<String>(json['amountMode']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       accountId: serializer.fromJson<String?>(json['accountId']),
+      currency: serializer.fromJson<String?>(json['currency']),
       tagIds: serializer.fromJson<String?>(json['tagIds']),
       comment: serializer.fromJson<String?>(json['comment']),
       sort: serializer.fromJson<int>(json['sort']),
@@ -20758,6 +20847,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
       'amountMode': serializer.toJson<String>(amountMode),
       'categoryId': serializer.toJson<String?>(categoryId),
       'accountId': serializer.toJson<String?>(accountId),
+      'currency': serializer.toJson<String?>(currency),
       'tagIds': serializer.toJson<String?>(tagIds),
       'comment': serializer.toJson<String?>(comment),
       'sort': serializer.toJson<int>(sort),
@@ -20775,6 +20865,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
     String? amountMode,
     Value<String?> categoryId = const Value.absent(),
     Value<String?> accountId = const Value.absent(),
+    Value<String?> currency = const Value.absent(),
     Value<String?> tagIds = const Value.absent(),
     Value<String?> comment = const Value.absent(),
     int? sort,
@@ -20789,6 +20880,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
     amountMode: amountMode ?? this.amountMode,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     accountId: accountId.present ? accountId.value : this.accountId,
+    currency: currency.present ? currency.value : this.currency,
     tagIds: tagIds.present ? tagIds.value : this.tagIds,
     comment: comment.present ? comment.value : this.comment,
     sort: sort ?? this.sort,
@@ -20809,6 +20901,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
           ? data.categoryId.value
           : this.categoryId,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      currency: data.currency.present ? data.currency.value : this.currency,
       tagIds: data.tagIds.present ? data.tagIds.value : this.tagIds,
       comment: data.comment.present ? data.comment.value : this.comment,
       sort: data.sort.present ? data.sort.value : this.sort,
@@ -20828,6 +20921,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
           ..write('amountMode: $amountMode, ')
           ..write('categoryId: $categoryId, ')
           ..write('accountId: $accountId, ')
+          ..write('currency: $currency, ')
           ..write('tagIds: $tagIds, ')
           ..write('comment: $comment, ')
           ..write('sort: $sort, ')
@@ -20847,6 +20941,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
     amountMode,
     categoryId,
     accountId,
+    currency,
     tagIds,
     comment,
     sort,
@@ -20865,6 +20960,7 @@ class QuickEntry extends DataClass implements Insertable<QuickEntry> {
           other.amountMode == this.amountMode &&
           other.categoryId == this.categoryId &&
           other.accountId == this.accountId &&
+          other.currency == this.currency &&
           other.tagIds == this.tagIds &&
           other.comment == this.comment &&
           other.sort == this.sort &&
@@ -20881,6 +20977,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
   final Value<String> amountMode;
   final Value<String?> categoryId;
   final Value<String?> accountId;
+  final Value<String?> currency;
   final Value<String?> tagIds;
   final Value<String?> comment;
   final Value<int> sort;
@@ -20896,6 +20993,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
     this.amountMode = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.currency = const Value.absent(),
     this.tagIds = const Value.absent(),
     this.comment = const Value.absent(),
     this.sort = const Value.absent(),
@@ -20912,6 +21010,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
     required String amountMode,
     this.categoryId = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.currency = const Value.absent(),
     this.tagIds = const Value.absent(),
     this.comment = const Value.absent(),
     this.sort = const Value.absent(),
@@ -20933,6 +21032,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
     Expression<String>? amountMode,
     Expression<String>? categoryId,
     Expression<String>? accountId,
+    Expression<String>? currency,
     Expression<String>? tagIds,
     Expression<String>? comment,
     Expression<int>? sort,
@@ -20949,6 +21049,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
       if (amountMode != null) 'amount_mode': amountMode,
       if (categoryId != null) 'category_id': categoryId,
       if (accountId != null) 'account_id': accountId,
+      if (currency != null) 'currency': currency,
       if (tagIds != null) 'tag_ids': tagIds,
       if (comment != null) 'comment': comment,
       if (sort != null) 'sort': sort,
@@ -20967,6 +21068,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
     Value<String>? amountMode,
     Value<String?>? categoryId,
     Value<String?>? accountId,
+    Value<String?>? currency,
     Value<String?>? tagIds,
     Value<String?>? comment,
     Value<int>? sort,
@@ -20983,6 +21085,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
       amountMode: amountMode ?? this.amountMode,
       categoryId: categoryId ?? this.categoryId,
       accountId: accountId ?? this.accountId,
+      currency: currency ?? this.currency,
       tagIds: tagIds ?? this.tagIds,
       comment: comment ?? this.comment,
       sort: sort ?? this.sort,
@@ -21019,6 +21122,9 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
     if (accountId.present) {
       map['account_id'] = Variable<String>(accountId.value);
     }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
     if (tagIds.present) {
       map['tag_ids'] = Variable<String>(tagIds.value);
     }
@@ -21051,6 +21157,7 @@ class QuickEntriesCompanion extends UpdateCompanion<QuickEntry> {
           ..write('amountMode: $amountMode, ')
           ..write('categoryId: $categoryId, ')
           ..write('accountId: $accountId, ')
+          ..write('currency: $currency, ')
           ..write('tagIds: $tagIds, ')
           ..write('comment: $comment, ')
           ..write('sort: $sort, ')
@@ -27463,6 +27570,7 @@ typedef $$AutoCaptureDraftsTableCreateCompanionBuilder =
       Value<String?> billId,
       required int capturedAt,
       Value<String?> mergedFrom,
+      Value<String?> pageSnapshot,
       Value<int> rowid,
     });
 typedef $$AutoCaptureDraftsTableUpdateCompanionBuilder =
@@ -27489,6 +27597,7 @@ typedef $$AutoCaptureDraftsTableUpdateCompanionBuilder =
       Value<String?> billId,
       Value<int> capturedAt,
       Value<String?> mergedFrom,
+      Value<String?> pageSnapshot,
       Value<int> rowid,
     });
 
@@ -27608,6 +27717,11 @@ class $$AutoCaptureDraftsTableFilterComposer
 
   ColumnFilters<String> get mergedFrom => $composableBuilder(
     column: $table.mergedFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pageSnapshot => $composableBuilder(
+    column: $table.pageSnapshot,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -27730,6 +27844,11 @@ class $$AutoCaptureDraftsTableOrderingComposer
     column: $table.mergedFrom,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get pageSnapshot => $composableBuilder(
+    column: $table.pageSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AutoCaptureDraftsTableAnnotationComposer
@@ -27826,6 +27945,11 @@ class $$AutoCaptureDraftsTableAnnotationComposer
     column: $table.mergedFrom,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get pageSnapshot => $composableBuilder(
+    column: $table.pageSnapshot,
+    builder: (column) => column,
+  );
 }
 
 class $$AutoCaptureDraftsTableTableManager
@@ -27890,6 +28014,7 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String?> billId = const Value.absent(),
                 Value<int> capturedAt = const Value.absent(),
                 Value<String?> mergedFrom = const Value.absent(),
+                Value<String?> pageSnapshot = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AutoCaptureDraftsCompanion(
                 id: id,
@@ -27914,6 +28039,7 @@ class $$AutoCaptureDraftsTableTableManager
                 billId: billId,
                 capturedAt: capturedAt,
                 mergedFrom: mergedFrom,
+                pageSnapshot: pageSnapshot,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -27940,6 +28066,7 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String?> billId = const Value.absent(),
                 required int capturedAt,
                 Value<String?> mergedFrom = const Value.absent(),
+                Value<String?> pageSnapshot = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AutoCaptureDraftsCompanion.insert(
                 id: id,
@@ -27964,6 +28091,7 @@ class $$AutoCaptureDraftsTableTableManager
                 billId: billId,
                 capturedAt: capturedAt,
                 mergedFrom: mergedFrom,
+                pageSnapshot: pageSnapshot,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -31610,6 +31738,7 @@ typedef $$QuickEntriesTableCreateCompanionBuilder =
       required String amountMode,
       Value<String?> categoryId,
       Value<String?> accountId,
+      Value<String?> currency,
       Value<String?> tagIds,
       Value<String?> comment,
       Value<int> sort,
@@ -31627,6 +31756,7 @@ typedef $$QuickEntriesTableUpdateCompanionBuilder =
       Value<String> amountMode,
       Value<String?> categoryId,
       Value<String?> accountId,
+      Value<String?> currency,
       Value<String?> tagIds,
       Value<String?> comment,
       Value<int> sort,
@@ -31681,6 +31811,11 @@ class $$QuickEntriesTableFilterComposer
 
   ColumnFilters<String> get accountId => $composableBuilder(
     column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -31759,6 +31894,11 @@ class $$QuickEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tagIds => $composableBuilder(
     column: $table.tagIds,
     builder: (column) => ColumnOrderings(column),
@@ -31822,6 +31962,9 @@ class $$QuickEntriesTableAnnotationComposer
   GeneratedColumn<String> get accountId =>
       $composableBuilder(column: $table.accountId, builder: (column) => column);
 
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
   GeneratedColumn<String> get tagIds =>
       $composableBuilder(column: $table.tagIds, builder: (column) => column);
 
@@ -31877,6 +32020,7 @@ class $$QuickEntriesTableTableManager
                 Value<String> amountMode = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> accountId = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
                 Value<String?> tagIds = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
                 Value<int> sort = const Value.absent(),
@@ -31892,6 +32036,7 @@ class $$QuickEntriesTableTableManager
                 amountMode: amountMode,
                 categoryId: categoryId,
                 accountId: accountId,
+                currency: currency,
                 tagIds: tagIds,
                 comment: comment,
                 sort: sort,
@@ -31909,6 +32054,7 @@ class $$QuickEntriesTableTableManager
                 required String amountMode,
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> accountId = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
                 Value<String?> tagIds = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
                 Value<int> sort = const Value.absent(),
@@ -31924,6 +32070,7 @@ class $$QuickEntriesTableTableManager
                 amountMode: amountMode,
                 categoryId: categoryId,
                 accountId: accountId,
+                currency: currency,
                 tagIds: tagIds,
                 comment: comment,
                 sort: sort,

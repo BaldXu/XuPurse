@@ -482,6 +482,9 @@ class AutoCaptureDrafts extends Table {
   /// 参与合并的来源 JSON（如 ["accessibility","notification"]）。
   TextColumn get mergedFrom => text().nullable()();
 
+  /// 采集页面文字快照 JSON（节点 + 坐标 + 画面尺寸），用于「教它识别」。
+  TextColumn get pageSnapshot => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -906,6 +909,9 @@ class QuickEntries extends Table {
   TextColumn get amountMode => text()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get accountId => text().nullable()();
+
+  /// 记账币种（null = 跟随账户币种）；与账户币种不同时入账按当时汇率折算。
+  TextColumn get currency => text().nullable()();
   TextColumn get tagIds => text().nullable()();
   TextColumn get comment => text().nullable()();
   IntColumn get sort => integer().withDefault(const Constant(0))();

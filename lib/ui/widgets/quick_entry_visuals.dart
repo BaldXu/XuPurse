@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../core/utils/amount.dart';
 import '../../core/utils/app_colors.dart';
+import '../../core/utils/money_display.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/quick/quick_types.dart';
 import '../tokens/design_tokens.dart';
@@ -47,13 +47,32 @@ class QuickEntryIcon extends StatelessWidget {
 }
 
 /// 快捷项目在卡片 / 网格上的金额提示。
-String quickEntryAmountLabel(QuickEntry entry) {
+///
+/// [currencyCode] = 项目未指定币种时用于展示的账户币种；币种取
+/// 「项目币种 ?? 账户币种 ?? CNY」。
+String quickEntryAmountLabel(QuickEntry entry, {String? currencyCode}) {
+  final code = entry.currency ?? currencyCode ?? 'CNY';
   final mode = QuickAmountMode.parse(entry.amountMode);
   switch (mode) {
     case QuickAmountMode.fixed:
-      return '¥${formatYuan(entry.amount)}';
+      return formatMoney(entry.amount, code);
     case QuickAmountMode.last:
-      return entry.amount > 0 ? '上次 ¥${formatYuan(entry.amount)}' : '输入金额';
+      return entry.amount > 0
+          ? '上次 ${formatMoney(entry.amount, code)}'
+          : '输入金额';
+    case QuickAmountMode.input:
+      return '每次输入';
+  }
+}
+
+/// 首页快捷项目第二行小字：固定金额 → 金额本身，其余 → 金额模式说明。
+String quickEntryHintLabel(QuickEntry entry, {String? currencyCode}) {
+  final code = entry.currency ?? currencyCode ?? 'CNY';
+  switch (QuickAmountMode.parse(entry.amountMode)) {
+    case QuickAmountMode.fixed:
+      return formatMoney(entry.amount, code);
+    case QuickAmountMode.last:
+      return '上次金额';
     case QuickAmountMode.input:
       return '每次输入';
   }

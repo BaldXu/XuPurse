@@ -10,6 +10,7 @@ import '../../data/repositories/quick_entry_repository.dart';
 import '../../data/repositories/tag_repository.dart';
 import '../quick/quick_types.dart';
 import 'bill_service.dart';
+import 'currency_service.dart';
 
 /// 快捷记账的业务异常（面向用户的中文原因）。
 class QuickEntryException implements Exception {
@@ -31,6 +32,7 @@ class QuickEntryInput {
     this.amount = 0,
     this.categoryId,
     this.accountId,
+    this.currency,
     this.tagIds = const [],
     this.comment,
   });
@@ -44,6 +46,9 @@ class QuickEntryInput {
   final int amount;
   final String? categoryId;
   final String? accountId;
+
+  /// 记账币种（null = 跟随账户币种）。
+  final String? currency;
   final List<String> tagIds;
   final String? comment;
 }
@@ -57,6 +62,8 @@ class QuickResolution {
     required this.amount,
     required this.tagIds,
     required this.comment,
+    required this.currency,
+    required this.accountCurrency,
   });
 
   final BillType type;
@@ -65,6 +72,12 @@ class QuickResolution {
   final int amount;
   final List<String> tagIds;
   final String? comment;
+
+  /// 记账币种：项目指定了币种用它，否则跟随账户币种。
+  final String currency;
+
+  /// 落账账户的币种（账单实际存入账户的金额口径）。
+  final String accountCurrency;
 }
 
 /// 快捷记账业务：项目 CRUD + 一键生成账单（含删除引用后的兜底解析）。
@@ -78,15 +91,25 @@ class QuickEntryService {
     required AccountRepository accounts,
     required CategoryRepository categories,
     required TagRepository tags,
+    Map<String, double>? currencyRates,
+    String baseCurrency = 'CNY',
   }) : _accounts = accounts,
        _categories = categories,
-       _tags = tags;
+       _tags = tags,
+       _currencyRates = currencyRates ?? const {'CNY': 1.0},
+       _baseCurrency = baseCurrency;
 
   final QuickEntryRepository _repo;
   final BillService _bills;
   final AccountRepository _accounts;
   final CategoryRepository _categories;
   final TagRepository _tags;
+
+  /// 当前生效汇率表（1 单位币种 = N 本位币）；由 provider 注入。
+  final Map<String, double> _currencyRates;
+
+  /// 当前账本本位币。
+  final String _baseCurrency;
 
   // ---------- 项目 CRUD ----------
 
@@ -105,6 +128,7 @@ class QuickEntryService {
         amount: Value(input.amount < 0 ? 0 : input.amount),
         categoryId: Value(input.categoryId),
         accountId: Value(input.accountId),
+        currency: Value(_cleanCurrency(input.currency)),
         tagIds: Value(encodeQuickTagIds(input.tagIds)),
         comment: Value(_cleanComment(input.comment)),
         sort: Value(sort),
@@ -127,6 +151,7 @@ class QuickEntryService {
         amount: Value(input.amount < 0 ? 0 : input.amount),
         categoryId: Value(input.categoryId),
         accountId: Value(input.accountId),
+        currency: Value(_cleanCurrency(input.currency)),
         tagIds: Value(encodeQuickTagIds(input.tagIds)),
         comment: Value(_cleanComment(input.comment)),
         updatedAt: Value(nowMs()),
@@ -211,6 +236,8 @@ class QuickEntryService {
       tagIds: tagIds,
       // 备注留空时用项目名称兜底（与编辑页提示一致）。
       comment: _cleanComment(entry.comment) ?? _cleanComment(entry.name),
+      currency: _cleanCurrency(entry.currency) ?? account.currency,
+      accountCurrency: account.currency,
     );
   }
 
@@ -225,15 +252,33 @@ class QuickEntryService {
       amountOverride: amountOverride,
       defaultAccountId: defaultAccountId,
     );
+    // 记账币种与账户币种不同：金额按当时汇率折算进账户币种，
+    // 同时把原始币种与原始金额记到账单上（与记账页同一口径）。
+    var settledAmount = resolution.amount;
+    String? currencyCode;
+    int? currencyAmount;
+    if (resolution.currency != resolution.accountCurrency) {
+      currencyCode = resolution.currency;
+      currencyAmount = resolution.amount;
+      settledAmount = convertAmount(
+        resolution.amount,
+        resolution.currency,
+        resolution.accountCurrency,
+        _currencyRates,
+      );
+    }
     final billId = await _bills.addBill(
       type: resolution.type,
       categoryId: resolution.categoryId,
-      amount: resolution.amount,
+      amount: settledAmount,
       accountId: resolution.accountId,
       time: DateTime.now().millisecondsSinceEpoch,
       comment: resolution.comment,
       tagIds: resolution.tagIds,
       extra: BillExtra(other: {'quickEntryId': entry.id}),
+      currencyCode: currencyCode,
+      currencyAmount: currencyAmount,
+      baseCurrency: currencyCode == null ? null : _baseCurrency,
     );
     if (QuickAmountMode.parse(entry.amountMode) != QuickAmountMode.fixed &&
         entry.amount != resolution.amount) {
@@ -251,7 +296,7 @@ class QuickEntryService {
     }
     return QuickBookResult(
       billId: billId,
-      amount: resolution.amount,
+      amount: settledAmount,
       entryName: entry.name,
     );
   }
@@ -288,6 +333,11 @@ class QuickEntryService {
 
   String? _cleanComment(String? raw) {
     final text = raw?.trim();
+    return (text == null || text.isEmpty) ? null : text;
+  }
+
+  String? _cleanCurrency(String? raw) {
+    final text = raw?.trim().toUpperCase();
     return (text == null || text.isEmpty) ? null : text;
   }
 }
