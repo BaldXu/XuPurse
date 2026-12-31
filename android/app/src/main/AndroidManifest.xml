@@ -11,6 +11,8 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"/>
+    <!-- 记账键盘按键震动：用 Vibrator 的振幅做可调强度（普通权限，安装即授予）。 -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- 账单位置：只用前台定位（进明细页/保存时各取一次），
          不申请 ACCESS_BACKGROUND_LOCATION，也不注册定位前台服务。 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>

@@ -9,6 +9,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -33,6 +36,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val channelName = "xupurse/public_backup"
     private val updateChannelName = "xupurse/update"
+    private val hapticChannelName = "xupurse/haptics"
     private val folder = "XuPurse"
     private val pickTreeRequest = 0x5150
     private var pendingPick: MethodChannel.Result? = null
@@ -96,8 +100,48 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        // 记账键盘按键震动：按振幅（1..255）+ 时长做一次短震。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, hapticChannelName)
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "vibrate" -> {
+                            vibrateKeypress(
+                                call.argument<Int>("amplitude") ?: 128,
+                                call.argument<Int>("durationMs") ?: 12,
+                            )
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (t: Throwable) {
+                    result.error("haptic_failed", t.message ?: t.toString(), null)
+                }
+            }
+
         // 自动记账：状态查询 / 配置下发 / 采集队列搬运（业务解析全在 Dart 侧）。
         AutoCaptureBridge(this, flutterEngine.dartExecutor.binaryMessenger).install()
+    }
+
+    /** 按振幅（1..255）做一次短震；无振幅控制的设备会按最大力度震。 */
+    @Suppress("DEPRECATION")
+    private fun vibrateKeypress(amplitude: Int, durationMs: Int) {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            getSystemService(VIBRATOR_SERVICE) as Vibrator
+        }
+        if (!vibrator.hasVibrator()) {
+            throw IllegalStateException("设备没有振动马达")
+        }
+        val ms = durationMs.coerceIn(1, 100).toLong()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(ms, amplitude.coerceIn(1, 255)),
+            )
+        } else {
+            vibrator.vibrate(ms)
+        }
     }
 
     private fun treeArg(call: MethodCall): Uri =

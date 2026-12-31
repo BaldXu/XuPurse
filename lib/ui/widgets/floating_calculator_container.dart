@@ -31,7 +31,7 @@ class FloatingCalculatorContainer extends StatefulWidget {
   final AmountKeyboardController controller;
   final String billCurrencySymbol;
   final String? Function(int? amountYuan) convertedLabel;
-  final bool haptic;
+  final double haptic;
   final VoidCallback onConfirm;
   final VoidCallback onDismiss;
 

@@ -167,8 +167,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
   /// 悬浮计算器面板是否已打开（页面内 Stack 覆盖层，不是 Navigator 路由）。
   bool _calculatorOpen = false;
 
-  /// 本次键盘是否启用按键震动（打开键盘时按「键盘震动」偏好快照）。
-  bool _hapticOn = true;
+  /// 本次键盘的震动强度（打开键盘时按「键盘震动」偏好快照，0 = 关闭）。
+  double _hapticIntensity = KeyboardHapticNotifier.defaultIntensity;
 
   /// 本次要记录的位置（IP 城市级 / 系统定位 / 手动输入，统一模型）。
   GeoFix? _fix;
@@ -602,8 +602,8 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
     }
     // 先收起系统软键盘（例如备注/手续费输入框刚获得焦点），避免双键盘叠加。
     FocusManager.instance.primaryFocus?.unfocus();
-    // 按当前偏好快照震动开关；每次重新打开默认回到悬浮态。
-    _hapticOn = ref.read(keyboardHapticProvider);
+    // 按当前偏好快照震动强度；每次重新打开默认回到悬浮态。
+    _hapticIntensity = ref.read(keyboardHapticProvider);
     _amountKeyboard.setFullscreen(false);
     setState(() => _calculatorOpen = true);
   }
@@ -1115,7 +1115,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
             visible: _calculatorOpen,
             billCurrencySymbol: billCur == 'CNY' ? '¥' : billCur,
             convertedLabel: convertedLabel,
-            haptic: _hapticOn,
+            haptic: _hapticIntensity,
             onConfirm: _confirm,
             onDismiss: _closeKeyboard,
           ),

@@ -1,7 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/utils/amount.dart';
+import '../../core/utils/keyboard_haptic.dart';
 import '../../core/utils/amount_expression.dart';
 import '../tokens/design_tokens.dart';
 import 'amount_keyboard_controller.dart';
@@ -75,8 +76,8 @@ class CalculatorView extends StatelessWidget {
   /// 由页面按当前账户币种生成的换算提示（如 `≈ CNY 72.00`）。
   final String? Function(int? amountYuan) convertedLabel;
 
-  /// 本次打开键盘时快照的震动开关。
-  final bool haptic;
+  /// 本次打开键盘时快照的震动强度（0 = 关闭）。
+  final double haptic;
 
   final VoidCallback onConfirm;
   final VoidCallback onToggleFullscreen;
@@ -333,7 +334,7 @@ class CalculatorKeypad extends StatelessWidget {
   });
 
   final AmountKeyboardController controller;
-  final bool haptic;
+  final double haptic;
   final VoidCallback onConfirm;
 
   /// 确认键文案（标准计算器为「确认」，简约模式为「保存」）。
@@ -658,7 +659,7 @@ class _CalculatorKey extends StatefulWidget {
   const _CalculatorKey({required this.spec, required this.haptic});
 
   final _KeySpec spec;
-  final bool haptic;
+  final double haptic;
 
   @override
   State<_CalculatorKey> createState() => _CalculatorKeyState();
@@ -672,6 +673,17 @@ class _CalculatorKeyState extends State<_CalculatorKey> {
     if (_pressed != value) setState(() => _pressed = value);
   }
 
+  /// 震动在按下瞬间触发（不用 onTap，onTap 要等松手才回调）。
+  void _onPointerDown(PointerDownEvent event) {
+    if (widget.haptic <= 0) return;
+    // 鼠标右键/中键不算一次按键，按原 onTap 的口径过滤。
+    if (event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryButton) == 0) {
+      return;
+    }
+    KeyboardHaptic.play(widget.haptic);
+  }
+
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
@@ -682,43 +694,47 @@ class _CalculatorKeyState extends State<_CalculatorKey> {
     final overlay =
         spec.style?.color ?? Theme.of(context).colorScheme.onSurface;
 
-    return AnimatedScale(
-      scale: _pressed && !reduceMotion ? 0.96 : 1.0,
-      duration: reduceMotion ? Duration.zero : XpMotion.micro,
-      curve: XpMotion.easeOut,
-      child: Material(
-        color: spec.background,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            if (widget.haptic) HapticFeedback.mediumImpact();
-            spec.onTap();
-          },
-          onHighlightChanged: _onHighlightChanged,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return overlay.withValues(alpha: 0.08);
-            }
-            if (states.contains(WidgetState.focused)) {
-              return overlay.withValues(alpha: 0.12);
-            }
-            return null;
-          }),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: spec.icon != null
-                  ? Icon(
-                      spec.icon,
-                      size: spec.iconSize ?? 22,
-                      color: spec.style?.color,
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(spec.label!, maxLines: 1, style: spec.style),
-                    ),
+    return Listener(
+      onPointerDown: _onPointerDown,
+      child: AnimatedScale(
+        scale: _pressed && !reduceMotion ? 0.96 : 1.0,
+        duration: reduceMotion ? Duration.zero : XpMotion.micro,
+        curve: XpMotion.easeOut,
+        child: Material(
+          color: spec.background,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: spec.onTap,
+            onHighlightChanged: _onHighlightChanged,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.pressed)) {
+                return overlay.withValues(alpha: 0.08);
+              }
+              if (states.contains(WidgetState.focused)) {
+                return overlay.withValues(alpha: 0.12);
+              }
+              return null;
+            }),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: spec.icon != null
+                    ? Icon(
+                        spec.icon,
+                        size: spec.iconSize ?? 22,
+                        color: spec.style?.color,
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          spec.label!,
+                          maxLines: 1,
+                          style: spec.style,
+                        ),
+                      ),
+              ),
             ),
           ),
         ),

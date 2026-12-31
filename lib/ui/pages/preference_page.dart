@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/keyboard_haptic.dart';
 import '../../state/bookkeeping_simple_mode_provider.dart';
 import '../../state/date_header_tap_provider.dart';
 import '../../state/instant_open_provider.dart';
@@ -12,9 +13,11 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../tokens/xp_accents.dart';
 import '../widgets/xp_card.dart';
+import '../widgets/xp_glass_menu.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_switch.dart';
 import '../widgets/xp_sheet.dart';
+import '../widgets/xp_slider.dart';
 import 'default_account_page.dart';
 
 /// 偏好设置页：记账默认值 + 交互偏好。
@@ -35,7 +38,7 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
     final instantOpen = ref.watch(instantOpenProvider);
     final simpleDetail = ref.watch(bookkeepingSimpleModeProvider);
     final headerTapAdd = ref.watch(dateHeaderTapAddProvider);
-    final hapticOn = ref.watch(keyboardHapticProvider);
+    final hapticIntensity = ref.watch(keyboardHapticProvider);
     final followRotation = ref.watch(screenRotationProvider);
     final locationPrecision = ref.watch(locationPrecisionProvider);
     final showQuickCard = ref.watch(quickHomeCardEnabledProvider);
@@ -97,9 +100,8 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                       .set(!showQuickCard),
                   valueWidget: XpSwitch(
                     value: showQuickCard,
-                    onChanged: (v) => ref
-                        .read(quickHomeCardEnabledProvider.notifier)
-                        .set(v),
+                    onChanged: (v) =>
+                        ref.read(quickHomeCardEnabledProvider.notifier).set(v),
                   ),
                 ),
                 const XpParamDivider(),
@@ -137,20 +139,18 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
                   ),
                 ),
                 const XpParamDivider(),
-                // 偏好开关行：无跳转，右侧直接切换。
-                XpParamRow(
-                  leadingIcon: Icons.vibration,
-                  accent: XpAccent.haptics,
-                  label: '键盘震动',
-                  subtitle: '记账键盘按键时触发震动反馈',
-                  showChevron: false,
-                  onTap: () =>
-                      ref.read(keyboardHapticProvider.notifier).set(!hapticOn),
-                  valueWidget: XpSwitch(
-                    value: hapticOn,
-                    onChanged: (v) =>
-                        ref.read(keyboardHapticProvider.notifier).set(v),
+                // 键盘震动：点开展开强度滑动条（最低 = 关闭），右上角可测试。
+                XpGlassPopover(
+                  width: 300,
+                  semanticLabel: '键盘震动强度',
+                  trigger: XpParamRow(
+                    leadingIcon: Icons.vibration,
+                    accent: XpAccent.haptics,
+                    label: '键盘震动',
+                    subtitle: '记账键盘按下按键即触发震动反馈',
+                    value: hapticStrengthLabel(hapticIntensity),
                   ),
+                  contentBuilder: (_, close) => const _HapticStrengthPopover(),
                 ),
                 const XpParamDivider(),
                 // 屏幕旋转：默认固定竖屏，开启后跟随设备旋转。
@@ -217,6 +217,99 @@ class _PreferencePageState extends ConsumerState<PreferencePage>
 
   void _push(BuildContext context, Widget page) {
     Navigator.of(context).push(XpRoute(builder: (_) => page));
+  }
+}
+
+/// 震动强度文案：0 = 关闭，其余按三档粗分。
+String hapticStrengthLabel(double intensity) {
+  if (intensity <= 0) return '关闭';
+  if (intensity < 0.34) return '轻';
+  if (intensity < 0.67) return '中';
+  return '强';
+}
+
+/// 键盘震动强度弹层：滑动条（最低 = 关闭）+ 右上角测试按钮。
+class _HapticStrengthPopover extends ConsumerWidget {
+  const _HapticStrengthPopover();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final intensity = ref.watch(keyboardHapticProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final active = intensity > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        XpSpacing.s,
+        XpSpacing.l,
+        XpSpacing.m,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '震动强度',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: active
+                    ? () =>
+                          KeyboardHaptic.play(ref.read(keyboardHapticProvider))
+                    : null,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('测试'),
+              ),
+            ],
+          ),
+          const SizedBox(height: XpSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: XpSlider(
+                  value: intensity,
+                  min: 0,
+                  max: 1,
+                  divisions: 20,
+                  onChanged: (v) =>
+                      ref.read(keyboardHapticProvider.notifier).set(v),
+                ),
+              ),
+              const SizedBox(width: XpSpacing.s),
+              SizedBox(
+                width: 36,
+                child: Text(
+                  hapticStrengthLabel(intensity),
+                  textAlign: TextAlign.right,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: active ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: XpSpacing.xs),
+          Text(
+            '调到最低即关闭震动',
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
