@@ -6,13 +6,16 @@ import '../../data/database/app_database.dart';
 import '../../data/repositories/bill_repository.dart';
 import '../../state/providers.dart';
 
-/// 单次发送给 AI 的逐笔明细：条数硬上限。
-///
-/// 约合 24k tokens（每笔 ~30 tokens），给 32k 上下文模型留足余量。
-const int kAiAnalysisMaxCount = 600;
-
 /// 单次发送的 JSON 字节硬上限（UTF-8）。
-const int kAiAnalysisMaxBytes = 64 * 1024;
+///
+/// 仅作内部兜底：超出后发送时直接按「上传失败」处理。
+const int kAiAnalysisMaxBytes = 10 * 1024 * 1024;
+
+/// 「范围较大」提示线：条数（只提示，不阻止保存与发送）。
+const int kAiAnalysisHintCount = 600;
+
+/// 「范围较大」提示线：字节（只提示，不阻止保存与发送）。
+const int kAiAnalysisHintBytes = 64 * 1024;
 
 /// 黄色提醒线：条数。
 const int kAiAnalysisWarnCount = 300;
@@ -69,8 +72,12 @@ class AiAnalysisData {
   /// 估算 token 数（字节 × 0.27，中英混合保守值）。
   int get tokens => (bytes * 27) ~/ 100;
 
-  /// 超过硬上限，禁止发送。
-  bool get overLimit => count > kAiAnalysisMaxCount || bytes > kAiAnalysisMaxBytes;
+  /// 超过单次上传体积硬上限：发送时按「上传失败」处理。
+  bool get overLimit => bytes > kAiAnalysisMaxBytes;
+
+  /// 范围较大：仅提示（不同 AI 模型体积限制不同，可能上传失败）。
+  bool get largeRange =>
+      count > kAiAnalysisHintCount || bytes > kAiAnalysisHintBytes;
 
   /// 处于黄色提醒区。
   bool get warn => count > kAiAnalysisWarnCount || bytes > kAiAnalysisWarnBytes;
@@ -121,8 +128,9 @@ class AiAnalysisContext {
 
   /// 按范围生成逐笔明细 JSON。
   ///
-  /// 条数超过 [kAiAnalysisMaxCount] × 4 时不再构建 JSON（避免拉全库），
-  /// 返回 [AiAnalysisData.estimated] 供界面展示超限提示。
+  /// 极端大范围（按最保守的单条体积估算已超过 [kAiAnalysisMaxBytes]）时
+  /// 不再拉全库构建 JSON，返回 [AiAnalysisData.estimated] 供界面展示；
+  /// 发送时会按「上传失败」处理。
   Future<AiAnalysisData> build({
     required int start,
     required int end,
@@ -134,7 +142,8 @@ class AiAnalysisContext {
     final categories = _read(categoriesProvider).value ?? const <Category>[];
 
     final count = await countInRange(start, end);
-    if (count > kAiAnalysisMaxCount * 4) {
+    const minBytesPerRow = 48;
+    if (count * minBytesPerRow > kAiAnalysisMaxBytes) {
       return AiAnalysisData.estimate(
         count: count,
         includeNotes: includeNotes,
@@ -282,19 +291,19 @@ class AiAnalysisContext {
     );
   }
 
-  /// 从区间末尾向前按 7 天步进，找出条数不超过上限的最长区间起点。
+  /// 从区间末尾向前按 7 天步进，找出条数不超过提示线的最长区间起点。
   ///
-  /// 返回 null 表示当前范围本身没超限，或向前找满 400 周仍无解。
+  /// 返回 null 表示当前范围本身不大，或向前找满 400 周仍无解。
   Future<int?> suggestStart(int start, int end) async {
     final total = await countInRange(start, end);
-    if (total <= kAiAnalysisMaxCount) return null;
+    if (total <= kAiAnalysisHintCount) return null;
     var cursor = end;
     for (var i = 0; i < 400; i++) {
       final prev = DateTime.fromMillisecondsSinceEpoch(cursor);
       cursor = prev.subtract(const Duration(days: 7)).millisecondsSinceEpoch;
       if (cursor <= start) return null;
       final c = await countInRange(cursor, end);
-      if (c <= kAiAnalysisMaxCount) return cursor;
+      if (c <= kAiAnalysisHintCount) return cursor;
     }
     return null;
   }

@@ -79,10 +79,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
       showXpSnack(context, '正在统计范围内账单，请稍候再保存');
       return;
     }
-    if (_draft.isDetail && (_volume == null || _volume!.overLimit)) {
-      showXpSnack(context, '当前范围超过单次发送上限，请先缩小范围', error: true);
-      return;
-    }
     final ok = await confirmXpDialog(
       context,
       title: '保存设置',
@@ -422,9 +418,9 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
           onTap: _openPreview,
         ),
       ),
-      if (data != null && data.overLimit) ...[
+      if (data != null && data.largeRange) ...[
         const SizedBox(height: XpSpacing.m),
-        _OverLimitCard(
+        _LargeRangeCard(
           data: data,
           onShrink: _shrinkRange,
           onThisMonth: () {
@@ -705,9 +701,10 @@ class _VolumeLine extends StatelessWidget {
   }
 }
 
-/// 超限提示卡：给出缩小范围的两个快捷动作。
-class _OverLimitCard extends StatelessWidget {
-  const _OverLimitCard({
+/// 范围较大提示卡：只提醒，不阻止保存与发送；
+/// 不同 AI 模型体积限制不同，仍可能上传失败，失败后可再缩小范围。
+class _LargeRangeCard extends StatelessWidget {
+  const _LargeRangeCard({
     required this.data,
     required this.onShrink,
     required this.onThisMonth,
@@ -728,12 +725,16 @@ class _OverLimitCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.error_outline, size: 18, color: scheme.error),
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: XpSemanticColors.warning,
+              ),
               const SizedBox(width: XpSpacing.xs),
               Text(
-                '范围过大',
+                '范围较大',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: scheme.error,
+                  color: XpSemanticColors.warning,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -741,9 +742,9 @@ class _OverLimitCard extends StatelessWidget {
           ),
           const SizedBox(height: XpSpacing.xs),
           Text(
-            '单次最多发送 $kAiAnalysisMaxCount 笔、'
-            '${_fmtBytes(kAiAnalysisMaxBytes)}。'
-            '当前 ${data.count} 笔，请缩小范围。',
+            '当前 ${data.count} 笔 · ${_fmtBytes(data.bytes)}。'
+            '不同 AI 模型对单次上传大小的限制不同，范围较大时可能出现上传失败。'
+            '可以继续保存并尝试上传，失败后再缩小范围即可。',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),

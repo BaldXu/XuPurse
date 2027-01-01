@@ -171,7 +171,11 @@ class _AiChatPageState extends ConsumerState<AiChatPage>
   Future<void> _send() async {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty || _sending || _preparing) return;
-    if (_isDetail && (_detail?.overLimit ?? true)) return;
+    if (_isDetail && _detail == null) return;
+    if (_isDetail && _detail!.overLimit) {
+      showXpSnack(context, '上传失败', error: true);
+      return;
+    }
     final client = ref.read(aiClientProvider);
     final conv = _current(ref.read(aiChatProvider));
     if (client == null || conv == null) return;
@@ -288,7 +292,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage>
         '${to.year}/${to.month}/${to.day} · ${d.count} 笔 · $kb KB'
         '${d.includeNotes ? ' · 含备注（脱敏）' : ' · 不含备注'}'
         ' · 每轮 ≈${tokens}k tokens'
-        '${d.overLimit ? ' · 已超单次上限' : ''}';
+        '${d.largeRange ? ' · 范围较大，可能上传失败' : ''}';
   }
 
   Future<void> _showHistory() async {
@@ -354,7 +358,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage>
     final conv = _current(conversations);
     final messages = conv?.messages ?? const <AiMessage>[];
     final detail = _detail;
-    final blocked = _isDetail && (_detail?.overLimit ?? true);
+    final blocked = _isDetail && _detail == null;
 
     if (_prepareError != null) {
       return buildXpScaffold(

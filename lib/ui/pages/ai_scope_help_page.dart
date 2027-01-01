@@ -68,7 +68,7 @@ class _AiScopeHelpPageState extends State<AiScopeHelpPage>
               '把范围内每一笔账单以 JSON 发送：时间、金额、收支类型、分类、账户；'
                   '备注默认不发送。',
               '首次切换会弹出确认；页面常驻警示条，可随时查看「数据边界」说明。',
-              '单次最多 600 笔 / 64 KB，超限必须先缩小范围才能保存。',
+              '范围较大时只做提示，不会阻止保存与上传；不同 AI 模型对单次上传大小的限制不同，可能出现上传失败，失败后可缩小范围再试。',
             ],
           ),
           const SizedBox(height: XpSpacing.m),

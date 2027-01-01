@@ -44,6 +44,10 @@ class _AiDraggableFabState extends ConsumerState<AiDraggableFab> {
     );
     if (!configured) return const SizedBox.shrink();
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxH = constraints.maxHeight;
@@ -82,6 +86,11 @@ class _AiDraggableFabState extends ConsumerState<AiDraggableFab> {
                 child: FloatingActionButton(
                   tooltip: 'AI 助手',
                   heroTag: 'ai_fab',
+                  // 浅色模式白色底；深色模式深色底 + 白色简约图标。
+                  backgroundColor: isDark
+                      ? scheme.surfaceContainerHigh
+                      : Colors.white,
+                  foregroundColor: isDark ? Colors.white : scheme.primary,
                   onPressed: () => Navigator.of(
                     context,
                   ).push(XpRoute(builder: (_) => const AiChatPage())),

@@ -74,7 +74,7 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
               '备注中的手机号、身份证、银行卡、邮箱、6 位以上数字会替换为 ***',
               '超过 60 字的备注会被截断',
               '明细只用于当次对话，不写入本地对话记录',
-              '单次最多发送 600 笔 / 64 KB，超限会要求缩小范围',
+              '范围较大时仅作提示，是否上传成功取决于所用 AI 模型的限制',
             ],
           ),
           _Section(

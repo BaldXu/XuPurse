@@ -12,6 +12,7 @@ import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/xp_sheet.dart';
+import '../widgets/xp_snack.dart';
 
 /// 消费清单 AI 分析：把整份清单（逐笔 + 清单内分类）交给 AI。
 ///
@@ -220,6 +221,10 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
   Future<void> _send() async {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty || _sending) return;
+    if (_data.overLimit) {
+      showXpSnack(context, '上传失败', error: true);
+      return;
+    }
     final client = ref.read(aiClientProvider);
     final conv = _current(ref.read(aiListChatProvider));
     if (client == null || conv == null) return;
