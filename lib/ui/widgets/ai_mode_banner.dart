@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
+import 'xp_card.dart';
 
-/// AI 模式条：圆角矩形长条，单独一行写明「当前模式」。
+/// AI 模式条：实心悬浮卡片，单独一行写明「当前模式」。
 ///
-/// - 详细模式：[warning] = true，浅红语义底（errorContainer），提示逐笔明细
-///   会发送给 AI；
-/// - 标准模式：中性表面底，只发聚合摘要。
-///
-/// 传 [onTap] 时整条可点（如跳转「数据边界」说明页）。
+/// - 模式名用更大的字号：详细为红色、标准为蓝色；
+/// - 其余文字使用主文字色（浅色主题下即黑色）；
+/// - 传 [onTap] 时整张卡片可点（如跳转「数据边界」说明页）。
 class AiModeBanner extends StatelessWidget {
   const AiModeBanner({
     super.key,
@@ -35,71 +34,68 @@ class AiModeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = warning ? scheme.error : scheme.primary;
-    // 语义色提示条：非常规卡片表面，沿用 data_manage 的 errorContainer 写法。
-    final background = warning
-        ? scheme.errorContainer.withValues(alpha: 0.45)
-        : scheme.surfaceContainerHighest;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      color: background,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            XpSpacing.l,
-            XpSpacing.m,
-            XpSpacing.m,
-            XpSpacing.m,
+    final modeColor = warning
+        ? XpSemanticColors.expenseStrong
+        : scheme.primary;
+    return XpCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(
+        XpSpacing.l,
+        XpSpacing.m,
+        XpSpacing.m,
+        XpSpacing.m,
+      ),
+      child: Row(
+        children: [
+          AppIcon(
+            icon: warning
+                ? Icons.shield_outlined
+                : Icons.auto_awesome_outlined,
+            size: 22,
+            color: modeColor,
           ),
-          child: Row(
-            children: [
-              AppIcon(
-                icon: warning
-                    ? Icons.shield_outlined
-                    : Icons.auto_awesome_outlined,
-                size: 22,
-                color: accent,
-              ),
-              const SizedBox(width: XpSpacing.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '当前模式：$modeLabel',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: warning ? scheme.error : scheme.onSurface,
+          const SizedBox(width: XpSpacing.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '当前模式：',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: XpSpacing.xs),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: warning
-                            ? scheme.onErrorContainer
-                            : scheme.onSurfaceVariant,
-                        height: 1.45,
+                      TextSpan(
+                        text: modeLabel,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: modeColor,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onTap != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: XpSpacing.xs),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: accent.withValues(alpha: 0.7),
+                    ],
                   ),
                 ),
-            ],
+                const SizedBox(height: XpSpacing.xs),
+                Text(
+                  description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurface,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          if (onTap != null)
+            Padding(
+              padding: const EdgeInsets.only(left: XpSpacing.xs),
+              child: Icon(Icons.chevron_right, size: 20, color: modeColor),
+            ),
+        ],
       ),
     );
   }

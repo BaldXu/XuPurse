@@ -770,7 +770,8 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'TagFormPage': '标签新增/编辑整页表单，需要可选标签上下文',
   // 预览 / 中间页 / 内部页。
   'AllFeaturesPage': '「更多功能」中间页，需要入口列表',
-  'AiAnalysisPreviewPage': 'AI 发送内容预览，需要分析数据',
   'AiScopePreviewPage': 'AI 摘要预览，需要范围草稿',
   'AiListChatPage': '消费清单 AI 对话，需要清单内容',
+  'AiCapabilityPage': '模型能力详情，需要具体 AI 配置 id',
+  'AiHistoryPage': '聊天历史页，需要指定助手/清单会话作用域',
 };

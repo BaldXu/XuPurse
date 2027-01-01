@@ -57,9 +57,9 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'ai',
     icon: Icons.smart_toy_outlined,
     accent: XpAccent.ai,
-    title: '配置AI有什么用？',
+    title: 'AI助手说明',
     subtitle: 'AI 的接入方法、能力与边界',
-    // 与「AI 设置 → 配置AI有什么用？」是同一页面，别另写一份。
+    // 与「AI 设置 → AI助手说明」是同一页面，别另写一份。
     buildPage: () => const AiHelpPage(),
   ),
   // 自动记账：2026-12-11 起 release 包也开放入口，说明页跟功能一起展示。

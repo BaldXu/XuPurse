@@ -8,6 +8,7 @@ import 'data/backup/auto_backup_service.dart';
 import 'data/database/book_selection_store.dart';
 import 'data/database/database_manager.dart';
 import 'domain/activity/activity_message.dart';
+import 'domain/ai/ai_capability.dart';
 import 'domain/ai/ai_config.dart';
 import 'domain/ai/ai_scope.dart';
 import 'domain/ai/ai_service.dart';
@@ -75,6 +76,7 @@ Future<void> main() async {
   await ScreenRotationNotifier.init();
   await DefaultAccountNotifier.init();
   await AiConfigNotifier.init();
+  await AiCapabilityNotifier.init();
   await AiScopeNotifier.init();
   await AiChatNotifier.init();
   await AutoBackupNotifier.init();

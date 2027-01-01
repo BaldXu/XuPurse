@@ -1,15 +1,23 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai_adapter_factory.dart';
 import 'ai_config.dart';
+import 'ai_http.dart';
+import 'ai_protocol_adapter.dart';
+import 'ai_types.dart';
 
 /// 一条聊天消息。
 class AiMessage {
-  const AiMessage({required this.role, required this.content, this.error});
+  const AiMessage({
+    required this.role,
+    required this.content,
+    this.error,
+    this.traces = const [],
+  });
 
   /// 'user' | 'assistant'
   final String role;
@@ -18,16 +26,27 @@ class AiMessage {
   /// 请求失败时的错误说明（仅 assistant 消息可能出现）。
   final String? error;
 
+  /// 工具调用轨迹（仅 UI 展示，不会重发给模型）。
+  final List<AiToolTrace> traces;
+
   Map<String, Object?> toJson() => {
     'role': role,
     'content': content,
     if (error != null) 'error': error,
+    if (traces.isNotEmpty)
+      'traces': [
+        for (final t in traces) t.toJson(),
+      ],
   };
 
   static AiMessage fromJson(Map<String, Object?> json) => AiMessage(
     role: json['role'] as String,
     content: json['content'] as String? ?? '',
     error: json['error'] as String?,
+    traces: [
+      for (final raw in (json['traces'] as List<dynamic>? ?? const []))
+        if (raw is Map) AiToolTrace.fromJson(raw.cast<String, dynamic>()),
+    ],
   );
 }
 
@@ -98,7 +117,7 @@ class AiChatNotifier extends Notifier<List<AiConversation>> {
 
   @override
   List<AiConversation> build() {
-    final raw = _prefs?.getStringSync(_key);
+    final raw = _prefs?.getString(_key);
     if (raw == null || raw.isEmpty) return const [];
     try {
       return [
@@ -110,15 +129,15 @@ class AiChatNotifier extends Notifier<List<AiConversation>> {
     }
   }
 
-  static SharedPreferencesLike? _prefs;
+  static SharedPreferences? _prefs;
 
   /// main 启动时调用。
   static Future<void> init() async {
-    _prefs = await SharedPreferencesLike.getInstance();
+    _prefs = await SharedPreferences.getInstance();
   }
 
   Future<void> _persist(List<AiConversation> next) async {
-    final prefs = _prefs ?? await SharedPreferencesLike.getInstance();
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
     _prefs = prefs;
     await prefs.setString(_key, jsonEncode([for (final c in next) c.toJson()]));
   }
@@ -196,179 +215,63 @@ class AiChatNotifier extends Notifier<List<AiConversation>> {
   }
 }
 
-/// SharedPreferences 轻量封装（动态持有 shared_preferences 实例）。
-class SharedPreferencesLike {
-  SharedPreferencesLike._(this._prefs);
-
-  final dynamic _prefs;
-
-  static Future<SharedPreferencesLike> getInstance() async {
-    final prefs = await SharedPreferences.getInstance();
-    return SharedPreferencesLike._(prefs);
-  }
-
-  String? getStringSync(String key) => _prefs.getString(key) as String?;
-
-  Future<String?> getString(String key) async => getStringSync(key);
-
-  Future<void> setString(String key, String value) =>
-      _prefs.setString(key, value);
-}
-
-/// AI 客户端：OpenAI 兼容 / Anthropic 兼容两种协议的 chat 调用。
+/// AI 客户端：按配置创建协议适配器，保留旧的非流式 `chat()` 接口供
+/// 连通性测试与旧调用点使用。
 class AiClient {
-  AiClient(this._config);
+  AiClient(this._config, {http.Client? httpClient, String? sessionId})
+    : _http = httpClient,
+      _ownsHttp = httpClient == null,
+      _sessionId = sessionId;
 
   final AiConfig _config;
+  http.Client? _http;
+  final bool _ownsHttp;
 
-  static const _timeout = Duration(seconds: 60);
+  /// OpenCode Go 的 `x-opencode-session`；同一对话传入同一值即可复用路由。
+  String? _sessionId;
 
-  /// 启发式判断模型是否支持思考/推理模式（无法从 API 查询，按模型名判断）。
-  static bool modelSupportsThinking(String model) {
-    final m = model.toLowerCase();
-    const keywords = [
-      'reasoner',
-      'thinking',
-      'r1',
-      'qwq',
-      'o1',
-      'o3',
-      'o4-',
-      'deepseek-v4',
-      'deepseek-v3.2',
-      'seed-1.6',
-      'seed-1-6',
-      'claude-3-7',
-      'claude-4',
-      'claude-sonnet',
-      'claude-opus',
-      'claude-haiku',
-      'gemini-2.5',
-      'glm-4.5',
-      'glm-4.6',
-      'kimi-k2',
-    ];
-    return keywords.any(m.contains);
+  AiProtocolAdapter get adapter {
+    _http ??= http.Client();
+    _sessionId ??= newAiSessionId();
+    return createAiAdapter(_config, client: _http, sessionId: _sessionId);
   }
 
-  /// 发送消息历史，返回助手回复全文。onDelta 用于渐进更新（非流式协议只回调一次）。
+  /// 发送消息历史，返回助手回复全文（非流式，兼容旧调用）。
   ///
-  /// [enableThinking]：思考模式开关（仅对支持的模型生效；默认关闭）。
-  /// - OpenAI 兼容（火山方舟风格）：请求体带 `thinking: {type: enabled|disabled}`；
-  ///   不支持该参数的模型不会带上此字段。
-  /// - Anthropic：开启时带 `thinking: {type: enabled, budget_tokens: ...}`；
-  ///   Anthropic 默认即关闭，关闭时不传。
+  /// onDelta 兼容旧接口：非流式下整段文本会回调一次。
   Future<String> chat({
     required String systemPrompt,
     required List<AiMessage> history,
     required String userMessage,
     void Function(String delta)? onDelta,
-    bool enableThinking = false,
+    AiThinkingLevel thinkingLevel = AiThinkingLevel.off,
   }) async {
-    final headers = _headers();
-    final body = _buildBody(
-      systemPrompt,
-      history,
-      userMessage,
-      enableThinking: enableThinking,
-    );
-    final resp = await http
-        .post(_chatUrl(), headers: headers, body: jsonEncode(body))
-        .timeout(_timeout);
-
-    if (resp.statusCode != 200) {
-      throw Exception(
-        'API ${resp.statusCode}：${resp.body.length > 300 ? resp.body.substring(0, 300) : resp.body}',
-      );
-    }
-    final text = _extractText(jsonDecode(utf8.decode(resp.bodyBytes)));
-    if (onDelta != null && text.isNotEmpty) onDelta(text);
-    return text;
-  }
-
-  Uri _chatUrl() {
-    final base = _config.baseUrl.endsWith('/')
-        ? _config.baseUrl.substring(0, _config.baseUrl.length - 1)
-        : _config.baseUrl;
-    return switch (_config.protocol) {
-      AiProtocol.openai => Uri.parse('$base/chat/completions'),
-      AiProtocol.anthropic => Uri.parse('$base/messages'),
-    };
-  }
-
-  Map<String, String> _headers() => switch (_config.protocol) {
-    AiProtocol.openai => {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${_config.apiKey}',
-    },
-    AiProtocol.anthropic => {
-      'Content-Type': 'application/json',
-      'x-api-key': _config.apiKey,
-      'anthropic-version': '2023-06-01',
-      // 浏览器端 fetch 需要；Native 端无害
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-  };
-
-  Map<String, Object?> _buildBody(
-    String systemPrompt,
-    List<AiMessage> history,
-    String userMessage, {
-    bool enableThinking = false,
-  }) {
-    final msgs = [
-      ...history
-          .where((m) => m.error == null)
-          .map((m) => {'role': m.role, 'content': m.content}),
-      {'role': 'user', 'content': userMessage},
+    final messages = <AiWireMessage>[
+      for (final m in history)
+        if (m.error == null)
+          m.role == 'assistant'
+              ? AiWireMessage.assistant(m.content)
+              : AiWireMessage.user(m.content),
+      AiWireMessage.user(userMessage),
     ];
-    return switch (_config.protocol) {
-      AiProtocol.openai => {
-        'model': _config.model,
-        'temperature': _config.temperature,
-        'max_tokens': _config.maxTokens,
-        'messages': [
-          {'role': 'system', 'content': systemPrompt},
-          ...msgs,
-        ],
-        // 思考模式开关：仅对支持的模型显式关闭/开启（火山方舟风格参数）
-        if (modelSupportsThinking(_config.model))
-          'thinking': {'type': enableThinking ? 'enabled' : 'disabled'},
-      },
-      AiProtocol.anthropic => {
-        'model': _config.model,
-        'temperature': _config.temperature,
-        'max_tokens': _config.maxTokens,
-        'system': systemPrompt,
-        'messages': msgs,
-        // Anthropic 思考需 budget_tokens >= 1024 且开启时不允许 temperature=0/1
-        if (enableThinking && modelSupportsThinking(_config.model))
-          'thinking': {'type': 'enabled', 'budget_tokens': 2048},
-      },
-    };
-  }
-
-  /// 从两种协议的响应 JSON 中提取回复文本。
-  String _extractText(dynamic json) {
-    if (json is! Map<String, dynamic>) return '';
-    // OpenAI: choices[0].message.content
-    final choices = json['choices'] as List<dynamic>?;
-    if (choices != null && choices.isNotEmpty) {
-      final msg = (choices.first as Map<String, dynamic>)['message'];
-      if (msg is Map<String, dynamic>) return msg['content'] as String? ?? '';
-    }
-    // Anthropic: content[].text
-    final content = json['content'] as List<dynamic>?;
-    if (content != null && content.isNotEmpty) {
-      final buf = StringBuffer();
-      for (final part in content) {
-        if (part is Map<String, dynamic> && part['type'] == 'text') {
-          buf.write(part['text'] as String? ?? '');
-        }
+    final request = AiRequest(
+      model: _config.model,
+      systemPrompt: systemPrompt,
+      messages: messages,
+      stream: false,
+      temperature: _config.temperature,
+      maxTokens: _config.maxTokens,
+      topP: _config.topP,
+      thinkingLevel: thinkingLevel,
+    );
+    AiTurnResult? result;
+    await for (final ev in adapter.run(request)) {
+      if (ev is AiTextDeltaEvent && onDelta != null && ev.text.isNotEmpty) {
+        onDelta(ev.text);
       }
-      return buf.toString();
+      if (ev is AiTurnDoneEvent) result = ev.result;
     }
-    return '';
+    return result?.text ?? '';
   }
 
   /// 连通性测试：发一句极短的探测消息，正常返回即通过。
@@ -379,6 +282,11 @@ class AiClient {
       userMessage: 'ping',
     );
   }
+
+  /// 关闭本客户端持有的 http 连接。
+  void dispose() {
+    if (_ownsHttp) _http?.close();
+  }
 }
 
 /// AiClient provider（跟随当前 AI 配置变化）。
@@ -388,7 +296,9 @@ final aiClientProvider = Provider<AiClient?>((ref) {
   if (config == null || config.apiKey.isEmpty || config.model.isEmpty) {
     return null;
   }
-  return AiClient(config);
+  final client = AiClient(config);
+  ref.onDispose(client.dispose);
+  return client;
 });
 
 /// 默认系统提示词：角色 / 技能 / 隐私规矩。
@@ -414,6 +324,6 @@ const String _systemPromptText = '''
 
 ## 限制
 - 若系统提示词末尾附有「本机统计摘要」，表示用户已授权你读取该聚合数据，请直接基于摘要回答，无需用户复述数字；摘要未涵盖的部分（如单笔账单备注、具体消费明细）明确说不知道，不要索要更多明细。
-- 若没有附带统计摘要，说明用户在「数据范围设置」中关闭了数据授权：不要主动要求提供数据，也不要索要更多明细，直接进行纯聊天。
+- 若没有附带统计摘要，说明用户在「数据范围设置」中关闭了数据授权或当前走工具查询模式：不要主动要求提供数据，也不要索要更多明细；有工具时用工具查询，没有工具时直接进行纯聊天。
 - 涉及投资建议时保持保守，强调「不构成投资建议」。
 ''';

@@ -88,8 +88,9 @@ class _AiScopePreviewPageState extends ConsumerState<AiScopePreviewPage>
                     const SizedBox(width: XpSpacing.s),
                     Expanded(
                       child: Text(
-                        '以下即按当前「数据范围设置」生成、随你的提问一起发给 '
-                        'AI 的统计摘要（按临时规则生成，尚未保存，仅供预览知情）。',
+                        '以下即按当前「数据范围设置」生成的聚合统计摘要，仅在'
+                        '模型不支持工具调用、回退为摘要注入时才会发送给 AI'
+                        '（按临时规则生成，尚未保存，仅供预览知情）。',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

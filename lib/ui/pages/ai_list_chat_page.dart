@@ -4,20 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/bill_list_repository.dart';
+import '../../domain/ai/ai_agent.dart';
 import '../../domain/ai/ai_analysis_context.dart';
+import '../../domain/ai/ai_capability.dart';
 import '../../domain/ai/ai_config.dart';
+import '../../domain/ai/ai_http.dart';
 import '../../domain/ai/ai_service.dart';
+import '../../domain/ai/ai_types.dart';
 import '../../state/providers.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
+import '../widgets/ai_chat_bubble.dart';
+import '../widgets/ai_thinking_control.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
+import '../widgets/xp_text_field.dart';
+import 'ai_history_page.dart';
 
 /// 消费清单 AI 分析：把整份清单（逐笔 + 清单内分类）交给 AI。
 ///
 /// 进入即代表用户同意发送整份清单，因此没有额外范围设置；
-/// 会话历史独立于统计助手。
+/// 会话历史独立于统计助手。聊天走流式输出（不支持流式的模型自动回退
+/// 非流式），条目仍整份注入 prompt，不启用工具系统。
 class AiListChatPage extends ConsumerStatefulWidget {
   const AiListChatPage({
     super.key,
@@ -42,15 +50,23 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
   String? _convId;
   bool _sending = false;
 
-  /// 思考模式（默认关闭；仅疑似支持的模型显示开关）。
-  bool _thinking = false;
+  String _liveText = '';
+  List<AiToolTrace> _liveTraces = [];
+  AiClient? _activeClient;
+  bool _cancelled = false;
+  int _lastScrollAt = 0;
 
-  bool get _modelSupportsThinking {
-    final model = ref.watch(
-      aiConfigProvider.select((s) => s.current?.model ?? ''),
-    );
-    return AiClient.modelSupportsThinking(model);
+  /// 是否显示思考模式开关：以能力检测结果为准（已验证/可能支持）。
+  bool get _supportsThinking {
+    final config = ref.watch(aiConfigProvider).current;
+    ref.watch(aiCapabilitiesProvider);
+    if (config == null) return false;
+    final st = ref
+        .read(aiCapabilitiesProvider.notifier)
+        .stateOf(config, AiCapability.reasoning);
+    return st == AiCapabilityState.verified || st == AiCapabilityState.likely;
   }
+
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
 
@@ -112,6 +128,8 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
 
   @override
   void dispose() {
+    _cancelled = true;
+    _activeClient?.dispose();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -144,60 +162,32 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
     if (mounted) setState(() => _convId = conv.id);
   }
 
-  /// 历史对话：切回之前的分析，或开新的。
+  /// 历史对话：跳转到聊天历史页选择，或返回后同步被删除的当前会话。
   Future<void> _showHistory() async {
-    final conversations = ref.read(aiListChatProvider);
-    await showXpSheet<void>(
-      context: context,
-      heightFactor: 0.6,
-      builder: (sheetCtx) => ListView(
-        padding: const EdgeInsets.fromLTRB(
-          XpSpacing.l,
-          XpSpacing.m,
-          XpSpacing.l,
-          XpSpacing.l,
+    final picked = await Navigator.of(context).push<String>(
+      XpRoute(
+        builder: (_) => AiHistoryPage(
+          scope: AiHistoryScope.list,
+          currentId: _convId,
         ),
-        children: [
-          Text(
-            '历史分析',
-            style: Theme.of(
-              sheetCtx,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: XpSpacing.m),
-          if (conversations.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(XpSpacing.l),
-              child: Text(
-                '还没有历史对话',
-                style: Theme.of(sheetCtx).textTheme.bodySmall,
-              ),
-            )
-          else
-            for (final c in conversations)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const AppIcon(icon: Icons.chat_bubble_outline),
-                title: Text(
-                  c.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text('${c.messages.length} 条消息'),
-                trailing: c.id == _convId
-                    ? Icon(
-                        Icons.check,
-                        color: Theme.of(sheetCtx).colorScheme.primary,
-                      )
-                    : null,
-                onTap: () {
-                  setState(() => _convId = c.id);
-                  Navigator.of(sheetCtx).pop();
-                },
-              ),
-        ],
       ),
     );
+    if (!mounted) return;
+    final list = ref.read(aiListChatProvider);
+    if (picked != null && list.any((c) => c.id == picked)) {
+      setState(() => _convId = picked);
+      return;
+    }
+    if (_convId == null || !list.any((c) => c.id == _convId)) {
+      if (list.isNotEmpty) {
+        setState(() => _convId = list.first.id);
+      } else {
+        final conv = await ref
+            .read(aiListChatProvider.notifier)
+            .createConversation();
+        if (mounted) setState(() => _convId = conv.id);
+      }
+    }
   }
 
   String _systemPrompt() {
@@ -218,6 +208,50 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
         '```json\n${_data.json}\n```';
   }
 
+  List<AiWireMessage> _historyWire(List<AiMessage> messages) => [
+    for (final m in messages)
+      if (m.error == null && m.content.trim().isNotEmpty)
+        m.role == 'assistant'
+            ? AiWireMessage.assistant(m.content)
+            : AiWireMessage.user(m.content),
+  ];
+
+  Future<AiAgentOutcome> _runListAgent({
+    required AiClient client,
+    required AiConfig config,
+    required String text,
+    required List<AiWireMessage> history,
+    required AiThinkingLevel thinkingLevel,
+    bool forceNonStream = false,
+  }) async {
+    final streamCap = ref
+        .read(aiCapabilitiesProvider.notifier)
+        .stateOf(config, AiCapability.streaming);
+    final stream =
+        !forceNonStream && streamCap != AiCapabilityState.unsupported;
+    final runner = AiAgentRunner(adapter: client.adapter, config: config);
+    return runner.run(
+      systemPrompt: _systemPrompt(),
+      history: history,
+      userText: text,
+      thinkingLevel: thinkingLevel,
+      stream: stream,
+      onText: (d) {
+        if (!mounted) return;
+        setState(() => _liveText += d);
+        _maybeScrollToBottom();
+      },
+      onThinking: (d) {
+        // 思考内容不直接展示。
+      },
+      onTraces: (t) {
+        if (!mounted) return;
+        setState(() => _liveTraces = List.of(t));
+      },
+      isCancelled: () => _cancelled,
+    );
+  }
+
   Future<void> _send() async {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty || _sending) return;
@@ -225,66 +259,146 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
       showXpSnack(context, '上传失败', error: true);
       return;
     }
-    final client = ref.read(aiClientProvider);
+    final state = ref.read(aiConfigProvider);
+    final config = state.current;
     final conv = _current(ref.read(aiListChatProvider));
-    if (client == null || conv == null) return;
+    if (config == null || conv == null || !state.isConfigured) return;
+    final thinkingLevel = config.thinkingLevel;
 
-    _inputCtrl.clear();
-    setState(() => _sending = true);
+    final history = _historyWire(conv.messages);
     final chat = ref.read(aiListChatProvider.notifier);
-    await chat.appendMessage(conv.id, AiMessage(role: 'user', content: text));
+    final client = AiClient(
+      config,
+      sessionId: openCodeSessionIdForConversation('list:${conv.id}'),
+    );
+    _activeClient = client;
+    _inputCtrl.clear();
+    setState(() {
+      _sending = true;
+      _cancelled = false;
+      _liveText = '';
+      _liveTraces = [];
+    });
     await chat.appendMessage(
       conv.id,
-      const AiMessage(role: 'assistant', content: ''),
+      AiMessage(role: 'user', content: text),
     );
     _scrollToBottom();
 
     try {
-      final now = _current(ref.read(aiListChatProvider));
-      if (now == null) {
-        if (mounted) setState(() => _sending = false);
-        return;
-      }
-      final history = now.messages.sublist(0, now.messages.length - 1);
-      final reply = await client.chat(
-        systemPrompt: _systemPrompt(),
+      var outcome = await _runListAgent(
+        client: client,
+        config: config,
+        text: text,
         history: history,
-        userMessage: text,
-        enableThinking: _thinking,
+        thinkingLevel: thinkingLevel,
       );
-      if (reply.trim().isEmpty) {
-        await chat.replaceLast(
+      if (outcome.error != null &&
+          outcome.error!.isUnsupportedFeature &&
+          outcome.text.trim().isEmpty &&
+          outcome.traces.isEmpty) {
+        _resetLive();
+        outcome = await _runListAgent(
+          client: client,
+          config: config,
+          text: text,
+          history: history,
+          thinkingLevel: thinkingLevel,
+          forceNonStream: true,
+        );
+      }
+      if (!mounted) return;
+      if (outcome.cancelled) {
+        if (outcome.text.trim().isNotEmpty) {
+          await chat.appendMessage(
+            conv.id,
+            AiMessage(
+              role: 'assistant',
+              content: outcome.text,
+              traces: outcome.traces,
+            ),
+          );
+        }
+      } else if (outcome.error != null && outcome.text.trim().isEmpty) {
+        await chat.appendMessage(
           conv.id,
-          const AiMessage(
+          AiMessage(
             role: 'assistant',
-            content: '（未收到回复内容：模型可能把输出 tokens 用在了思考上。）',
-            error: 'empty_reply',
+            content: '请求失败：${outcome.error!.message}',
+            error: outcome.error.toString(),
           ),
         );
       } else {
-        await chat.replaceLast(
+        final content = outcome.text.trim();
+        await chat.appendMessage(
           conv.id,
-          AiMessage(role: 'assistant', content: reply),
+          AiMessage(
+            role: 'assistant',
+            content: content.isEmpty
+                ? '（未收到回复内容：模型可能把输出 tokens 用在了思考上。）'
+                : content,
+            error: content.isEmpty ? 'empty_reply' : null,
+            traces: outcome.traces,
+          ),
         );
       }
     } catch (e) {
-      await chat.replaceLast(
-        conv.id,
-        AiMessage(
-          role: 'assistant',
-          content: '请求失败：${e.toString().replaceFirst('Exception: ', '')}',
-          error: e.toString(),
-        ),
-      );
+      if (mounted) {
+        await chat.appendMessage(
+          conv.id,
+          AiMessage(
+            role: 'assistant',
+            content: '请求失败：$e',
+            error: e.toString(),
+          ),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      _activeClient = null;
+      client.dispose();
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _liveText = '';
+          _liveTraces = [];
+        });
+      } else {
+        _liveText = '';
+        _liveTraces = [];
+      }
       _scrollToBottom();
     }
   }
 
+  void _stop() {
+    if (!_sending) return;
+    _cancelled = true;
+    _activeClient?.dispose();
+  }
+
+  void _resetLive() {
+    if (mounted) {
+      setState(() {
+        _liveText = '';
+        _liveTraces = [];
+      });
+    } else {
+      _liveText = '';
+      _liveTraces = [];
+    }
+    _lastScrollAt = 0;
+  }
+
+  void _maybeScrollToBottom() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastScrollAt < 120) return;
+    _lastScrollAt = now;
+    _scrollToBottom();
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollCtrl.hasClients) return;
+      if (!mounted || !_scrollCtrl.hasClients) return;
       _scrollCtrl.animateTo(
         _scrollCtrl.position.maxScrollExtent,
         duration: const Duration(milliseconds: 200),
@@ -297,6 +411,7 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final currentConfig = ref.watch(aiConfigProvider).current;
     final conv = _current(ref.watch(aiListChatProvider));
     final messages = conv?.messages ?? const <AiMessage>[];
 
@@ -304,22 +419,12 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
       appBar: AppBar(
         title: const Text('AI 分析清单'),
         actions: [
-          if (_modelSupportsThinking)
-            IconButton(
-              tooltip: _thinking ? '思考模式：开（点击关闭）' : '思考模式：关（点击开启）',
-              icon: Icon(
-                _thinking ? Icons.psychology : Icons.psychology_outlined,
-                size: 22,
-                color: _thinking
-                    ? scheme.primary
-                    : scheme.onSurfaceVariant,
-              ),
-              onPressed: () => setState(() => _thinking = !_thinking),
-            ),
+          if (_supportsThinking && currentConfig != null)
+            AiThinkingControl(configId: currentConfig.id),
           IconButton(
             tooltip: '历史分析',
             icon: const AppIcon(icon: Icons.history, size: 22),
-            onPressed: _showHistory,
+            onPressed: _sending ? null : _showHistory,
           ),
           IconButton(
             tooltip: '新建对话',
@@ -349,7 +454,7 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
             ),
           ),
           Expanded(
-            child: messages.isEmpty
+            child: messages.isEmpty && !_sending
                 ? _EmptyHint(
                     suggestions: _suggestions,
                     onPick: (s) {
@@ -362,35 +467,24 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
                 : ListView.builder(
                     controller: _scrollCtrl,
                     padding: const EdgeInsets.all(XpSpacing.l),
-                    itemCount: messages.length,
-                    itemBuilder: (context, i) =>
-                        _Bubble(message: messages[i]),
+                    itemCount: messages.length + (_sending ? 1 : 0),
+                    itemBuilder: (context, i) {
+                      if (i >= messages.length) {
+                        return _LiveListAssistant(
+                          text: _liveText,
+                          traces: _liveTraces,
+                        );
+                      }
+                      final m = messages[i];
+                      return AiChatBubble(
+                        role: m.role,
+                        content: m.content,
+                        error: m.error,
+                        traces: m.traces,
+                      );
+                    },
                   ),
           ),
-          if (_sending)
-            Padding(
-              padding: const EdgeInsets.only(bottom: XpSpacing.s),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: XpSpacing.s),
-                  Text(
-                    'AI 正在阅读这份清单…',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           SafeArea(
             top: false,
             child: Padding(
@@ -404,39 +498,99 @@ class _AiListChatPageState extends ConsumerState<AiListChatPage>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: XpTextField(
                       controller: _inputCtrl,
                       minLines: 1,
                       maxLines: 4,
+                      hintText: '问问这次花了多少…',
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: '问问这次花了多少…',
-                        filled: true,
-                        fillColor: scheme.surfaceContainerHighest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(XpRadius.pill),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: XpSpacing.l,
-                          vertical: XpSpacing.s,
-                        ),
-                      ),
+                      borderRadius: XpRadius.pill,
                     ),
                   ),
                   const SizedBox(width: XpSpacing.s),
-                  IconButton.filled(
-                    onPressed: _sending ? null : _send,
-                    tooltip: '发送',
-                    icon: const Icon(Icons.arrow_upward, size: 20),
-                  ),
+                  if (_sending)
+                    IconButton.filled(
+                      onPressed: _stop,
+                      tooltip: '停止生成',
+                      icon: const Icon(Icons.stop_rounded, size: 20),
+                    )
+                  else
+                    IconButton.filled(
+                      onPressed: _send,
+                      tooltip: '发送',
+                      icon: const Icon(Icons.arrow_upward, size: 20),
+                    ),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LiveListAssistant extends StatelessWidget {
+  const _LiveListAssistant({required this.text, required this.traces});
+
+  final String text;
+  final List<AiToolTrace> traces;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (text.isEmpty && traces.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: XpSpacing.s),
+          padding: const EdgeInsets.symmetric(
+            horizontal: XpSpacing.m,
+            vertical: XpSpacing.s,
+          ),
+          decoration: ShapeDecoration(
+            color: scheme.surfaceContainerHighest,
+            shape: XpShape.smooth(
+              borderRadius: BorderRadius.circular(XpRadius.m),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: XpSpacing.s),
+              Text(
+                'AI 正在阅读这份清单…',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (text.isNotEmpty) AiChatBubble(role: 'assistant', content: text),
+        if (traces.isNotEmpty)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.86,
+            ),
+            child: AiTraceList(traces: traces),
+          ),
+      ],
     );
   }
 }
@@ -490,58 +644,6 @@ class _EmptyHint extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message});
-
-  final AiMessage message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isUser = message.role == 'user';
-    final isError = message.error != null;
-    final bg = isUser
-        ? scheme.primary
-        : (isError ? scheme.errorContainer : scheme.surfaceContainerHighest);
-    final fg = isUser
-        ? scheme.onPrimary
-        : (isError ? scheme.onErrorContainer : scheme.onSurface);
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: XpSpacing.s),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: XpSpacing.m,
-          vertical: XpSpacing.s,
-        ),
-        decoration: ShapeDecoration(
-          color: bg,
-          shape: XpShape.smooth(
-            borderRadius: BorderRadius.circular(XpRadius.m),
-          ),
-        ),
-        child: message.content.isEmpty
-            ? const SizedBox(
-                width: 28,
-                height: 14,
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : SelectableText(
-                message.content,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: fg,
-                  height: 1.55,
-                ),
-              ),
-      ),
     );
   }
 }

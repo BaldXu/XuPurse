@@ -1,31 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/ai/ai_analysis_context.dart';
 import '../../domain/ai/ai_scope.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_mode_banner.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_list.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
-import 'ai_analysis_preview_page.dart';
 import 'ai_analysis_privacy_page.dart';
 import 'ai_scope_help_page.dart';
 import 'ai_scope_preview_page.dart';
 
-/// AI 数据范围设置页：控制聊天时发送给 AI 的本机数据。
+/// AI 数据范围设置页：设置 AI 查询账本数据的授权范围。
 ///
 /// 两种模式二选一：
-/// - 标准（默认）：只发聚合统计摘要，低隐私；
-/// - 详细：发逐笔明细 JSON，隐私等级高，首次切换需确认须知。
+/// - 标准（默认）：只允许聚合统计，低隐私；
+/// - 详细：允许在时间范围内读取逐笔明细，隐私等级高，首次切换需确认须知。
 ///
-/// 页面内所有修改先落在本地草稿 [_draft]，点「确认并生效」经确认弹窗后
-/// 才写入 [aiScopeProvider]（全局生效）。
+/// 模型支持工具调用时，AI 按问题在此范围内自行查询；不支持时回退为
+/// 摘要/明细注入。页面内所有修改先落在本地草稿 [_draft]，点「确认并生效」
+/// 经确认弹窗后才写入 [aiScopeProvider]（全局生效）。
 class AiScopePage extends ConsumerStatefulWidget {
   const AiScopePage({super.key});
 
@@ -40,45 +38,13 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
   /// 用户确认「不保存离开」后置位，放行本次 pop（避免 PopScope 二次拦截）。
   bool _leaveConfirmed = false;
 
-  /// 详细模式的体积统计（草稿范围实时计算）。
-  AiAnalysisData? _volume;
-  bool _volumeLoading = false;
-  int _volumeRequestId = 0;
-
   @override
   void initState() {
     super.initState();
     _draft = ref.read(aiScopeProvider);
-    if (_draft.isDetail) _loadVolume();
-  }
-
-  Future<void> _loadVolume() async {
-    if (!_draft.isDetail) return;
-    final id = ++_volumeRequestId;
-    setState(() => _volumeLoading = true);
-    try {
-      final (start, end) = _draft.resolveDetailRange(DateTime.now());
-      final data = await AiAnalysisContext(ref).build(
-        start: start,
-        end: end,
-        includeNotes: _draft.detailIncludeNotes,
-      );
-      if (!mounted || id != _volumeRequestId) return;
-      setState(() {
-        _volume = data;
-        _volumeLoading = false;
-      });
-    } catch (_) {
-      if (!mounted || id != _volumeRequestId) return;
-      setState(() => _volumeLoading = false);
-    }
   }
 
   Future<void> _confirmSave() async {
-    if (_draft.isDetail && _volumeLoading) {
-      showXpSnack(context, '正在统计范围内账单，请稍候再保存');
-      return;
-    }
     final ok = await confirmXpDialog(
       context,
       title: '保存设置',
@@ -104,7 +70,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
     if (!ok || !mounted) return;
     setState(() {
       _draft = AiScope.defaultScope;
-      _volume = null;
     });
     showXpSnack(context, '已恢复默认设置，点击「确认并生效」后生效');
   }
@@ -121,16 +86,9 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
     ).push(XpRoute(builder: (_) => const AiAnalysisPrivacyPage()));
   }
 
-  /// 预览：按当前草稿（临时规则，未保存）生成内容。
+  /// 预览回退摘要：模型不支持自动查询、改用摘要注入时需要发送的内容。
   void _openPreview() {
-    if (_draft.isDetail) {
-      final data = _volume;
-      if (data == null || data.estimated) return;
-      Navigator.of(
-        context,
-      ).push(XpRoute(builder: (_) => AiAnalysisPreviewPage(data: data)));
-      return;
-    }
+    if (_draft.isDetail) return;
     Navigator.of(
       context,
     ).push(XpRoute(builder: (_) => AiScopePreviewPage(scope: _draft)));
@@ -141,7 +99,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
     if (next == AiDataMode.detail && !_draft.detailPrivacyAcked) {
       final ok = await confirmXpDialog(
         context,
-        title: '详细模式会把每一笔账单发给 AI',
+        title: '详细模式允许 AI 读取每一笔账单',
         content:
             '· 包括时间、金额、分类、账户\n'
             '· 备注默认不发送\n'
@@ -160,7 +118,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
     } else {
       setState(() => _draft = _draft.copyWith(mode: next));
     }
-    if (next == AiDataMode.detail) await _loadVolume();
   }
 
   Future<void> _pickDetailRange() async {
@@ -194,34 +151,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
         ).millisecondsSinceEpoch,
       );
     });
-    await _loadVolume();
-  }
-
-  /// 详细模式超限时向后收缩到能装下的最长区间。
-  Future<void> _shrinkRange() async {
-    final data = _volume;
-    if (data == null) return;
-    final start = await AiAnalysisContext(
-      ref,
-    ).suggestStart(data.start, data.end);
-    if (!mounted) return;
-    if (start == null) {
-      showXpSnack(context, '没有找到足够小的可用区间，请手动选择更短的范围', error: true);
-      return;
-    }
-    final endDay = DateTime.fromMillisecondsSinceEpoch(data.end - 1);
-    setState(() {
-      _draft = _draft.copyWith(
-        detailRange: AiAnalysisRange.custom,
-        detailCustomStart: start,
-        detailCustomEnd: DateTime(
-          endDay.year,
-          endDay.month,
-          endDay.day,
-        ).millisecondsSinceEpoch,
-      );
-    });
-    await _loadVolume();
   }
 
   /// 草稿与已保存范围不一致（存在未保存修改）。
@@ -304,8 +233,8 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
             Center(
               child: Text(
                 _draft.isDetail
-                    ? '详细模式：把范围内每一笔账单发给 AI'
-                    : '标准模式：只发聚合统计摘要，不含单笔明细',
+                    ? '详细模式：允许 AI 在范围内读取逐笔账单'
+                    : '标准模式：只允许聚合统计，不含逐笔明细',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -325,16 +254,16 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
   // ───────────────────────── 详细模式 ─────────────────────────
 
   List<Widget> _buildDetailSections(ThemeData theme, ColorScheme scheme) {
-    final data = _volume;
+    final (rangeStart, rangeEnd) = _draft.resolveDetailRange(DateTime.now());
     return [
       AiModeBanner(
         modeLabel: '详细',
         warning: true,
-        description: '每一笔账单都会发给 AI，点击查看数据边界与脱敏规则',
+        description: '允许 AI 按需读取授权范围内的逐笔账单，点击查看数据边界与脱敏规则',
         onTap: _openPrivacy,
       ),
       const SizedBox(height: XpSpacing.m),
-      _sectionLabel('数据范围'),
+      _sectionLabel('时间范围'),
       const SizedBox(height: XpSpacing.s),
       XpCard(
         padding: const EdgeInsets.all(XpSpacing.l),
@@ -356,7 +285,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
                         setState(
                           () => _draft = _draft.copyWith(detailRange: r),
                         );
-                        _loadVolume();
                       }
                     },
                   ),
@@ -364,75 +292,28 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
             ),
             const SizedBox(height: XpSpacing.m),
             Text(
-              data == null
-                  ? '统计中…'
-                  : '${_formatDate(data.start)} ~ ${_formatDate(data.end - 1)}',
+              '${_formatDate(rangeStart)} ~ ${_formatDate(rangeEnd - 1)}',
               style: theme.textTheme.bodyMedium,
             ),
-            const SizedBox(height: XpSpacing.xs),
-            if (_volumeLoading)
-              Text(
-                '正在统计…',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              )
-            else if (data != null)
-              _VolumeLine(data: data),
           ],
         ),
       ),
       const SizedBox(height: XpSpacing.m),
-      _sectionLabel('发送内容'),
+      _sectionLabel('可读取内容'),
       const SizedBox(height: XpSpacing.s),
       XpCard(
         padding: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
           value: _draft.detailIncludeNotes,
-          onChanged: (v) {
-            setState(
-              () => _draft = _draft.copyWith(detailIncludeNotes: v),
-            );
-            _loadVolume();
-          },
-          secondary: const AppIcon(icon: Icons.notes_outlined),
-          title: const Text('附带备注'),
-          subtitle: const Text('备注会先做本地脱敏（手机号/卡号/邮箱 → ***）'),
-        ),
-      ),
-      const SizedBox(height: XpSpacing.m),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: AppIcon(icon: Icons.data_object, color: scheme.primary),
-          title: const Text('预览将发送的 JSON'),
-          subtitle: Text(
-            data == null || data.estimated
-                ? '当前范围过大，无法预览'
-                : '共 ${data.count} 条记录',
+          onChanged: (v) => setState(
+            () => _draft = _draft.copyWith(detailIncludeNotes: v),
           ),
-          trailing: const Icon(Icons.chevron_right),
-          enabled: data != null && !data.estimated,
-          onTap: _openPreview,
+          secondary: const AppIcon(icon: Icons.notes_outlined),
+          title: const Text('允许读取备注'),
+          subtitle: const Text('开启后 AI 可读取备注，发送前会做本地脱敏（手机号/卡号/邮箱 → ***）'),
         ),
       ),
-      if (data != null && data.largeRange) ...[
-        const SizedBox(height: XpSpacing.m),
-        _LargeRangeCard(
-          data: data,
-          onShrink: _shrinkRange,
-          onThisMonth: () {
-            setState(
-              () => _draft = _draft.copyWith(
-                detailRange: AiAnalysisRange.thisMonth,
-              ),
-            );
-            _loadVolume();
-          },
-        ),
-      ],
     ];
   }
 
@@ -482,7 +363,7 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
       ),
       const SizedBox(height: XpSpacing.s),
 
-      // 预览入口
+      // 回退摘要预览入口（仅不支持工具的模型会用到）
       XpCard(
         padding: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -491,8 +372,8 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
             icon: Icons.visibility_outlined,
             color: scheme.primary,
           ),
-          title: const Text('预览统计摘要文本'),
-          subtitle: const Text('查看当前设置下 AI 会看到的摘要内容'),
+          title: const Text('预览回退摘要'),
+          subtitle: const Text('模型不支持自动查询、改用摘要注入时发送的内容'),
           trailing: const Icon(Icons.chevron_right),
           onTap: _openPreview,
         ),
@@ -680,101 +561,6 @@ class _AiScopePageState extends ConsumerState<AiScopePage>
   );
 }
 
-/// 体量一行：条数 / 字节 / token 估算（黄红两档）。
-class _VolumeLine extends StatelessWidget {
-  const _VolumeLine({required this.data});
-
-  final AiAnalysisData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = data.overLimit
-        ? scheme.error
-        : (data.warn ? XpSemanticColors.warning : scheme.onSurfaceVariant);
-    return Text(
-      '${data.count} 笔 · ${_fmtBytes(data.bytes)} · ≈${_fmtTokens(data)} tokens'
-      '${data.estimated ? '（估算）' : ''}',
-      style: theme.textTheme.bodySmall?.copyWith(color: color),
-    );
-  }
-}
-
-/// 范围较大提示卡：只提醒，不阻止保存与发送；
-/// 不同 AI 模型体积限制不同，仍可能上传失败，失败后可再缩小范围。
-class _LargeRangeCard extends StatelessWidget {
-  const _LargeRangeCard({
-    required this.data,
-    required this.onShrink,
-    required this.onThisMonth,
-  });
-
-  final AiAnalysisData data;
-  final VoidCallback onShrink;
-  final VoidCallback onThisMonth;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return XpCard(
-      padding: const EdgeInsets.all(XpSpacing.l),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                size: 18,
-                color: XpSemanticColors.warning,
-              ),
-              const SizedBox(width: XpSpacing.xs),
-              Text(
-                '范围较大',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: XpSemanticColors.warning,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: XpSpacing.xs),
-          Text(
-            '当前 ${data.count} 笔 · ${_fmtBytes(data.bytes)}。'
-            '不同 AI 模型对单次上传大小的限制不同，范围较大时可能出现上传失败。'
-            '可以继续保存并尝试上传，失败后再缩小范围即可。',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: XpSpacing.m),
-          Row(
-            children: [
-              Expanded(
-                child: XpButton(
-                  onPressed: onShrink,
-                  expand: true,
-                  child: const Text('自动缩小'),
-                ),
-              ),
-              const SizedBox(width: XpSpacing.s),
-              Expanded(
-                child: XpButton(
-                  onPressed: onThisMonth,
-                  expand: true,
-                  child: const Text('改用本月'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 标题栏右上角圆形操作按钮：固定白色圆形背景 + 主题色图标。
 class _RoundAction extends StatelessWidget {
   const _RoundAction({
@@ -830,18 +616,12 @@ class _WarningBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
         XpSpacing.l,
         0,
         XpSpacing.l,
         XpSpacing.m,
-      ),
-      padding: const EdgeInsets.all(XpSpacing.m),
-      decoration: BoxDecoration(
-        color: XpSemanticColors.warning.withValues(alpha: 0.12),
-        borderRadius: XpRadius.card,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -852,7 +632,7 @@ class _WarningBanner extends StatelessWidget {
             child: Text(
               text,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: XpSemanticColors.warning,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -865,16 +645,4 @@ class _WarningBanner extends StatelessWidget {
 String _formatDate(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   return '${d.year}/${d.month}/${d.day}';
-}
-
-String _fmtBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  final kb = bytes / 1024;
-  return '${kb.toStringAsFixed(kb >= 10 ? 0 : 1)} KB';
-}
-
-String _fmtTokens(AiAnalysisData data) {
-  final t = data.tokens;
-  if (t < 1000) return '$t';
-  return '${(t / 1000).toStringAsFixed(1)}k';
 }

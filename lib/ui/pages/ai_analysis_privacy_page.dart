@@ -30,8 +30,9 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
         ),
         children: [
           Text(
-            'AI 分析和统计页的 AI 助手不是一回事：那边发的是汇总数字，'
-            '这边发的是每一笔账单。请先看完下面的说明再使用。',
+            '详细模式允许 AI 在授权范围内读取逐笔账单：模型支持工具调用时，'
+            '统计助手会按需调用只读工具查询（同样受这里的范围与开关约束）；'
+            '不支持时仍整包注入逐笔明细。请先看完下面的说明再使用。',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -45,6 +46,8 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
               '分类（一级/叶子）与账户名称',
               '备注 —— 默认关闭，开启后先做本地脱敏',
               '所选时间范围内的全部账单条数',
+              '工具调用（模型支持时）：按需查询到的账单/统计/预算/资产/基础资料结果，'
+                  '受「数据范围设置」约束',
             ],
           ),
           _Section(
@@ -53,7 +56,7 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
             lines: const [
               '账单 ID、创建时间、修改时间',
               '记账时的地理位置、图片',
-              '账户余额与资产总值',
+              '账户余额与资产总值（除非你已开启资产授权且模型调用资产工具）',
               '其他账本的数据',
             ],
           ),
@@ -73,7 +76,8 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
             lines: const [
               '备注中的手机号、身份证、银行卡、邮箱、6 位以上数字会替换为 ***',
               '超过 60 字的备注会被截断',
-              '明细只用于当次对话，不写入本地对话记录',
+              '完整明细数据不会写入对话历史；工具调用的参数与结果预览会随该条回复'
+                  '保存在本地会话中（供你展开查看），但不会在后续请求里重发给模型',
               '范围较大时仅作提示，是否上传成功取决于所用 AI 模型的限制',
             ],
           ),
@@ -83,6 +87,7 @@ class _AiAnalysisPrivacyPageState extends State<AiAnalysisPrivacyPage>
             lines: const [
               '时间范围越小，暴露的信息越少（默认本月）',
               '备注默认不发送，需要时再开',
+              '工具查询严格受「数据范围设置」的时间范围与开关约束，越界会被拒绝',
               '随时可以在「AI 设置」里删除该接口配置',
             ],
           ),
