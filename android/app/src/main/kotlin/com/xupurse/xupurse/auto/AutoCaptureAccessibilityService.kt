@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
@@ -16,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.xupurse.xupurse.MainActivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -126,11 +128,21 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         @Volatile
         private var enabledCache: Boolean = false
 
+        /** 手动识别开关缓存（状态栏常驻入口 + 手动截图，独立于自动监测）。 */
+        @Volatile
+        private var screenCaptureEnabledCache: Boolean = false
+
+        /** 截图是否走 AI 识别（由 Dart 算好「开关 + AI 可用 + 图片能力已验证」后下发）。 */
+        @Volatile
+        private var screenCaptureAiCache: Boolean = false
+
         private var instance: AutoCaptureAccessibilityService? = null
 
         /** 配置变更后由 MethodChannel 调用，立即生效（无需重启服务）。 */
         fun refreshConfig(context: Context) {
             enabledCache = AutoCaptureStore.isEnabled(context)
+            screenCaptureEnabledCache = AutoCaptureStore.isScreenCaptureEnabled(context)
+            screenCaptureAiCache = AutoCaptureStore.isScreenCaptureAiEnabled(context)
             instance?.applyMonitorPackages()
             instance?.reloadTemplateAnchors()
         }
@@ -141,6 +153,14 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
          * 调用方是广播接收器，这里只做「取服务实例 + 延时调度」，不阻塞广播。
          */
         fun requestScreenCapture(context: Context) {
+            if (!AutoCaptureStore.isScreenCaptureEnabled(context)) {
+                AutoCaptureStore.noteRejected(
+                    context,
+                    "screen_capture_disabled",
+                    System.currentTimeMillis(),
+                )
+                return
+            }
             val service = instance
             if (service == null) {
                 AutoCaptureStore.noteRejected(
@@ -148,6 +168,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                     "service_not_connected",
                     System.currentTimeMillis(),
                 )
+                AutoCaptureTriggerService.updateText(context, "无障碍服务未连接，回 App 重新开启")
                 return
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -156,6 +177,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                     "screenshot_unsupported",
                     System.currentTimeMillis(),
                 )
+                AutoCaptureStore.noteScreenCaptureResult(context, "系统版本不支持截图（需 Android 11+）")
+                AutoCaptureTriggerService.updateText(context, "系统版本不支持截图（需 Android 11+）")
                 return
             }
             // 通知按钮点击**不一定会收起**状态栏（MIUI 尤其如此）：先看焦点是不是
@@ -268,6 +291,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         connected = true
         instance = this
         enabledCache = AutoCaptureStore.isEnabled(this)
+        screenCaptureEnabledCache = AutoCaptureStore.isScreenCaptureEnabled(this)
+        screenCaptureAiCache = AutoCaptureStore.isScreenCaptureAiEnabled(this)
         applyMonitorPackages()
         reloadTemplateAnchors()
     }
@@ -557,7 +582,19 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                     mainExecutor,
                     object : TakeScreenshotCallback {
                         override fun onSuccess(screenshot: ScreenshotResult) {
-                            handleScreenshot(pkg, screenshot, firedAt, manual = false)
+                            if (screenCaptureAiCache) {
+                                // AI 识别开启：自动兜底也走 AI（不唤起 App，
+                                // App 回前台后静默处理成待确认草稿）。
+                                handleScreenCaptureShot(
+                                    pkg,
+                                    screenshot,
+                                    firedAt,
+                                    mode = "auto",
+                                    launchApp = false,
+                                )
+                            } else {
+                                handleScreenshot(pkg, screenshot, firedAt, manual = false)
+                            }
                         }
 
                         override fun onFailure(errorCode: Int) {
@@ -585,8 +622,14 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
      * 拿不到目标应用就放弃并给一句通知反馈，不无限等。
      */
     private fun captureForTrigger(attempt: Int) {
-        if (!enabledCache) {
-            AutoCaptureStore.noteRejected(this, "disabled", System.currentTimeMillis())
+        // 截图记账独立开关：自动监听总开关关着不影响这里。
+        if (!screenCaptureEnabledCache) {
+            AutoCaptureStore.noteRejected(
+                this,
+                "screen_capture_disabled",
+                System.currentTimeMillis(),
+            )
+            AutoCaptureTriggerService.updateText(this, "截图记账已关闭")
             return
         }
         val pkg = currentForegroundPackage()
@@ -630,7 +673,19 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                     mainExecutor,
                     object : TakeScreenshotCallback {
                         override fun onSuccess(screenshot: ScreenshotResult) {
-                            handleScreenshot(targetPackage, screenshot, firedAt)
+                            if (screenCaptureAiCache) {
+                                // AI 识别开启：压缩存临时文件 → 唤起 App 走 AI 理解。
+                                handleScreenCaptureShot(
+                                    targetPackage,
+                                    screenshot,
+                                    firedAt,
+                                    mode = "manual",
+                                    launchApp = true,
+                                )
+                            } else {
+                                // 未开 AI 识别（或没配可用的 AI）：和以前一样走本机 OCR。
+                                handleScreenshot(targetPackage, screenshot, firedAt)
+                            }
                         }
 
                         override fun onFailure(errorCode: Int) {
@@ -638,6 +693,10 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                                 this@AutoCaptureAccessibilityService,
                                 "screenshot_failed_$errorCode",
                                 System.currentTimeMillis(),
+                            )
+                            AutoCaptureStore.noteScreenCaptureResult(
+                                this@AutoCaptureAccessibilityService,
+                                "截图失败（系统限制）",
                             )
                             AutoCaptureTriggerService.updateText(
                                 this@AutoCaptureAccessibilityService,
@@ -650,6 +709,131 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
                 AutoCaptureStore.noteRejected(this, "screenshot_failed", firedAt)
             }
         }, 120L)
+    }
+
+    // ---------- 识屏记账·AI 识图（外部截图 → 临时文件 → App 内 AI 理解） ----------
+
+    /**
+     * 截屏只做压缩 + 写 cacheDir 临时文件，不在原生跑 OCR。
+     *
+     * 识别（图片 → 交易明细草稿）由 Dart 侧统一 AI 记账理解引擎完成，
+     * 处理完成后临时文件立即删除。
+     *
+     * [mode]：manual = 用户点状态栏「识别」触发；auto = 自动监测读不到节点时兜底。
+     * [launchApp]：手动识别要唤起 App 走确认页；自动兜底不打断用户，等 App 回前台静默处理。
+     */
+    private fun handleScreenCaptureShot(
+        pkg: String,
+        screenshot: ScreenshotResult,
+        firedAt: Long,
+        mode: String,
+        launchApp: Boolean,
+    ) {
+        var bitmap: Bitmap? = null
+        try {
+            val buffer = screenshot.hardwareBuffer
+            try {
+                val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                hardware?.recycle()
+            } finally {
+                buffer.close()
+            }
+        } catch (_: Throwable) {
+            bitmap = null
+        }
+        val shot = bitmap
+        if (shot == null) {
+            AutoCaptureStore.noteRejected(this, "screenshot_decode_failed", firedAt)
+            AutoCaptureStore.noteScreenCaptureResult(this, "截图解析失败")
+            AutoCaptureTriggerService.updateText(this, "截图失败，请重试")
+            return
+        }
+        worker.execute {
+            try {
+                savePendingScreenShot(pkg, shot, firedAt, mode, launchApp)
+            } finally {
+                shot.recycle()
+            }
+        }
+    }
+
+    /** 最长边压到 1600 以内、JPEG 82 写入缓存目录，然后按 mode 决定是否唤起 App。 */
+    private fun savePendingScreenShot(
+        pkg: String,
+        bitmap: Bitmap,
+        firedAt: Long,
+        mode: String,
+        launchApp: Boolean,
+    ) {
+        try {
+            val maxDim = 1600
+            val longer = maxOf(bitmap.width, bitmap.height)
+            val scaled = if (longer > maxDim) {
+                val scale = maxDim.toFloat() / longer
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                bitmap
+            }
+            val out = java.io.ByteArrayOutputStream()
+            try {
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            } finally {
+                if (scaled !== bitmap) scaled.recycle()
+            }
+            val bytes = out.toByteArray()
+            val meta = JSONObject()
+                .put("package", pkg)
+                .put("appLabel", appLabel(pkg))
+                .put("capturedAt", firedAt)
+                .put("mode", mode)
+            val ok = bytes.isNotEmpty() &&
+                AutoCaptureStore.writePendingScreenShot(this, bytes, meta)
+            if (!ok) {
+                AutoCaptureStore.noteRejected(this, "screenshot_save_failed", firedAt)
+                AutoCaptureStore.noteScreenCaptureResult(this, "截图保存失败")
+                AutoCaptureTriggerService.updateText(this, "截图保存失败，请重试")
+                return
+            }
+            if (launchApp) {
+                AutoCaptureStore.noteScreenCaptureResult(this, "已截图，正在打开 App 识别")
+                AutoCaptureTriggerService.updateText(this, "已截图，正在打开 XuPurse…")
+                main.post { launchAppForScreenCapture() }
+            } else {
+                AutoCaptureStore.noteScreenCaptureResult(this, "自动监测已截图，待 App 内 AI 识别")
+            }
+        } catch (_: Throwable) {
+            AutoCaptureStore.noteRejected(this, "screenshot_save_failed", firedAt)
+            AutoCaptureStore.noteScreenCaptureResult(this, "截图保存失败")
+            AutoCaptureTriggerService.updateText(this, "截图保存失败，请重试")
+        }
+    }
+
+    /**
+     * 唤起 App 读取临时截图。
+     *
+     * 后台启动可能被系统限制（Android 10+）：静默失败即可，常驻通知卡片
+     * 本身可点开 App；App 回前台会再检查待处理截图。
+     */
+    private fun launchAppForScreenCapture() {
+        try {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                )
+                putExtra("xupurse_screen_capture", true)
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            // 交给通知点击兜底
+        }
     }
 
     /** 当前前台窗口所属包名；读不到返回 null。 */

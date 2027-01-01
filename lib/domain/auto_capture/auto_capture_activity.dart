@@ -50,6 +50,7 @@ List<ActivityMessage> buildAutoCaptureMessages(List<AutoCaptureDraft> drafts) {
         time: draft.time ?? draft.capturedAt,
         related: ActivityRelated('autoCapture', draft.id),
         searchParts: [
+          '识屏记账',
           '自动记账',
           '待确认',
           if (app.isNotEmpty) app,

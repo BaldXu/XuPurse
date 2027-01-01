@@ -20,12 +20,14 @@ import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_expandable.dart';
 import '../widgets/xp_fab.dart';
 import '../widgets/xp_glass_menu.dart';
+import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
 import '../widgets/xp_swipe_action.dart';
 import '../widgets/xp_text_field.dart';
 import 'ai_capability_page.dart';
+import 'auto_capture_page.dart';
 import 'help/ai_help_page.dart';
 
 /// AI 设置页：多配置管理（新增/编辑/删除/启用停用/切换当前）+ 连通性测试
@@ -45,6 +47,19 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
     final capState = ref.watch(aiCapabilitiesProvider);
     final notifier = ref.read(aiConfigProvider.notifier);
     final capNotifier = ref.read(aiCapabilitiesProvider.notifier);
+    final currentConfig = aiState.current;
+    final String screenCaptureSubtitle;
+    if (currentConfig == null) {
+      screenCaptureSubtitle = '未配置 AI 时识图走本机 OCR，不消耗 Token';
+    } else {
+      final vision = capNotifier.stateOf(currentConfig, AiCapability.vision);
+      screenCaptureSubtitle = switch (vision) {
+        AiCapabilityState.verified => '支持图片输入，可在识屏记账页开启 AI 识别',
+        AiCapabilityState.likely => '可能支持图片输入，进入识屏记账页可重新检测',
+        AiCapabilityState.unsupported => '当前模型不支持图片输入，识图走本机 OCR',
+        AiCapabilityState.unknown => '图片能力未知，进入识屏记账页可主动检测',
+      };
+    }
 
     return buildXpScaffold(
       appBar: AppBar(title: const Text('AI 设置')),
@@ -55,7 +70,8 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
                   child: XpEmptyState(
                     icon: Icons.smart_toy_outlined,
                     title: '尚未配置 AI',
-                    message: '支持 OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini\n'
+                    message:
+                        '支持 OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini\n'
                         '保存后会自动探测模型能力，可保存多份配置随时切换',
                     actionLabel: '新增配置',
                     onAction: () => _edit(context, null),
@@ -102,7 +118,16 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
                         isCurrent: aiState.current?.id == config.id,
                         snapshot: capNotifier.snapshotOf(config),
                         detecting: capState.detecting.contains(config.id),
-                        onTap: () => notifier.select(config.id),
+                        onTap: () {
+                          notifier.select(config.id);
+                          // 换模型后重新检查相关能力：新配置还没有有效快照时
+                          // 探测一次（识屏记账的 AI 识图按图片能力、后续语音按文本能力）。
+                          if (capNotifier.snapshotOf(config) == null &&
+                              config.apiKey.trim().isNotEmpty &&
+                              config.model.trim().isNotEmpty) {
+                            unawaited(capNotifier.detect(config));
+                          }
+                        },
                         onEdit: () => _edit(context, config),
                         onCapabilities: () => Navigator.of(context).push(
                           XpRoute(
@@ -118,6 +143,22 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
                   onPressed: () => _edit(context, null),
                   icon: Icons.add,
                   child: const Text('新增配置'),
+                ),
+                const SizedBox(height: XpSpacing.l),
+                Text('功能入口', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: XpSpacing.s),
+                XpCard(
+                  padding: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: XpParamRow(
+                    leadingIcon: Icons.photo_camera_outlined,
+                    accent: XpAccent.screenCapture,
+                    label: '识屏记账',
+                    subtitle: screenCaptureSubtitle,
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(XpRoute(builder: (_) => const AutoCapturePage())),
+                  ),
                 ),
                 const SizedBox(height: XpSpacing.l),
                 Text('隐私说明', style: Theme.of(context).textTheme.titleSmall),
@@ -480,8 +521,7 @@ class _AiConfigEditPageState extends ConsumerState<_AiConfigEditPage>
         ? 'https://opencode.ai/inference/go'
         : 'https://opencode.ai/inference';
     return switch (protocol) {
-      AiProtocol.openai ||
-      AiProtocol.openaiResponses => '$root/openai/v1',
+      AiProtocol.openai || AiProtocol.openaiResponses => '$root/openai/v1',
       AiProtocol.anthropic => '$root/anthropic/v1',
       AiProtocol.gemini => '$root/google/v1beta',
     };
@@ -878,9 +918,7 @@ class _AiConfigEditPageState extends ConsumerState<_AiConfigEditPage>
       ),
       decoration: ShapeDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        shape: XpShape.smooth(
-          borderRadius: BorderRadius.circular(XpRadius.c),
-        ),
+        shape: XpShape.smooth(borderRadius: BorderRadius.circular(XpRadius.c)),
       ),
       child: Row(
         children: [
@@ -962,8 +1000,7 @@ class _AiConfigEditPageState extends ConsumerState<_AiConfigEditPage>
       temperature: parseNum(_temperature.text),
       maxTokens: parseTok(_maxTokens.text),
       topP: parseNum(_topP.text),
-      thinkingLevel:
-          widget.existing?.thinkingLevel ?? AiThinkingLevel.off,
+      thinkingLevel: widget.existing?.thinkingLevel ?? AiThinkingLevel.off,
     );
   }
 

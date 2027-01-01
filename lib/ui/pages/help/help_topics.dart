@@ -67,7 +67,7 @@ final List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'auto-capture',
     icon: Icons.document_scanner_outlined,
     accent: XpAccent.autoCapture,
-    title: '自动记账说明',
+    title: '识屏记账说明',
     subtitle: '支持范围、付款账户如何匹配、隐私边界',
     // 与「自动记账 → 说明」卡片是同一页面，别另写一份。
     buildPage: () => const AutoCaptureHelpPage(),

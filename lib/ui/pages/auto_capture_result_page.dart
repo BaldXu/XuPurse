@@ -13,6 +13,8 @@
 /// **栈顶复用**：同一候选已经在栈顶时 [open] 直接返回，不再压入第二个页面。
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -131,13 +133,15 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
 
     return buildXpScaffold(
       loading: _loading,
-      appBar: AppBar(title: const Text('自动记账结果')),
+      appBar: AppBar(title: const Text('识屏记账结果')),
       body: _loading
           ? const SizedBox.shrink()
           : draft == null
           ? _missing(context)
           : _readBody(draft, categories, accounts),
-      bottomNavigationBar: _loading || draft == null ? null : _bottomBar(draft),
+      bottomNavigationBar: _loading || draft == null
+          ? null
+          : _bottomBar(draft, categories),
     );
   }
 
@@ -159,21 +163,12 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
     List<Account> accounts,
   ) {
     final prefs = ref.watch(defaultAccountProvider);
-    final type = _billTypeOf(draft.type);
-    final suggestedCategory = AutoCaptureDefaults.categoryId(
-      categories: categories,
-      type: type,
-      suggestedName: draft.suggestedCategoryName,
-    );
-    final defaultAccount = AutoCaptureDefaults.accountId(
-      accounts: accounts,
-      sourceApp: draft.sourceApp,
-      paymentHint: draft.paymentHint,
-      prioritizePaymentHint: type != BillType.income,
-      preferredAccountId: type == BillType.income
-          ? prefs.incomeAccountId
-          : prefs.expenseAccountId,
-    );
+    final type = _billTypeOf(draft);
+    final suggestedCategory = _resolveCategoryId(draft, categories, type);
+    final defaultAccount = _resolveAccountId(draft, accounts, type, prefs);
+    final isScreenAi = draft.sourceType == 'screen_ai';
+    final aiNeeds = _aiNeedsConfirm(draft);
+    final blockReason = _confirmBlockReason(draft, categories);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -198,6 +193,14 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             '如果其实是普通支出/收入，点「编辑」在记账页里改一下类型再保存。',
           ),
         ],
+        if (isScreenAi && blockReason != null && draft.type != 'refund') ...[
+          const SizedBox(height: XpSpacing.m),
+          _warningCard(blockReason),
+        ],
+        if (aiNeeds.isNotEmpty) ...[
+          const SizedBox(height: XpSpacing.m),
+          _warningCard('AI 需要你确认：\n${aiNeeds.map((e) => '· $e').join('\n')}'),
+        ],
         if ((draft.rawText ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: XpSpacing.l),
           _sectionLabel('识别原文'),
@@ -220,7 +223,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
         ],
         const SizedBox(height: XpSpacing.l),
         Text(
-          '自动记账只生成待确认账单，你确认后才真正入账。',
+          '识屏记账只生成待确认明细，你确认后才真正入账。',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -232,9 +235,9 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
 
   // ---------- 底部操作 ----------
 
-  Widget _bottomBar(AutoCaptureDraft draft) {
+  Widget _bottomBar(AutoCaptureDraft draft, List<Category> categories) {
     final scheme = Theme.of(context).colorScheme;
-    final refund = draft.type == 'refund';
+    final blockReason = _confirmBlockReason(draft, categories);
     final cardColor = Theme.of(context).cardTheme.color;
     // 「编辑」的白底：暗色模式 / 半透明卡色时退回不透明表面色，别透出页面底色。
     final whiteBg =
@@ -289,7 +292,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             Expanded(
               flex: 2,
               child: FilledButton(
-                onPressed: _saving || refund ? null : _confirm,
+                onPressed: _saving || blockReason != null ? null : _confirm,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(height),
                   shape: shape,
@@ -351,7 +354,9 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
           XpParamRow(
             leadingIcon: Icons.category_outlined,
             label: '分类',
-            value: categoryName ?? '其他',
+            value:
+                categoryName ??
+                (draft.sourceType == 'screen_ai' ? '未识别，请选择' : '其他'),
             showChevron: false,
           ),
           const XpParamDivider(),
@@ -511,21 +516,9 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
     final accounts = ref.read(accountsProvider).value ?? const <Account>[];
     final prefs = ref.read(defaultAccountProvider);
     // 退款候选没有「退款」账单类型：默认按支出去编辑，用户在记账页可切换。
-    final type = _billTypeOf(draft.type);
-    final categoryId = AutoCaptureDefaults.categoryId(
-      categories: categories,
-      type: type,
-      suggestedName: draft.suggestedCategoryName,
-    );
-    final accountId = AutoCaptureDefaults.accountId(
-      accounts: accounts,
-      sourceApp: draft.sourceApp,
-      paymentHint: draft.paymentHint,
-      prioritizePaymentHint: type != BillType.income,
-      preferredAccountId: type == BillType.income
-          ? prefs.incomeAccountId
-          : prefs.expenseAccountId,
-    );
+    final type = _billTypeOf(draft);
+    final categoryId = _resolveCategoryId(draft, categories, type);
+    final accountId = _resolveAccountId(draft, accounts, type, prefs);
     final comment = [draft.merchant, draft.note]
         .where((e) => (e ?? '').trim().isNotEmpty)
         .map((e) => e!.trim())
@@ -544,6 +537,8 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
                 ? null
                 : DateTime.fromMillisecondsSinceEpoch(draft.time!),
             comment: comment.isEmpty ? null : comment,
+            tagIds: _tagIdsOf(draft),
+            currencyCode: draft.currencyCode,
           ),
           onSaved: (id) => billId = id,
         ),
@@ -560,12 +555,10 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
   Future<void> _confirm() async {
     final draft = _draft;
     if (draft == null) return;
-    if (draft.amount == null || draft.amount! <= 0) {
-      showXpSnack(context, '金额没识别出来，请点「编辑」补上后再入账', error: true);
-      return;
-    }
-    if (draft.type == 'refund') {
-      showXpSnack(context, '退款需要关联原账单，请点「编辑」改一下类型再入账', error: true);
+    final categories = ref.read(categoriesProvider).value ?? const <Category>[];
+    final blockReason = _confirmBlockReason(draft, categories);
+    if (blockReason != null) {
+      showXpSnack(context, blockReason, error: true);
       return;
     }
     if (_saving) return;
@@ -598,8 +591,124 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
 
   // ---------- 小工具 ----------
 
-  static BillType _billTypeOf(String type) =>
-      type == BillType.income.dbName ? BillType.income : BillType.expense;
+  static bool _isAiDraft(AutoCaptureDraft draft) =>
+      draft.sourceType == 'screen_ai';
+
+  static BillType _billTypeOf(AutoCaptureDraft draft) {
+    switch (draft.type) {
+      case 'income':
+        return BillType.income;
+      case 'transfer':
+        return _isAiDraft(draft) ? BillType.transfer : BillType.expense;
+      default:
+        return BillType.expense;
+    }
+  }
+
+  /// AI 草稿的分类只认严格匹配结果，不回落「其他」；其它来源保持原规则。
+  static String? _resolveCategoryId(
+    AutoCaptureDraft draft,
+    List<Category> categories,
+    BillType type,
+  ) {
+    if (draft.categoryId != null) {
+      for (final c in categories) {
+        if (c.id == draft.categoryId && c.type == type.dbName) return c.id;
+      }
+    }
+    if (_isAiDraft(draft)) return null;
+    return AutoCaptureDefaults.categoryId(
+      categories: categories,
+      type: type,
+      suggestedName: draft.suggestedCategoryName,
+    );
+  }
+
+  static String? _resolveAccountId(
+    AutoCaptureDraft draft,
+    List<Account> accounts,
+    BillType type,
+    DefaultAccountPrefs prefs,
+  ) {
+    if (draft.accountId != null) {
+      for (final a in accounts) {
+        if (a.id == draft.accountId && a.enabled) return a.id;
+      }
+    }
+    return AutoCaptureDefaults.accountId(
+      accounts: accounts,
+      sourceApp: draft.sourceApp,
+      paymentHint: draft.paymentHint,
+      prioritizePaymentHint: type != BillType.income,
+      preferredAccountId: type == BillType.income
+          ? prefs.incomeAccountId
+          : prefs.expenseAccountId,
+    );
+  }
+
+  static List<String> _tagIdsOf(AutoCaptureDraft draft) {
+    final raw = draft.tagIds;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return [
+          for (final e in decoded)
+            if (e is String && e.trim().isNotEmpty) e,
+        ];
+      }
+    } catch (_) {
+      // 坏数据当作没有标签。
+    }
+    return const [];
+  }
+
+  static List<String> _aiNeedsConfirm(AutoCaptureDraft draft) {
+    final raw = draft.aiResult;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const [];
+      final list = decoded['needsConfirm'];
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e.toString().trim().isNotEmpty) e.toString(),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// 结果页「确认入账」的阻断原因；null = 可以直接确认。
+  String? _confirmBlockReason(
+    AutoCaptureDraft draft,
+    List<Category> categories,
+  ) {
+    if (draft.amount == null || draft.amount! <= 0) {
+      return '金额没识别出来，请点「编辑」补上后再入账';
+    }
+    if (draft.type == 'refund') {
+      return '退款需要关联原账单，请点「编辑」改一下类型再入账';
+    }
+    if (_isAiDraft(draft)) {
+      if (draft.type == 'transfer') {
+        return '转账 / 还款需要选择转出与转入账户，请点「编辑」改一下再保存';
+      }
+      final type = _billTypeOf(draft);
+      if (_resolveCategoryId(draft, categories, type) == null) {
+        return '分类还没确认，请点「编辑」选择分类';
+      }
+      final base = (ref.read(baseCurrencyProvider).valueOrNull ?? '')
+          .trim()
+          .toUpperCase();
+      final cur = (draft.currencyCode ?? '').trim().toUpperCase();
+      if (base.isNotEmpty && cur.isNotEmpty && cur != base) {
+        return '这笔是 $cur，与账本本位币 $base 不同，请点「编辑」确认币种后保存';
+      }
+    }
+    return null;
+  }
 
   static String? _nameOfCategory(List<Category> categories, String? id) {
     if (id == null) return null;
@@ -650,6 +759,7 @@ class _HeroCard extends StatelessWidget {
     final typeLabel = switch (draft.type) {
       'income' => '收入',
       'refund' => '退款',
+      'transfer' => '转账',
       _ => '支出',
     };
 

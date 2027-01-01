@@ -26,6 +26,7 @@ import 'auto_capture_provider.dart';
 import 'backup_reminder_provider.dart';
 import 'budget_providers.dart';
 import 'recurring_streams.dart';
+import 'screen_capture_provider.dart';
 import 'update_provider.dart';
 
 // ---------- SharedPreferences 预热 ----------
@@ -318,11 +319,23 @@ class AutoCapturePermissionLossNotifier extends Notifier<int?> {
     if (cached != null) {
       unawaited(Future<void>.microtask(() => _apply(cached)));
     }
+    // 两个入口开关变化时也重新判定（开关关掉就不该再冒待办）。
+    ref.listen(autoCaptureSettingsProvider, (_, __) {
+      final status = ref.read(autoCaptureStatusProvider).valueOrNull;
+      if (status != null) unawaited(_apply(status));
+    });
+    ref.listen(screenCaptureSettingsProvider, (_, __) {
+      final status = ref.read(autoCaptureStatusProvider).valueOrNull;
+      if (status != null) unawaited(_apply(status));
+    });
     return null;
   }
 
   Future<void> _apply(AutoCaptureStatus status) async {
-    final enabled = ref.read(autoCaptureSettingsProvider).enabled;
+    // 识屏记账 = 自动监测 + 手动识别，任一开着且无障碍权限被关掉都要提醒。
+    final enabled =
+        ref.read(autoCaptureSettingsProvider).enabled ||
+        ref.read(screenCaptureSettingsProvider).enabled;
     if (!status.supported || !enabled) {
       state = null;
       return;
@@ -368,7 +381,9 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   final captureDrafts =
       ref.watch(autoCapturePendingProvider).value ?? const <AutoCaptureDraft>[];
   // 无障碍权限被关：只在「用户开着自动记账、权限确实没了」时才投影成待办。
-  final captureEnabled = ref.watch(autoCaptureSettingsProvider).enabled;
+  final captureEnabled =
+      ref.watch(autoCaptureSettingsProvider).enabled ||
+      ref.watch(screenCaptureSettingsProvider).enabled;
   final permissionLostAt = ref.watch(autoCapturePermissionLossProvider);
   // 备份提醒：超过 7 天没有成功备份（手动/定时任意一种）就投影成一条通知。
   // 开关关掉时整条消息不生成；从未备份过时用「首次启用提醒」的时间做基线。
@@ -661,8 +676,8 @@ class ActivityPushController {
     if (!await NotificationPermission.isGranted()) return;
     await LocalNotificationPlatform.show(
       id: activityPushIdOf(kAutoCapturePermissionTodoId),
-      title: '自动记账已暂停：无障碍权限被关闭',
-      body: '打开 XuPurse 点「去处理」重新开启；开了自动记账才会提醒你这件事。',
+      title: '识屏记账已暂停：无障碍权限被关闭',
+      body: '打开 XuPurse 点「去处理」重新开启；开了识屏记账才会提醒你这件事。',
       category: ActivityCategory.pending,
       payload: kAutoCapturePermissionTodoId,
     );

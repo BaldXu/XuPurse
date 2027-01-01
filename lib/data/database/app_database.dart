@@ -68,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.memory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   /// 清空数据库：删除全部用户表并重置 schema 版本，下次打开时自动重建。
   ///
@@ -277,6 +277,34 @@ WHERE NOT EXISTS (
       if (from < 21) {
         // v21：明细照片关联（文件本体在应用私有目录，本轮不随备份导出）。
         await m.createTable(billPhotos);
+      }
+      if (from < 22) {
+        // v22：AI 记账（截图/语音/文字统一理解）生成的草稿字段：币种、严格匹配的
+        // 分类/账户/标签，以及待确认原因等识别元信息。
+        // 逐列查表存在性再补（与 v5/v8/v10 同一个坑：from 较旧时 v7 的
+        // createTable 已按当前 schema 建好，直接 addColumn 会重复列报错）。
+        final columns = await customSelect(
+          'PRAGMA table_info(auto_capture_drafts)',
+        ).get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (!existing.contains('currency_code')) {
+          await m.addColumn(
+            autoCaptureDrafts,
+            autoCaptureDrafts.currencyCode,
+          );
+        }
+        if (!existing.contains('category_id')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.categoryId);
+        }
+        if (!existing.contains('account_id')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.accountId);
+        }
+        if (!existing.contains('tag_ids')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.tagIds);
+        }
+        if (!existing.contains('ai_result')) {
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.aiResult);
+        }
       }
     },
   );

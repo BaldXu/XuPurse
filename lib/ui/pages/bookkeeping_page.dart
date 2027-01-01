@@ -73,6 +73,8 @@ class BookkeepingPrefill {
     this.accountId,
     this.date,
     this.comment,
+    this.tagIds = const [],
+    this.currencyCode,
   });
 
   /// 万分之元；<= 0 表示留空让用户自己填。
@@ -83,6 +85,10 @@ class BookkeepingPrefill {
   final String? accountId;
   final DateTime? date;
   final String? comment;
+
+  /// AI 识别（截图 / 语音 / 文字）带入的标签与币种。
+  final List<String> tagIds;
+  final String? currencyCode;
 }
 
 /// 记账页：支出 / 收入 / 转账 + 二级分类 + 明细参数 + 独立数字键盘。
@@ -277,6 +283,10 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
       _commentController.text = prefill.comment ?? '';
       if (prefill.date != null) _date = prefill.date!;
       _prefillCategoryId = prefill.categoryId;
+      if (prefill.tagIds.isNotEmpty) _tagIds.addAll(prefill.tagIds);
+      if ((prefill.currencyCode ?? '').trim().isNotEmpty) {
+        _currencyCode = prefill.currencyCode!.trim().toUpperCase();
+      }
       _applyPrefillCategory();
     }
     // 位置：编辑时读已有；新增时按设置档位在后台起定位。

@@ -242,12 +242,12 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
   ),
   XpPageEntry(
     id: 'auto-capture',
-    title: '自动记账',
+    title: '识屏记账',
     icon: Icons.document_scanner_outlined,
     accent: XpAccent.autoCapture,
     group: XpPageGroup.feature,
     mineOrder: 4,
-    keywords: const ['zdjz', '自动', 'auto capture'],
+    keywords: const ['zdjz', '识屏记账', '自动记账', '截图记账', '识屏', 'auto capture'],
     buildPage: () => const AutoCapturePage(),
   ),
   XpPageEntry(
@@ -754,6 +754,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'BudgetBillsPage': '需要预算范围与锚点',
   'BudgetCategoryPage': '需要预算范围与分类 id',
   'AutoCaptureResultPage': '需要待确认草稿 id',
+  'ScreenCaptureReviewPage': '截图记账流程页，需要待处理截图（临时文件）上下文',
   // 表单 / 编辑页：需要已有对象或编辑状态。
   'BookkeepingPage': '记一笔 / 编辑明细，依赖初始账单与预填状态',
   'BillBatchEditPage': '批量编辑页，依赖搜索页勾选带入的账单列表',

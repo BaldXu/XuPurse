@@ -1,9 +1,11 @@
-/// 自动记账：状态页 + 待确认账单入口。
+/// 识屏记账：自动监测 + 手动识别 + 可选 AI 识图（合并原「自动记账」与「截图记账」）。
 ///
-/// 页面只做三件事：
-/// 1. 把「权限是否开 / 服务是否真的在跑」如实分开展示，并给对应的修复入口；
-/// 2. 列出待确认候选，点进去核对入账；
-/// 3. 说明隐私边界与小米系 ROM 的后台存活设置。
+/// 页面职责：
+/// 1. 两个入口开关：自动监测（无障碍节点监听）与手动识别（状态栏「识别」入口），
+///    两者都需要无障碍权限；
+/// 2. AI 识别开关：仅 AI 已配置且图片理解能力已验证时显示；不开时识图和以前
+///    一样走本机 OCR，不消耗 Token；
+/// 3. 列出待确认候选，点进去核对入账；说明隐私边界与 ROM 后台设置。
 ///
 /// 采集本身由原生无障碍服务完成，页面不参与采集。
 library;
@@ -17,15 +19,20 @@ import '../../core/utils/amount.dart';
 import '../../data/auto_capture/auto_capture_platform.dart';
 import '../../data/auto_capture/auto_capture_template_store.dart';
 import '../../data/database/app_database.dart';
+import '../../data/notifications/notification_permission.dart';
+import '../../domain/ai/ai_capability.dart';
+import '../../domain/ai/ai_config.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_snapshot.dart';
 import '../../domain/auto_capture/auto_capture_template.dart';
 import '../../state/auto_capture_provider.dart';
+import '../../state/screen_capture_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import 'auto_capture_result_page.dart';
 import 'help/auto_capture_help_page.dart';
 import '../widgets/auto_capture_learn_sheet.dart';
+import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_param_row.dart';
@@ -41,31 +48,50 @@ class AutoCapturePage extends ConsumerStatefulWidget {
 }
 
 class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
-    with XpPageScaffold<AutoCapturePage> {
+    with XpPageScaffold<AutoCapturePage>, WidgetsBindingObserver {
   bool _syncing = false;
+  bool _togglingManual = false;
+  bool? _notificationGranted;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // 进页面先同步一次原生队列（用户可能刚从微信/支付宝切过来）。
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sync();
+      _refreshPermissions();
+    });
   }
 
-  /// 总开关：打开时申请通知权限；通知权限 + 无障碍权限都在才启动状态栏
-  /// 「一键识别」前台服务（缺无障碍权限时不显示常驻通知，改由动态中心待办提醒）。
-  Future<void> _toggle(bool value) async {
-    final granted = await ref
-        .read(autoCaptureSettingsProvider.notifier)
-        .setEnabled(value);
-    if (!mounted || !value) return;
-    if (!granted) {
-      showXpSnack(
-        context,
-        '没有通知权限：状态栏一键识别不可用，可到系统设置里给 XuPurse 打开通知',
-        error: true,
-      );
-      return;
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPermissions();
+  }
+
+  Future<void> _refreshPermissions() async {
+    var granted = false;
+    try {
+      granted = await NotificationPermission.isGranted();
+    } catch (_) {
+      granted = false;
     }
+    if (!mounted) return;
+    setState(() => _notificationGranted = granted);
+    ref.invalidate(autoCaptureStatusProvider);
+    await ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger();
+  }
+
+  /// 自动监测开关（无障碍节点监听）。
+  Future<void> _toggle(bool value) async {
+    await ref.read(autoCaptureSettingsProvider.notifier).setEnabled(value);
+    if (!mounted || !value) return;
     var permissionOn = true;
     try {
       final status = await ref.refresh(autoCaptureStatusProvider.future);
@@ -74,7 +100,75 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
       // 原生通道异常时别拦提示。
     }
     if (!mounted || permissionOn) return;
-    showXpSnack(context, '无障碍权限未开启：状态栏一键识别暂不可用，动态中心里有待办提醒');
+    showXpSnack(context, '无障碍权限未开启：自动监测需要它，动态中心里有待办提醒');
+  }
+
+  /// 手动识别开关（状态栏常驻「识别」入口；需要通知权限 + 无障碍权限）。
+  Future<void> _toggleManual(bool value) async {
+    if (_togglingManual) return;
+    setState(() => _togglingManual = true);
+    try {
+      if (!value) {
+        await ref
+            .read(screenCaptureSettingsProvider.notifier)
+            .setEnabled(false);
+        return;
+      }
+      final granted = await NotificationPermission.request();
+      if (!mounted) return;
+      if (!granted) {
+        showXpSnack(context, '未授予通知权限：常驻状态栏入口无法显示', error: true);
+        return;
+      }
+      await ref.read(screenCaptureSettingsProvider.notifier).setEnabled(true);
+      if (!mounted) return;
+      var status = AutoCaptureStatus.unsupported;
+      try {
+        status = await ref.refresh(autoCaptureStatusProvider.future);
+      } catch (_) {
+        // 原生通道异常时按未授权处理，走下面的引导。
+      }
+      if (!mounted) return;
+      if (!status.permissionEnabled) await _guideAccessibility();
+    } finally {
+      if (mounted) setState(() => _togglingManual = false);
+    }
+  }
+
+  /// AI 识别开关：只有当前 AI 图片理解能力已验证时才允许打开。
+  Future<void> _toggleAi(bool value) async {
+    final config = ref.read(aiConfigProvider).current;
+    final vision = config == null
+        ? AiCapabilityState.unknown
+        : ref
+              .read(aiCapabilitiesProvider.notifier)
+              .stateOf(config, AiCapability.vision);
+    if (value && vision != AiCapabilityState.verified) {
+      showXpSnack(context, '请先检测 AI 能力，确认模型支持图片输入', error: true);
+      return;
+    }
+    await ref.read(screenCaptureSettingsProvider.notifier).setAiEnabled(value);
+  }
+
+  Future<void> _detectAi() async {
+    final config = ref.read(aiConfigProvider).current;
+    if (config == null) return;
+    await ref.read(aiCapabilitiesProvider.notifier).detect(config);
+    if (!mounted) return;
+    // 能力结果可能变化：同步原生实际是否走 AI。
+    await ref.read(screenCaptureSettingsProvider.notifier).syncAiConfig();
+  }
+
+  Future<void> _guideAccessibility() async {
+    final go = await confirmXpDialog(
+      context,
+      title: '还需要无障碍权限',
+      content: '识屏记账通过无障碍服务读取页面文字或截取当前屏幕。\n\n请到系统设置 → 无障碍里开启 XuPurse，再回到本页。',
+      confirmLabel: '去开启',
+    );
+    if (go == true) {
+      await AutoCapturePlatform.openAccessibilitySettings();
+    }
   }
 
   Future<void> _sync() async {
@@ -97,14 +191,38 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(autoCaptureSettingsProvider);
+    final screenSettings = ref.watch(screenCaptureSettingsProvider);
+    final aiState = ref.watch(aiConfigProvider);
+    final capState = ref.watch(aiCapabilitiesProvider);
     final statusAsync = ref.watch(autoCaptureStatusProvider);
     final draftsAsync = ref.watch(autoCaptureDraftsProvider);
     final drafts = draftsAsync.value ?? const <AutoCaptureDraft>[];
     final status = statusAsync.value ?? AutoCaptureStatus.unsupported;
 
+    final aiConfig = aiState.current;
+    final aiConfigured =
+        aiConfig != null &&
+        aiConfig.apiKey.trim().isNotEmpty &&
+        aiConfig.model.trim().isNotEmpty;
+    final capabilityNotifier = ref.read(aiCapabilitiesProvider.notifier);
+    final visionState = aiConfig == null
+        ? AiCapabilityState.unknown
+        : capabilityNotifier.stateOf(aiConfig, AiCapability.vision);
+    final visionReason = aiConfig == null
+        ? ''
+        : (capabilityNotifier
+                  .snapshotOf(aiConfig)
+                  ?.resultOf(AiCapability.vision)
+                  .reason ??
+              '');
+    final aiDetecting =
+        aiConfig != null && capState.detecting.contains(aiConfig.id);
+    final showAiSwitch =
+        aiConfigured && visionState == AiCapabilityState.verified;
+
     return buildXpScaffold(
       appBar: AppBar(
-        title: const Text('自动记账'),
+        title: const Text('识屏记账'),
         actions: [
           IconButton(
             tooltip: '同步采集事件',
@@ -131,7 +249,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             _SectionLabel('当前平台'),
             XpCard(
               child: Text(
-                '自动记账依赖 Android 无障碍服务，当前平台（Web / 桌面）不支持。'
+                '识屏记账依赖 Android 无障碍服务，当前平台（Web / 桌面）不支持。'
                 '手机端安装 APK 后可用。',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -139,20 +257,128 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             const SizedBox(height: XpSpacing.l),
           ],
 
-          _SectionLabel('总开关'),
+          _SectionLabel('功能开关'),
           XpCard(
             padding: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            child: XpParamRow(
-              leadingIcon: Icons.document_scanner_outlined,
-              label: '自动记账',
-              subtitle: '支付后自动识别，或点状态栏通知手动识别',
-              showChevron: false,
-              onTap: () => _toggle(!settings.enabled),
-              valueWidget: XpSwitch(
-                value: settings.enabled,
-                onChanged: _toggle,
-              ),
+            child: Column(
+              children: [
+                XpParamRow(
+                  leadingIcon: Icons.sensors_outlined,
+                  label: '自动监测',
+                  subtitle: '自动发现疑似交易，读取页面文字生成草稿',
+                  showChevron: false,
+                  onTap: () => _toggle(!settings.enabled),
+                  valueWidget: XpSwitch(
+                    value: settings.enabled,
+                    onChanged: _toggle,
+                  ),
+                ),
+                const XpParamDivider(),
+                XpParamRow(
+                  leadingIcon: Icons.photo_camera_outlined,
+                  label: '手动识别',
+                  subtitle: '状态栏常驻「识别」入口，点一下截取当前页面',
+                  showChevron: false,
+                  onTap: _togglingManual
+                      ? null
+                      : () => _toggleManual(!screenSettings.enabled),
+                  valueWidget: XpSwitch(
+                    value: screenSettings.enabled,
+                    onChanged: _togglingManual ? null : _toggleManual,
+                  ),
+                ),
+                if (showAiSwitch) ...[
+                  const XpParamDivider(),
+                  XpParamRow(
+                    leadingIcon: Icons.auto_awesome_outlined,
+                    label: 'AI 识别',
+                    subtitle: '截图交给 AI 识别（会消耗 Token）；关闭时用本机 OCR',
+                    showChevron: false,
+                    onTap: () => _toggleAi(!screenSettings.aiEnabled),
+                    valueWidget: XpSwitch(
+                      value: screenSettings.aiEnabled,
+                      onChanged: _toggleAi,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+
+          _SectionLabel('AI 识图'),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (!aiConfigured)
+                  Padding(
+                    padding: const EdgeInsets.all(XpSpacing.l),
+                    child: Text(
+                      '还没有配置 AI 模型：截图识别使用本机 OCR（和以前一样），'
+                      '不联网、不消耗 Token。\n'
+                      '配置好 AI 且模型支持图片输入后，这里会出现「AI 识别」开关。',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                    ),
+                  )
+                else ...[
+                  XpParamRow(
+                    leadingIcon: Icons.smart_toy_outlined,
+                    label: '当前模型',
+                    subtitle: aiConfig.name,
+                    value: aiConfig.model,
+                    showChevron: false,
+                  ),
+                  const XpParamDivider(),
+                  XpParamRow(
+                    leadingIcon: Icons.image_outlined,
+                    label: '图片理解',
+                    subtitle: visionReason.isNotEmpty
+                        ? visionReason
+                        : (visionState == AiCapabilityState.unknown
+                              ? '尚未检测，点下方按钮用固定测试请求确认'
+                              : null),
+                    value: visionState.label,
+                    showChevron: false,
+                  ),
+                  const XpParamDivider(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      XpSpacing.l,
+                      XpSpacing.m,
+                      XpSpacing.l,
+                      XpSpacing.m,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        XpButton(
+                          onPressed: aiDetecting ? null : _detectAi,
+                          icon: Icons.network_check_outlined,
+                          child: Text(aiDetecting ? '正在检测…' : '检测 AI 能力'),
+                        ),
+                        const SizedBox(height: XpSpacing.s),
+                        Text(
+                          '检测只发送固定测试请求（含一张纯色测试图），不含你的数据；'
+                          '换模型后自动失效。只有检测通过（支持图片输入）才会出现'
+                          '「AI 识别」开关。',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                                height: 1.4,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           const SizedBox(height: XpSpacing.l),
@@ -164,9 +390,23 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             child: Column(
               children: [
                 XpParamRow(
+                  leadingIcon: Icons.notifications_outlined,
+                  label: '通知权限',
+                  subtitle: '手动识别的常驻状态栏入口需要它',
+                  value: _notificationGranted == null
+                      ? '检查中…'
+                      : (_notificationGranted! ? '已开启' : '未开启'),
+                  onTap: () async {
+                    if (_notificationGranted == true) return;
+                    await NotificationPermission.request();
+                    await _refreshPermissions();
+                  },
+                ),
+                const XpParamDivider(),
+                XpParamRow(
                   leadingIcon: Icons.accessibility_new,
                   label: '无障碍权限',
-                  subtitle: '系统设置里是否已开启',
+                  subtitle: '自动监测与手动识别都需要它',
                   value: status.permissionEnabled ? '已开启' : '未开启',
                   valueStyle: status.permissionEnabled
                       ? null
@@ -265,11 +505,11 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
               child: XpEmptyState(
                 icon: Icons.receipt_long_outlined,
                 title: '还没有待确认账单',
-                message: settings.enabled
+                message: settings.enabled || screenSettings.enabled
                     ? (kReleaseMode
                           ? '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。'
                           : '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
-                    : '先打开上面的总开关，并授予无障碍权限。',
+                    : '先打开上面的「自动监测」或「手动识别」，并授予无障碍权限。',
               ),
             )
           else
@@ -293,14 +533,19 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _bullet(
-                  '自动监听覆盖支付宝 / 微信 / 美团 / 淘宝 / 京东等主流应用；'
-                  '其它应用可下拉状态栏点「识别」截图 OCR，一键识别不限制应用。',
+                  '识屏记账 = 自动监测 + 手动识别，两种方式都需要无障碍权限；'
+                  '手动识别额外需要通知权限（常驻状态栏入口）。',
+                ),
+                _bullet(
+                  '自动监测覆盖支付宝 / 微信 / 美团 / 淘宝 / 京东等主流应用，'
+                  '支付后读取页面文字生成待确认；节点读不到金额时自动截一张当前页面兜底。',
+                ),
+                _bullet(
+                  '没开「AI 识别」（或没配置 AI）时，截图和以前一样走本机 OCR，'
+                  '不联网、不消耗 Token；开了「AI 识别」且 AI 支持图片输入时，截图交给'
+                  '你配置的 AI 服务商识别（消耗 Token），临时截图识别完即删。',
                 ),
                 _bullet('页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。'),
-                _bullet(
-                  '支付完成后自动读取页面文字生成待确认；节点读不到金额时会在监听应用内'
-                  '自动截一张当前页面做本地 OCR 兜底（带冷却，不联网、不上传、不留截图）。',
-                ),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
                 _bullet(
                   '识别到的账单同时会作为待办出现在「动态中心」，'
@@ -308,12 +553,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 ),
                 _bullet('小米 / Redmi 需要允许自启动并关闭电池优化，否则服务会被杀。'),
                 _bullet(
-                  '如果自动识别没触发：下拉通知栏，点「自动记账」里的「识别」按钮，'
-                  '会截一张当前页面做本地 OCR 兜底（仅点击那一刻截图）。',
-                ),
-                _bullet(
-                  'OCR 只在本机识别；手动「识别」的截图仅在应用私有目录保留最近一张，'
-                  '供识别失败 / 有误时「教它识别」，下次手动识别会覆盖，不上传。',
+                  '手动识别只在点击状态栏「识别」那一刻截图；'
+                  '自动监测只在读不到金额时兜底截图。',
                 ),
                 const SizedBox(height: XpSpacing.s),
                 if (!kReleaseMode) ...[
@@ -343,8 +584,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 ],
                 XpParamRow(
                   leadingIcon: Icons.help_outline,
-                  label: '自动记账说明',
-                  subtitle: '支持范围、付款账户如何匹配、隐私边界',
+                  label: '识屏记账说明',
+                  subtitle: '自动监测 / 手动识别 / AI 识图与隐私边界',
                   onTap: () => Navigator.of(
                     context,
                   ).push(XpRoute(builder: (_) => const AutoCaptureHelpPage())),
@@ -370,6 +611,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     final typeLabel = switch (draft.type) {
       'income' => '收入',
       'refund' => '退款',
+      'transfer' => '转账',
       'expense' => '支出',
       _ => '待定',
     };
@@ -659,7 +901,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     'screenshot_decode_failed' => '截图解析失败',
     'ocr_empty' => 'OCR 没识别到文字',
     'not_target' => '当前页面无法识别（状态栏未收起或仍在本应用）',
-    'disabled' => '自动记账已关闭',
+    'disabled' => '自动监测已关闭',
+    'screen_capture_disabled' => '手动识别已关闭',
     _ when reason.startsWith('screenshot_failed') => '截图失败（系统限制）',
     _ => reason,
   };
@@ -797,7 +1040,7 @@ class _AutoCaptureTemplateListSheetState
               ? Padding(
                   padding: const EdgeInsets.all(XpSpacing.l),
                   child: Text(
-                    '还没有模板。识别不准时，在自动记账页点「教它识别」保存一个。',
+                    '还没有模板。识别不准时，在识屏记账页点「教它识别」保存一个。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

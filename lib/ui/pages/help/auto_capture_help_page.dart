@@ -4,9 +4,9 @@ import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import 'help_widgets.dart';
 
-/// 自动记账说明页。
+/// 识屏记账说明页（自动监测 + 手动识别 + 可选 AI 识图）。
 ///
-/// 与 AI 说明同一套排版（help_widgets）：自动记账页的入口卡片、
+/// 与 AI 说明同一套排版（help_widgets）：识屏记账页的入口卡片、
 /// 「我的 → 关于 → 说明」都跳这一页，内容只此一份。
 class AutoCaptureHelpPage extends StatefulWidget {
   const AutoCaptureHelpPage({super.key});
@@ -18,12 +18,12 @@ class AutoCaptureHelpPage extends StatefulWidget {
 class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
     with XpPageScaffold<AutoCaptureHelpPage> {
   static const _steps = <String>[
-    '「我的」→「功能」→「自动记账」，打开总开关',
-    '点「无障碍权限」，在系统设置里找到「XuPurse 自动记账」并开启',
-    '同意通知权限：状态栏会出现「自动记账」，没自动识别时点里面的「识别」兜底',
+    '「我的」→「功能」→「识屏记账」',
+    '先开「无障碍权限」（系统设置 → 无障碍里找到 XuPurse 并开启）——「自动监测」和「手动识别」都需要它',
+    '按需打开「自动监测」和/或「手动识别」；手动识别还需要通知权限，开启后状态栏会常驻「识屏记账」卡片',
     '小米 / Redmi 建议同时允许自启动、关闭电池优化，否则服务会被系统清理',
-    '付款后识别结果会出现在「自动记账 → 待确认」和「动态中心」待办里',
-    '点「查看」核对，确认无误就入账；识别错了可以编辑，不需要就放弃',
+    '默认识图走本机 OCR（不联网）；如果在「AI 设置」里配置了支持图片输入的模型，本页会出现「AI 识别」开关，打开后截图交给你的 AI 服务商识别（消耗 Token）',
+    '识别结果先进入「待确认」，点「查看」核对；确认无误才入账，识别错了可以编辑或放弃',
   ];
 
   @override
@@ -31,7 +31,7 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return buildXpScaffold(
-      appBar: AppBar(title: const Text('自动记账说明')),
+      appBar: AppBar(title: const Text('识屏记账说明')),
       buildBody: (_) => ListView(
         padding: const EdgeInsets.fromLTRB(
           XpSpacing.l,
@@ -41,11 +41,15 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
         ),
         children: [
           Text(
-            '自动记账有两条路：付款后自动读页面文字；如果页面读不到（支付宝很多页面'
-            '是自绘的），下拉状态栏点「自动记账」里的「识别」，截一张当前页面在本地'
-            '做 OCR。两条路都只生成「待确认账单」，不会自动入账，也不会把内容传到网上。',
+            '识屏记账有两种触发方式：\n'
+            '· 自动监测：付款后自动读页面文字；\n'
+            '· 手动识别：下拉状态栏点「识屏记账」卡片右侧的「识别」，截取当前页面。\n\n'
+            '两条路都只生成「待确认账单」，不会自动入账。识图默认在手机本地做 OCR，'
+            '不联网；只有你配置了支持图片输入的 AI 并打开「AI 识别」开关时，'
+            '截图才会发送给你配置的 AI 服务商。',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
+              height: 1.5,
             ),
           ),
           const SizedBox(height: XpSpacing.xl),
@@ -59,12 +63,12 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.all_inclusive,
-            title: '自动监听覆盖支付与主流电商应用，一键识别不限应用',
+            title: '自动监测覆盖支付与主流电商应用，手动识别不限应用',
             points: [
-              '自动监听覆盖微信、支付宝、美团、美团外卖、淘宝、京东、拼多多、抖音、'
+              '自动监测覆盖微信、支付宝、美团、美团外卖、淘宝、京东、拼多多、抖音、'
                   '闲鱼、小红书、饿了么，不再需要逐项勾选「监听目标」',
-              '其它应用（如微信小程序）付款后，下拉状态栏点「自动记账」通知里的「识别」，'
-                  '截图 OCR 不限制应用',
+              '其它应用（如微信小程序）付款后，下拉状态栏点「识屏记账」通知里的「识别」，'
+                  '手动截图识别不限制应用',
               '只要当前页面像支付结果 / 账单详情，并且读到了金额或交易单号，'
                   '就会生成「待确认」候选',
               '页面里明确写了支付方式（支付宝 / 微信 / XX银行 / 花呗 / 余额宝）时，'
@@ -85,15 +89,16 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.block_outlined,
-            title: '微信：节点读不到，可用截图 OCR 兜底',
+            title: '微信：节点读不到，可手动截图识别兜底',
             points: [
               '微信从 8.0.52 起对无障碍服务做了「节点不透明」处理：'
                   '只对少数被认可的无障碍工具（如系统旁白、随选朗读）'
                   '暴露控件树，普通第三方 App 读到的是空节点',
               '所以微信里的自动节点采集经常拿到 0 个文字；这不是「不是微信」'
                   '被拦截，而是页面本身读不到',
-              '这时下拉状态栏，点「自动记账」通知里的「识别」，'
-                  '截一张当前页面做本地 OCR，微信支付结果页也能进同一套待确认流程',
+              '这时下拉状态栏，点「识屏记账」通知里的「识别」，'
+                  '截一张当前页面做本机 OCR（或开启 AI 识别后交给 AI），'
+                  '微信支付结果页也能进同一套待确认流程',
               '绕过微信的访问控制属于对抗性手段，本 App 不做',
             ],
           ),
@@ -108,15 +113,16 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.image_search_outlined,
-            title: '截图 OCR（点状态栏「识别」时才截）',
+            title: '截图识别（默认本机 OCR，可选 AI）',
             points: [
-              '对「节点读不出来」的页面截图，在手机本地做文字识别，'
-                  '再把结果送进同一套解析与待确认流程',
-              '你点「识别」时截图；另外节点读不到金额且文字很少时，会在监听应用内'
-                  '自动补截一张当前页面做本地 OCR 兜底（带冷却，不保存）；'
-                  '含敏感内容的窗口系统会直接禁止截图',
-              '自动识别流程不截图；手动「识别」的截图只在应用私有目录保留最近一张，'
-                  '供识别失败 / 有误时「教它识别」，下次手动识别覆盖，不联网、不上传',
+              '对「节点读不出来」的页面截图：默认在手机本地做 OCR，'
+                  '再把文字送进同一套解析与待确认流程',
+              '手动识别只在你点「识别」那一刻截屏；自动监测只在节点读不到金额'
+                  '且文字很少时自动补截一张当前页面（带冷却），系统禁止截图的窗口会直接失败',
+              '打开「AI 识别」后，截图会发送给你配置的 AI 服务商识别，会消耗你的 Token；'
+                  '临时截图识别完立即删除，不保存到相册',
+              '自动节点采集的文字只在手机本地处理；只有你打开「AI 识别」时，'
+                  '截图才会被发送给 AI 服务商',
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
@@ -127,10 +133,12 @@ class _AutoCaptureHelpPageState extends State<AutoCaptureHelpPage>
             icon: Icons.privacy_tip_outlined,
             title: '只把像交易的页面生成候选',
             points: [
-              '自动监听覆盖支付与主流电商应用；其它应用只有你点「识别」时才截一张当前页面，'
+              '自动监测覆盖支付与主流电商应用；其它应用只有你点「识别」时才截一张当前页面，'
                   '且只有出现支付结果特征并读到金额 / 单号才生成候选',
               '不读通讯录、不读短信；不保存非交易页面的内容',
-              '自动兜底截图只在节点读不到金额时临时发生（不落盘）；不联网、不上传任何识别结果',
+              '默认本机 OCR 不联网、不上传任何识别结果；'
+                  '只有打开「AI 识别」（且当前模型支持图片输入）时，截图会发送给'
+                  '你自己配置的 AI 服务商',
               '候选只存在本机账本库里，随时可以长按删除',
             ],
           ),

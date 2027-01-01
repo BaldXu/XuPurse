@@ -465,6 +465,21 @@ class AutoCaptureDrafts extends Table {
   /// 页面备注/转账附言（如「转账」或用户识别的订单备注）。
   TextColumn get note => text().nullable()();
 
+  /// AI 识别出的币种（ISO 4217，如 CNY）；null = 按账本本位币理解。
+  TextColumn get currencyCode => text().nullable()();
+
+  /// AI 严格匹配到的分类 id（不确定时为空，确认页不得回落「其他」）。
+  TextColumn get categoryId => text().nullable()();
+
+  /// AI 严格匹配到的账户 id（不确定时为空，入账时回落用户默认账户）。
+  TextColumn get accountId => text().nullable()();
+
+  /// AI 匹配到的标签 id（JSON 数组字符串）。
+  TextColumn get tagIds => text().nullable()();
+
+  /// AI 识别附加信息 JSON：needsConfirm / evidence / model / isTransaction。
+  TextColumn get aiResult => text().nullable()();
+
   /// 规则近似匹配的建议分类名（只是建议，不自动入账）。
   TextColumn get suggestedCategoryName => text().nullable()();
 

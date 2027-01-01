@@ -811,7 +811,7 @@ class _AutoCaptureAiPasteSheetState extends State<_AutoCaptureAiPasteSheet> {
               XpSpacing.s,
             ),
             child: Text(
-              'AI 建自动记账模板',
+              'AI 建识屏记账模板',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),

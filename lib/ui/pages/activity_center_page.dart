@@ -278,9 +278,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         Text(
           '暂时没有新的动态',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
     );
@@ -545,7 +545,7 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     final regained = await _refreshCaptureStatus();
     if (!mounted) return false;
     if (regained) {
-      showXpSnack(context, '无障碍权限已开启，自动记账恢复运行');
+      showXpSnack(context, '无障碍权限已开启，识屏记账恢复运行');
     }
     return regained;
   }

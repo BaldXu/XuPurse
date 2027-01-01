@@ -8,6 +8,7 @@ import '../../domain/asset_ocr/asset_ocr_image.dart';
 import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_template.dart';
+import '../../domain/screen_capture/screen_capture_models.dart';
 
 class AutoCapturePlatform {
   const AutoCapturePlatform._();
@@ -38,6 +39,19 @@ class AutoCapturePlatform {
   static Future<Map<String, dynamic>?> latestLearnSample() async => null;
 
   static Future<void> clearLearnSample() async {}
+
+  /// 截图记账依赖 Android 无障碍服务，Web / 桌面没有对应能力。
+  static Future<void> setScreenCaptureConfig({required bool enabled}) async {}
+
+  static Future<void> setScreenCaptureAiConfig({required bool enabled}) async {}
+
+  static Future<ScreenCaptureShot?> takePendingScreenCapture() async => null;
+
+  static Future<void> clearPendingScreenCapture() async {}
+
+  static Future<List<int>?> readScreenCaptureBytes(String path) async => null;
+
+  static Future<void> deleteScreenCaptureFile(String path) async {}
 
   static Future<void> startTrigger() async {}
 

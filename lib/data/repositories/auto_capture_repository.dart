@@ -4,6 +4,8 @@
 /// `BillService.addBill()` 正式入账并回写 billId。
 library;
 
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../core/utils/ids.dart';
@@ -86,6 +88,125 @@ class AutoCaptureRepository {
             pageSnapshot: Value(pageSnapshot),
           ),
         );
+  }
+
+  /// 写入 AI 记账理解引擎生成的草稿（截图 / 后续语音 / 文字共用）。
+  ///
+  /// 指纹与自动记账同口径（[AutoCaptureService.fingerprintOf]）：同指纹已存在
+  /// 时只补空缺字段、不覆盖已有值，返回已存在的草稿 id —— 由用户判断是否同一笔。
+  Future<String> upsertAiDraft({
+    required String fingerprint,
+    required TransactionCandidate candidate,
+    String? categoryId,
+    String? categoryName,
+    String? accountId,
+    String? currencyCode,
+    List<String> tagIds = const [],
+    String? aiResult,
+    String sourceType = 'screen_ai',
+  }) async {
+    final existing = await findByFingerprint(fingerprint);
+    if (existing == null) {
+      final id = genId();
+      final now = nowMs();
+      await _db
+          .into(_db.autoCaptureDrafts)
+          .insert(
+            AutoCaptureDraftsCompanion.insert(
+              id: id,
+              fingerprint: fingerprint,
+              sourceType: sourceType,
+              sourceApp: Value(candidate.sourceApp),
+              appLabel: Value(candidate.appLabel),
+              amount: Value(candidate.amount),
+              merchant: Value(candidate.merchant),
+              time: Value(candidate.time),
+              type: Value(candidate.type),
+              txId: Value(candidate.txId),
+              note: Value(candidate.note),
+              currencyCode: Value(currencyCode),
+              categoryId: Value(categoryId),
+              accountId: Value(accountId),
+              tagIds: Value(tagIds.isEmpty ? null : jsonEncode(tagIds)),
+              aiResult: Value(aiResult),
+              suggestedCategoryName: Value(
+                categoryName ?? candidate.categoryName,
+              ),
+              suggestedCategoryScore: Value(candidate.categoryMatchScore),
+              paymentHint: Value(candidate.paymentHint),
+              rawText: Value(candidate.rawText),
+              confidence: Value(candidate.confidence),
+              missingFields: Value(candidate.missingFields.join(',')),
+              captureStatus: Value(candidate.captureStatus),
+              capturedAt: candidate.capturedAt == 0
+                  ? now
+                  : candidate.capturedAt,
+              mergedFrom: Value(jsonEncode([sourceType])),
+            ),
+          );
+      return id;
+    }
+
+    // 同一笔交易（多来源 / 重复截图）：只补空缺字段，不覆盖已有值。
+    final merged = <String>{..._splitMerged(existing.mergedFrom), sourceType};
+    await (_db.update(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(existing.id))).write(
+      AutoCaptureDraftsCompanion(
+        amount: existing.amount == null
+            ? Value(candidate.amount)
+            : const Value.absent(),
+        merchant: existing.merchant == null
+            ? Value(candidate.merchant)
+            : const Value.absent(),
+        time: existing.time == null
+            ? Value(candidate.time)
+            : const Value.absent(),
+        type: existing.type == 'unknown' && candidate.type != 'unknown'
+            ? Value(candidate.type)
+            : const Value.absent(),
+        txId: existing.txId == null
+            ? Value(candidate.txId)
+            : const Value.absent(),
+        note: existing.note == null
+            ? Value(candidate.note)
+            : const Value.absent(),
+        currencyCode: existing.currencyCode == null
+            ? Value(currencyCode)
+            : const Value.absent(),
+        categoryId: existing.categoryId == null
+            ? Value(categoryId)
+            : const Value.absent(),
+        accountId: existing.accountId == null
+            ? Value(accountId)
+            : const Value.absent(),
+        tagIds: existing.tagIds == null && tagIds.isNotEmpty
+            ? Value(jsonEncode(tagIds))
+            : const Value.absent(),
+        aiResult: existing.aiResult == null
+            ? Value(aiResult)
+            : const Value.absent(),
+        suggestedCategoryName: existing.suggestedCategoryName == null
+            ? Value(categoryName ?? candidate.categoryName)
+            : const Value.absent(),
+        suggestedCategoryScore: Value(
+          candidate.categoryMatchScore > existing.suggestedCategoryScore
+              ? candidate.categoryMatchScore
+              : existing.suggestedCategoryScore,
+        ),
+        paymentHint: existing.paymentHint == null
+            ? Value(candidate.paymentHint)
+            : const Value.absent(),
+        confidence: Value(
+          candidate.confidence > existing.confidence
+              ? candidate.confidence
+              : existing.confidence,
+        ),
+        missingFields: Value(_missingOf(existing, candidate)),
+        mergedFrom: Value(jsonEncode(merged.toList())),
+      ),
+    );
+    return existing.id;
   }
 
   /// 多源合并：只补空缺字段，不覆盖已有值（节点文本 > OCR > 通知）。

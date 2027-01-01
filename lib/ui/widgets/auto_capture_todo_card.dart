@@ -83,7 +83,7 @@ class AutoCaptureTodoCard extends StatelessWidget {
                           spacing: 6,
                           runSpacing: 4,
                           children: [
-                            _pill('自动记账', scheme.primary, textTheme),
+                            _pill('识屏记账', scheme.primary, textTheme),
                             _pill(
                               _isRefund ? '待处理' : '待确认',
                               XpSemanticColors.warning,

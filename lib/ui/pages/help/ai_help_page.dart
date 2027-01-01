@@ -116,7 +116,7 @@ class _AiHelpPageState extends State<AiHelpPage>
           const HelpPointCard(
             icon: Icons.document_scanner_outlined,
             title: '其他 AI 辅助',
-            where: '入口：识图调账 / 自动记账学习页',
+            where: '入口：识图调账 / 识屏记账学习页',
             points: [
               '可复制提示词到外部看图 AI，再把返回的 JSON 粘贴回来导入模板；'
                   '这部分不经过本 App 配置的 API',
@@ -155,9 +155,7 @@ class _AiHelpPageState extends State<AiHelpPage>
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
-          const HelpNote(
-            '需要实时数据的功能（如汇率更新）由本 App 直连公开数据源，不经过 AI。',
-          ),
+          const HelpNote('需要实时数据的功能（如汇率更新）由本 App 直连公开数据源，不经过 AI。'),
         ],
       ),
     );

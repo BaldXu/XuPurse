@@ -19,18 +19,11 @@ import com.xupurse.xupurse.MainActivity
 import com.xupurse.xupurse.R
 
 /**
- * 自动记账：状态栏「一键识别」前台服务。
+ * 识屏记账·手动识别：状态栏「识别」常驻通知前台服务。
  *
- * 为什么是前台服务而不是常驻通知：
- * - Android 8+ 长期驻留的通知必须挂在前台服务上，否则会被系统清掉；
- * - 前台服务让进程有存活优先级，点通知时无障碍服务还在，才能立刻截图；
- * - 通知本身就是入口：用户付款完下拉状态栏点「识别」按钮，自动截图 OCR。
- *
- * 交互（2026-12-11 用户反馈后调整）：
- * - 只有卡片右侧的「识别」按钮会触发截图，整张卡不再可点；
- * - 点卡片其余区域只打开 XuPurse，避免下拉时手抖误触；
- * - 通知被误划掉时自动补回（Android 13+ 允许用户划掉前台服务通知，
- *   但服务本身还在跑，补一条同名通知即可）。
+ * 开关是「识屏记账」页里的「手动识别」，与「自动监测」互不影响。
+ * 点通知右侧「识别」按钮 → 无障碍服务截取当前屏幕 → AI 识别（开了 AI 识别时）
+ * 或本机 OCR（默认）→ 待确认草稿。整张卡其余区域只打开 App。
  */
 class AutoCaptureTriggerService : Service() {
 
@@ -47,7 +40,7 @@ class AutoCaptureTriggerService : Service() {
         /** 通知被划掉：把常驻通知补回来。 */
         const val ACTION_REPOST = "com.xupurse.xupurse.action.REPOST_NOTIFICATION"
 
-        const val DEFAULT_TEXT = "支付后点「识别」"
+        const val DEFAULT_TEXT = "点「识别」截取当前页面"
 
         @Volatile
         private var running: Boolean = false
@@ -56,11 +49,11 @@ class AutoCaptureTriggerService : Service() {
          * 启动前台服务；App 不在前台时启动会失败，调用方负责在合适时机调用。
          *
          * 启动前必须先检查权限：**没有无障碍权限就绝不显示这个常驻通知**
-         * （服务本身没意义，挂着只会让用户以为自动记账还在工作）；
+         * （截图依赖无障碍服务的 takeScreenshot）；
          * 通知权限没开同样不启动（Android 13+ 常驻通知会被系统隐藏）。
          */
         fun start(context: Context) {
-            if (!AutoCaptureStore.isEnabled(context)) return
+            if (!AutoCaptureStore.isScreenCaptureEnabled(context)) return
             if (!AutoCaptureAccessibilityService.isPermissionEnabled(context)) return
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             val intent = Intent(context, AutoCaptureTriggerService::class.java)
@@ -143,15 +136,25 @@ class AutoCaptureTriggerService : Service() {
             nm.deleteNotificationChannel("auto_capture_trigger_v2")
             val existing = nm.getNotificationChannel(CHANNEL_ID)
             if (existing != null) {
-                // 渠道已存在就不再重建（重建会恢复旧设置）。
+                // 渠道已存在：只更新展示名/描述（功能已独立为「截图记账」），
+                // 不改重要性/声音设置，避免覆盖用户在系统里的选择。
+                val updated = NotificationChannel(
+                    CHANNEL_ID,
+                    "识屏记账",
+                    existing.importance,
+                ).apply {
+                    description = "状态栏「识别」截取当前页面并记账"
+                    setShowBadge(false)
+                }
+                nm.createNotificationChannel(updated)
                 return
             }
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "自动记账",
+                "识屏记账",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "状态栏一键识别当前支付页面"
+                description = "状态栏「识别」截取当前页面并记账"
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
@@ -165,7 +168,7 @@ class AutoCaptureTriggerService : Service() {
             views.setOnClickPendingIntent(R.id.notif_action, triggerPendingIntent(context))
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("自动记账")
+                .setContentTitle("识屏记账")
                 .setContentText(text)
                 .setCustomContentView(views)
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())
@@ -246,9 +249,9 @@ class AutoCaptureTriggerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // 权限中途被关（或 START_STICKY 被系统拉起时开关已关）：直接结束，
-        // 别把「自动记账正在工作」的常驻通知留在状态栏上。
-        if (!AutoCaptureStore.isEnabled(this) ||
+        // 开关中途被关 / 权限被收回（或 START_STICKY 被系统拉起时开关已关）：
+        // 直接结束，别把常驻通知留在状态栏上。
+        if (!AutoCaptureStore.isScreenCaptureEnabled(this) ||
             !AutoCaptureAccessibilityService.isPermissionEnabled(this)
         ) {
             stopSelf()

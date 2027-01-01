@@ -163,13 +163,13 @@ List<ActivityMessage> aggregateActivity(ActivitySources sources) {
       id: kAutoCapturePermissionTodoId,
       type: 'autoCapturePermissionLost',
       category: ActivityCategory.pending,
-      title: '自动记账已暂停：无障碍权限被关闭',
+      title: '识屏记账已暂停：无障碍权限被关闭',
       body:
-          '系统里的无障碍权限被关掉了，自动记账不会再识别支付页面。'
+          '系统里的无障碍权限被关掉了，识屏记账不会再识别支付页面。'
           '点「去处理」重新开启；开启后这条待办会自动消失。',
       time: permissionLostAt,
       related: const ActivityRelated('autoCapturePermission'),
-      searchParts: const ['自动记账', '无障碍', '辅助权限', '权限', '暂停', '关闭'],
+      searchParts: const ['识屏记账', '自动记账', '无障碍', '辅助权限', '权限', '暂停', '关闭'],
     );
     byId[message.id] = message;
   }

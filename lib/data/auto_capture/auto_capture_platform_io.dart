@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 
@@ -14,6 +15,7 @@ import '../../domain/asset_ocr/asset_ocr_image.dart';
 import '../../domain/asset_ocr/asset_ocr_template.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_template.dart';
+import '../../domain/screen_capture/screen_capture_models.dart';
 
 const MethodChannel _channel = MethodChannel('xupurse/auto_capture');
 
@@ -134,7 +136,61 @@ class AutoCapturePlatform {
   static Future<void> clearLearnSample() =>
       _channel.invokeMethod<void>('clearLearnSample');
 
-  /// 启动状态栏「一键识别」前台服务（常驻通知，点一下截图 + OCR）。
+  /// 截图记账独立开关（与自动记账总开关互不影响）。
+  static Future<void> setScreenCaptureConfig({required bool enabled}) =>
+      _channel.invokeMethod<void>('setScreenCaptureConfig', {
+        'enabled': enabled,
+      });
+
+  /// 截图是否走 AI 识别（Dart 侧算好「开关 + AI 可用 + 图片能力已验证」再下发）。
+  static Future<void> setScreenCaptureAiConfig({required bool enabled}) =>
+      _channel.invokeMethod<void>('setScreenCaptureAiConfig', {
+        'enabled': enabled,
+      });
+
+  /// 取走原生截好、等待 AI 识别的截图（只返回一次）。
+  static Future<ScreenCaptureShot?> takePendingScreenCapture() async {
+    final raw =
+        await _channel.invokeMethod<String>('takePendingScreenCapture') ?? '';
+    if (raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final shot = ScreenCaptureShot.fromJson(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (shot.path.isEmpty) return null;
+      return shot;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> clearPendingScreenCapture() =>
+      _channel.invokeMethod<void>('clearPendingScreenCapture');
+
+  /// 读取临时截图字节；调用方读完应立即 [deleteScreenCaptureFile]。
+  static Future<Uint8List?> readScreenCaptureBytes(String path) async {
+    try {
+      final file = File(path);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> deleteScreenCaptureFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // 删除失败交给系统缓存清理兜底。
+    }
+  }
+
+  /// 启动状态栏「识别」前台服务（常驻通知，点一下截图交给 AI）。
   static Future<void> startTrigger() =>
       _channel.invokeMethod<void>('startTrigger');
 

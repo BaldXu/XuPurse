@@ -1,6 +1,8 @@
 /// 自动记账状态层：设置（prefs + 下发原生）、待确认列表、能力状态、同步控制器。
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,7 +10,6 @@ import '../core/constants/enums.dart';
 import '../data/auto_capture/auto_capture_platform.dart';
 import '../data/auto_capture/auto_capture_template_store.dart';
 import '../data/database/app_database.dart';
-import '../data/notifications/notification_permission.dart';
 import '../data/repositories/auto_capture_repository.dart';
 import '../domain/auto_capture/auto_capture_defaults.dart';
 import '../domain/auto_capture/auto_capture_models.dart';
@@ -46,83 +47,18 @@ class AutoCaptureNotifier extends Notifier<AutoCaptureSettings> {
     return AutoCaptureSettings(enabled: prefs?.getBool(_keyEnabled) ?? false);
   }
 
-  /// 总开关。
+  /// 总开关：只管无障碍节点采集。
   ///
-  /// 打开时申请通知权限：同意后启动状态栏「一键识别」前台服务（常驻通知），
-  /// 点通知即可截图 OCR；拒绝则只保留节点采集（自动识别仍可用）。
-  /// 返回通知权限是否拿到，UI 据此提示。
-  Future<bool> setEnabled(bool value) async {
-    if (state.enabled == value) return true;
+  /// 状态栏「截图识别」已独立为「截图记账」功能（见 screen_capture_provider），
+  /// 这里不再申请通知权限、也不再启停常驻通知服务。
+  Future<void> setEnabled(bool value) async {
+    if (state.enabled == value) return;
     state = state.copyWith(enabled: value);
     final prefs = await SharedPreferences.getInstance();
     _prefsCache = prefs;
     await prefs.setBool(_keyEnabled, value);
     await pushConfig();
-    if (!value) {
-      await _stopTrigger();
-      ref.invalidate(autoCaptureStatusProvider);
-      return true;
-    }
-    if (!NotificationPermission.supported) return false;
-    final granted = await NotificationPermission.request();
-    // 前台服务要同时满足「通知权限 + 无障碍权限」，由 ensureTrigger 统一判定。
-    if (granted) await ensureTrigger();
     ref.invalidate(autoCaptureStatusProvider);
-    return granted;
-  }
-
-  /// 无障碍权限是否真的开着（决定能不能启动前台服务）。
-  Future<bool> _accessibilityGranted() async {
-    try {
-      final status = await AutoCapturePlatform.status();
-      return status.supported && status.permissionEnabled;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _startTrigger() async {
-    try {
-      await AutoCapturePlatform.startTrigger();
-    } catch (_) {
-      // 通道不存在（桌面/Web）或后台启动受限：下次回前台再试。
-    }
-  }
-
-  Future<void> _stopTrigger() async {
-    try {
-      await AutoCapturePlatform.stopTrigger();
-    } catch (_) {
-      // 忽略
-    }
-  }
-
-  /// 按当前权限状态启停状态栏「一键识别」前台服务。
-  ///
-  /// 启动 / 回前台 / 从系统设置返回时都会调用：
-  /// - 通知权限被拒 → 不启动（也没法显示常驻通知）；
-  /// - **无障碍权限被关 → 不启动，并把已在跑的服务停掉**：服务本身没意义，
-  ///   常驻通知还会让用户误以为自动记账还在工作。此时由动态中心的
-  ///   「无障碍权限被关闭」待办 + 状态栏提醒接管（见 activity_provider）。
-  Future<void> ensureTrigger() async {
-    if (!state.enabled) {
-      await _stopTrigger();
-      return;
-    }
-    if (!NotificationPermission.supported) return;
-    try {
-      if (!await NotificationPermission.isGranted()) {
-        await _stopTrigger();
-        return;
-      }
-      if (await _accessibilityGranted()) {
-        await _startTrigger();
-      } else {
-        await _stopTrigger();
-      }
-    } catch (_) {
-      // 忽略
-    }
   }
 
   /// 把总开关下发给原生（监听名单由原生与 Dart 常量同步维护，不下发白名单）。
@@ -180,9 +116,6 @@ class AutoCaptureController {
     } catch (_) {
       // 非 Android 平台（Web/桌面）没有通道，静默跳过。
     }
-    // 每次同步都按权限复核一次前台服务：无障碍被关 → 不启动/停掉，
-    // 权限恢复（用户从系统设置回来）→ 自动恢复常驻通知。
-    await _ref.read(autoCaptureSettingsProvider.notifier).ensureTrigger();
     if (!settings.enabled) {
       _ref.invalidate(autoCaptureStatusProvider);
       return AutoCaptureSyncResult.empty;
@@ -216,6 +149,10 @@ class AutoCaptureController {
     if (draft.type == 'refund' && type == null) {
       throw StateError('退款需要关联原账单，请点「编辑」改类型后入账');
     }
+    // 转账 / 还款要选转出 + 转入账户，不能在结果页一键入账。
+    if (draft.type == 'transfer' && type == null) {
+      throw StateError('转账 / 还款需要选择转出与转入账户，请点「编辑」改一下再保存');
+    }
 
     final billType = type ?? AutoCaptureDefaults.billTypeOf(draft.type);
     final categories = await _ref.read(categoriesProvider.future);
@@ -224,15 +161,59 @@ class AutoCaptureController {
     if (accounts.isEmpty) throw StateError('当前账本还没有账户');
 
     final prefs = _ref.read(defaultAccountProvider);
-    final finalCategoryId =
-        categoryId ??
-        AutoCaptureDefaults.categoryId(
+    final aiDraft = draft.sourceType == 'screen_ai';
+
+    // 分类：AI 草稿只接受严格匹配结果，不回落「其他」；不确定就要求用户先选。
+    String? finalCategoryId = categoryId;
+    if (finalCategoryId == null) {
+      if (aiDraft) {
+        finalCategoryId = _validCategoryId(
+          categories,
+          billType,
+          draft.categoryId,
+        );
+        if (finalCategoryId == null) {
+          throw StateError('分类还没确认，请点「编辑」选择分类');
+        }
+      } else {
+        finalCategoryId = AutoCaptureDefaults.categoryId(
           categories: categories,
           type: billType,
           suggestedName: draft.suggestedCategoryName,
         );
+      }
+    }
+    if (finalCategoryId == null) {
+      throw StateError('缺少可用分类，请点「编辑」手动选择');
+    }
+
+    // 外币交易：金额口径/换算需要手动核对，直接确认入账会写错数。
+    if (aiDraft && type == null) {
+      final baseCurrency = (await _ref.read(
+        baseCurrencyProvider.future,
+      )).trim().toUpperCase();
+      final draftCurrency = (draft.currencyCode ?? '').trim().toUpperCase();
+      if (draftCurrency.isNotEmpty &&
+          baseCurrency.isNotEmpty &&
+          draftCurrency != baseCurrency) {
+        throw StateError(
+          '这笔是 $draftCurrency，与账本本位币 $baseCurrency 不同，'
+          '请点「编辑」确认币种后保存',
+        );
+      }
+    }
+
+    String? resolvedAccountId = accountId;
+    if (resolvedAccountId == null && draft.accountId != null) {
+      for (final a in accounts) {
+        if (a.id == draft.accountId && a.enabled) {
+          resolvedAccountId = a.id;
+          break;
+        }
+      }
+    }
     final finalAccountId =
-        accountId ??
+        resolvedAccountId ??
         AutoCaptureDefaults.accountId(
           accounts: accounts,
           sourceApp: draft.sourceApp,
@@ -242,9 +223,11 @@ class AutoCaptureController {
               ? prefs.incomeAccountId
               : prefs.expenseAccountId,
         );
-    if (finalCategoryId == null || finalAccountId == null) {
-      throw StateError('缺少可用分类或账户，请点「编辑」手动选择');
+    if (finalAccountId == null) {
+      throw StateError('缺少可用账户，请点「编辑」手动选择');
     }
+
+    final tagIds = await _resolveTagIds(draft.tagIds);
 
     // 商户与备注都进账单备注（与确认弹层同口径）。
     final comment = [merchant ?? draft.merchant, note ?? draft.note]
@@ -261,11 +244,41 @@ class AutoCaptureController {
           accountId: finalAccountId,
           time: time ?? draft.time ?? DateTime.now().millisecondsSinceEpoch,
           comment: comment.isEmpty ? null : comment,
+          tagIds: tagIds,
         );
     await _ref
         .read(autoCaptureRepoProvider)
         .updateStatus(draft.id, status: DraftStatus.confirmed, billId: billId);
     return billId;
+  }
+
+  static String? _validCategoryId(
+    List<Category> categories,
+    BillType type,
+    String? id,
+  ) {
+    if (id == null) return null;
+    for (final c in categories) {
+      if (c.id == id && c.type == type.dbName) return id;
+    }
+    return null;
+  }
+
+  /// 草稿里的标签 id（JSON 数组）→ 只保留当前账本仍存在的标签。
+  Future<List<String>> _resolveTagIds(String? raw) async {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final tags = await _ref.read(tagsProvider.future);
+      final valid = {for (final t in tags) t.id};
+      return [
+        for (final e in decoded)
+          if (e is String && valid.contains(e)) e,
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// 调试用：插入一条模拟候选，用来验证「候选 → 动态中心待办 → 入账」整条链路。

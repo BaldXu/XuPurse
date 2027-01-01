@@ -24,6 +24,7 @@ import 'state/date_header_tap_provider.dart';
 import 'state/date_header_tint_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
+import 'state/screen_capture_provider.dart';
 import 'state/icon_pack_provider.dart';
 import 'state/instant_open_provider.dart';
 import 'state/keyboard_haptic_provider.dart';
@@ -40,8 +41,10 @@ import 'ui/liquid_glass/glass_program.dart';
 import 'ui/layout/xp_page_scaffold_mixin.dart';
 import 'ui/pages/activity_center_page.dart';
 import 'ui/pages/main_shell.dart';
+import 'ui/pages/screen_capture_review_page.dart';
 import 'ui/theme.dart';
 import 'ui/tokens/design_tokens.dart';
+import 'ui/widgets/xp_snack.dart';
 
 /// 全局导航 key：供性能基线采集（lib/main_profile.dart）程序化导航使用，
 /// 生产路径无业务依赖。
@@ -82,6 +85,7 @@ Future<void> main() async {
   await AutoBackupNotifier.init();
   await BackupReminderNotifier.init();
   await AutoCaptureNotifier.init();
+  await ScreenCaptureNotifier.init();
   await ActivityPrefs.init();
   await UserProfileNotifier.init();
   await PageSearchNotifier.init();
@@ -173,8 +177,12 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       );
       // 自动记账：把原生队列里的采集事件搬进数据库（失败静默，不影响启动）。
       ref.read(autoCaptureControllerProvider).sync();
-      // 已启用且已授通知权限时，确保状态栏「一键识别」前台服务在跑。
-      unawaited(ref.read(autoCaptureSettingsProvider.notifier).ensureTrigger());
+      // 截图记账：开关打开且权限就绪时，确保状态栏常驻通知在跑。
+      unawaited(
+        ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger(),
+      );
+      // 截图记账：原生刚截好图并唤起 App 时，取走临时截图进入 AI 识别流程。
+      unawaited(_handlePendingScreenCapture());
       // 状态栏通知通道 + 冷启动点击来源（点通知进 App 时直达动态中心）。
       unawaited(ref.read(activityPushControllerProvider).bootstrap());
       // 周期记账：补记所有已到期但没生成的账单（幂等，重复触发安全）。
@@ -216,11 +224,41 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     super.dispose();
   }
 
+  /// 识屏记账·AI 识图：取走原生截好的临时截图。
+  ///
+  /// - 手动识别（mode=manual）：弹识别页，识别完进确认页；
+  /// - 自动监测兜底（mode=auto）：静默跑 AI，结果进待确认草稿（动态中心可见），
+  ///   失败只给一句提示，不打断用户。
+  Future<void> _handlePendingScreenCapture() async {
+    final nav = appNavigatorKey.currentState;
+    if (nav == null) return;
+    final shot = await ref
+        .read(screenCaptureControllerProvider)
+        .takePendingShot();
+    if (shot == null || !mounted) return;
+    if (shot.isAuto) {
+      final outcome = await ref
+          .read(screenCaptureControllerProvider)
+          .processFromFile(shot);
+      if (!mounted) return;
+      if (!outcome.ok && outcome.error != null) {
+        final ctx = nav.context;
+        if (ctx.mounted) showXpSnack(ctx, '识屏记账：${outcome.error}', error: true);
+      }
+      return;
+    }
+    await nav.push(
+      XpRoute<void>(builder: (_) => ScreenCaptureReviewPage(shot: shot)),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 用户从微信/支付宝切回 App：立刻同步一次，待确认列表马上能看到。
     if (state == AppLifecycleState.resumed) {
       ref.read(autoCaptureControllerProvider).sync();
+      // 截图记账：通知按钮截完图唤起 App → 回前台后立刻处理待识别截图。
+      unawaited(_handlePendingScreenCapture());
       // 回前台补记周期记账（App 长时间在后台时唯一可靠时机）。
       unawaited(ref.read(recurringControllerProvider).runDue());
       // 回前台重算备份提醒（跨过 7 天阈值时这次就能冒出消息）。

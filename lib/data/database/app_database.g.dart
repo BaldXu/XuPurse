@@ -12189,6 +12189,59 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tagIdsMeta = const VerificationMeta('tagIds');
+  @override
+  late final GeneratedColumn<String> tagIds = GeneratedColumn<String>(
+    'tag_ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _aiResultMeta = const VerificationMeta(
+    'aiResult',
+  );
+  @override
+  late final GeneratedColumn<String> aiResult = GeneratedColumn<String>(
+    'ai_result',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _suggestedCategoryNameMeta =
       const VerificationMeta('suggestedCategoryName');
   @override
@@ -12333,6 +12386,11 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
     type,
     txId,
     note,
+    currencyCode,
+    categoryId,
+    accountId,
+    tagIds,
+    aiResult,
     suggestedCategoryName,
     suggestedCategoryScore,
     paymentHint,
@@ -12428,6 +12486,39 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
       context.handle(
         _noteMeta,
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('tag_ids')) {
+      context.handle(
+        _tagIdsMeta,
+        tagIds.isAcceptableOrUnknown(data['tag_ids']!, _tagIdsMeta),
+      );
+    }
+    if (data.containsKey('ai_result')) {
+      context.handle(
+        _aiResultMeta,
+        aiResult.isAcceptableOrUnknown(data['ai_result']!, _aiResultMeta),
       );
     }
     if (data.containsKey('suggested_category_name')) {
@@ -12579,6 +12670,26 @@ class $AutoCaptureDraftsTable extends AutoCaptureDrafts
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
+      tagIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_ids'],
+      ),
+      aiResult: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ai_result'],
+      ),
       suggestedCategoryName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}suggested_category_name'],
@@ -12664,6 +12775,21 @@ class AutoCaptureDraft extends DataClass
   /// 页面备注/转账附言（如「转账」或用户识别的订单备注）。
   final String? note;
 
+  /// AI 识别出的币种（ISO 4217，如 CNY）；null = 按账本本位币理解。
+  final String? currencyCode;
+
+  /// AI 严格匹配到的分类 id（不确定时为空，确认页不得回落「其他」）。
+  final String? categoryId;
+
+  /// AI 严格匹配到的账户 id（不确定时为空，入账时回落用户默认账户）。
+  final String? accountId;
+
+  /// AI 匹配到的标签 id（JSON 数组字符串）。
+  final String? tagIds;
+
+  /// AI 识别附加信息 JSON：needsConfirm / evidence / model / isTransaction。
+  final String? aiResult;
+
   /// 规则近似匹配的建议分类名（只是建议，不自动入账）。
   final String? suggestedCategoryName;
 
@@ -12711,6 +12837,11 @@ class AutoCaptureDraft extends DataClass
     required this.type,
     this.txId,
     this.note,
+    this.currencyCode,
+    this.categoryId,
+    this.accountId,
+    this.tagIds,
+    this.aiResult,
     this.suggestedCategoryName,
     required this.suggestedCategoryScore,
     this.paymentHint,
@@ -12751,6 +12882,21 @@ class AutoCaptureDraft extends DataClass
     }
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || currencyCode != null) {
+      map['currency_code'] = Variable<String>(currencyCode);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
+    }
+    if (!nullToAbsent || tagIds != null) {
+      map['tag_ids'] = Variable<String>(tagIds);
+    }
+    if (!nullToAbsent || aiResult != null) {
+      map['ai_result'] = Variable<String>(aiResult);
     }
     if (!nullToAbsent || suggestedCategoryName != null) {
       map['suggested_category_name'] = Variable<String>(suggestedCategoryName);
@@ -12802,6 +12948,21 @@ class AutoCaptureDraft extends DataClass
       type: Value(type),
       txId: txId == null && nullToAbsent ? const Value.absent() : Value(txId),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      currencyCode: currencyCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currencyCode),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
+      tagIds: tagIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagIds),
+      aiResult: aiResult == null && nullToAbsent
+          ? const Value.absent()
+          : Value(aiResult),
       suggestedCategoryName: suggestedCategoryName == null && nullToAbsent
           ? const Value.absent()
           : Value(suggestedCategoryName),
@@ -12848,6 +13009,11 @@ class AutoCaptureDraft extends DataClass
       type: serializer.fromJson<String>(json['type']),
       txId: serializer.fromJson<String?>(json['txId']),
       note: serializer.fromJson<String?>(json['note']),
+      currencyCode: serializer.fromJson<String?>(json['currencyCode']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
+      tagIds: serializer.fromJson<String?>(json['tagIds']),
+      aiResult: serializer.fromJson<String?>(json['aiResult']),
       suggestedCategoryName: serializer.fromJson<String?>(
         json['suggestedCategoryName'],
       ),
@@ -12881,6 +13047,11 @@ class AutoCaptureDraft extends DataClass
       'type': serializer.toJson<String>(type),
       'txId': serializer.toJson<String?>(txId),
       'note': serializer.toJson<String?>(note),
+      'currencyCode': serializer.toJson<String?>(currencyCode),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'accountId': serializer.toJson<String?>(accountId),
+      'tagIds': serializer.toJson<String?>(tagIds),
+      'aiResult': serializer.toJson<String?>(aiResult),
       'suggestedCategoryName': serializer.toJson<String?>(
         suggestedCategoryName,
       ),
@@ -12910,6 +13081,11 @@ class AutoCaptureDraft extends DataClass
     String? type,
     Value<String?> txId = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    Value<String?> currencyCode = const Value.absent(),
+    Value<String?> categoryId = const Value.absent(),
+    Value<String?> accountId = const Value.absent(),
+    Value<String?> tagIds = const Value.absent(),
+    Value<String?> aiResult = const Value.absent(),
     Value<String?> suggestedCategoryName = const Value.absent(),
     int? suggestedCategoryScore,
     Value<String?> paymentHint = const Value.absent(),
@@ -12934,6 +13110,11 @@ class AutoCaptureDraft extends DataClass
     type: type ?? this.type,
     txId: txId.present ? txId.value : this.txId,
     note: note.present ? note.value : this.note,
+    currencyCode: currencyCode.present ? currencyCode.value : this.currencyCode,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    accountId: accountId.present ? accountId.value : this.accountId,
+    tagIds: tagIds.present ? tagIds.value : this.tagIds,
+    aiResult: aiResult.present ? aiResult.value : this.aiResult,
     suggestedCategoryName: suggestedCategoryName.present
         ? suggestedCategoryName.value
         : this.suggestedCategoryName,
@@ -12969,6 +13150,15 @@ class AutoCaptureDraft extends DataClass
       type: data.type.present ? data.type.value : this.type,
       txId: data.txId.present ? data.txId.value : this.txId,
       note: data.note.present ? data.note.value : this.note,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      tagIds: data.tagIds.present ? data.tagIds.value : this.tagIds,
+      aiResult: data.aiResult.present ? data.aiResult.value : this.aiResult,
       suggestedCategoryName: data.suggestedCategoryName.present
           ? data.suggestedCategoryName.value
           : this.suggestedCategoryName,
@@ -13016,6 +13206,11 @@ class AutoCaptureDraft extends DataClass
           ..write('type: $type, ')
           ..write('txId: $txId, ')
           ..write('note: $note, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('tagIds: $tagIds, ')
+          ..write('aiResult: $aiResult, ')
           ..write('suggestedCategoryName: $suggestedCategoryName, ')
           ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
           ..write('paymentHint: $paymentHint, ')
@@ -13045,6 +13240,11 @@ class AutoCaptureDraft extends DataClass
     type,
     txId,
     note,
+    currencyCode,
+    categoryId,
+    accountId,
+    tagIds,
+    aiResult,
     suggestedCategoryName,
     suggestedCategoryScore,
     paymentHint,
@@ -13073,6 +13273,11 @@ class AutoCaptureDraft extends DataClass
           other.type == this.type &&
           other.txId == this.txId &&
           other.note == this.note &&
+          other.currencyCode == this.currencyCode &&
+          other.categoryId == this.categoryId &&
+          other.accountId == this.accountId &&
+          other.tagIds == this.tagIds &&
+          other.aiResult == this.aiResult &&
           other.suggestedCategoryName == this.suggestedCategoryName &&
           other.suggestedCategoryScore == this.suggestedCategoryScore &&
           other.paymentHint == this.paymentHint &&
@@ -13099,6 +13304,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
   final Value<String> type;
   final Value<String?> txId;
   final Value<String?> note;
+  final Value<String?> currencyCode;
+  final Value<String?> categoryId;
+  final Value<String?> accountId;
+  final Value<String?> tagIds;
+  final Value<String?> aiResult;
   final Value<String?> suggestedCategoryName;
   final Value<int> suggestedCategoryScore;
   final Value<String?> paymentHint;
@@ -13124,6 +13334,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.type = const Value.absent(),
     this.txId = const Value.absent(),
     this.note = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.tagIds = const Value.absent(),
+    this.aiResult = const Value.absent(),
     this.suggestedCategoryName = const Value.absent(),
     this.suggestedCategoryScore = const Value.absent(),
     this.paymentHint = const Value.absent(),
@@ -13150,6 +13365,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     this.type = const Value.absent(),
     this.txId = const Value.absent(),
     this.note = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.tagIds = const Value.absent(),
+    this.aiResult = const Value.absent(),
     this.suggestedCategoryName = const Value.absent(),
     this.suggestedCategoryScore = const Value.absent(),
     this.paymentHint = const Value.absent(),
@@ -13179,6 +13399,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Expression<String>? type,
     Expression<String>? txId,
     Expression<String>? note,
+    Expression<String>? currencyCode,
+    Expression<String>? categoryId,
+    Expression<String>? accountId,
+    Expression<String>? tagIds,
+    Expression<String>? aiResult,
     Expression<String>? suggestedCategoryName,
     Expression<int>? suggestedCategoryScore,
     Expression<String>? paymentHint,
@@ -13205,6 +13430,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
       if (type != null) 'type': type,
       if (txId != null) 'tx_id': txId,
       if (note != null) 'note': note,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (categoryId != null) 'category_id': categoryId,
+      if (accountId != null) 'account_id': accountId,
+      if (tagIds != null) 'tag_ids': tagIds,
+      if (aiResult != null) 'ai_result': aiResult,
       if (suggestedCategoryName != null)
         'suggested_category_name': suggestedCategoryName,
       if (suggestedCategoryScore != null)
@@ -13235,6 +13465,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     Value<String>? type,
     Value<String?>? txId,
     Value<String?>? note,
+    Value<String?>? currencyCode,
+    Value<String?>? categoryId,
+    Value<String?>? accountId,
+    Value<String?>? tagIds,
+    Value<String?>? aiResult,
     Value<String?>? suggestedCategoryName,
     Value<int>? suggestedCategoryScore,
     Value<String?>? paymentHint,
@@ -13261,6 +13496,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
       type: type ?? this.type,
       txId: txId ?? this.txId,
       note: note ?? this.note,
+      currencyCode: currencyCode ?? this.currencyCode,
+      categoryId: categoryId ?? this.categoryId,
+      accountId: accountId ?? this.accountId,
+      tagIds: tagIds ?? this.tagIds,
+      aiResult: aiResult ?? this.aiResult,
       suggestedCategoryName:
           suggestedCategoryName ?? this.suggestedCategoryName,
       suggestedCategoryScore:
@@ -13314,6 +13554,21 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (tagIds.present) {
+      map['tag_ids'] = Variable<String>(tagIds.value);
+    }
+    if (aiResult.present) {
+      map['ai_result'] = Variable<String>(aiResult.value);
     }
     if (suggestedCategoryName.present) {
       map['suggested_category_name'] = Variable<String>(
@@ -13375,6 +13630,11 @@ class AutoCaptureDraftsCompanion extends UpdateCompanion<AutoCaptureDraft> {
           ..write('type: $type, ')
           ..write('txId: $txId, ')
           ..write('note: $note, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('accountId: $accountId, ')
+          ..write('tagIds: $tagIds, ')
+          ..write('aiResult: $aiResult, ')
           ..write('suggestedCategoryName: $suggestedCategoryName, ')
           ..write('suggestedCategoryScore: $suggestedCategoryScore, ')
           ..write('paymentHint: $paymentHint, ')
@@ -28111,6 +28371,11 @@ typedef $$AutoCaptureDraftsTableCreateCompanionBuilder =
       Value<String> type,
       Value<String?> txId,
       Value<String?> note,
+      Value<String?> currencyCode,
+      Value<String?> categoryId,
+      Value<String?> accountId,
+      Value<String?> tagIds,
+      Value<String?> aiResult,
       Value<String?> suggestedCategoryName,
       Value<int> suggestedCategoryScore,
       Value<String?> paymentHint,
@@ -28138,6 +28403,11 @@ typedef $$AutoCaptureDraftsTableUpdateCompanionBuilder =
       Value<String> type,
       Value<String?> txId,
       Value<String?> note,
+      Value<String?> currencyCode,
+      Value<String?> categoryId,
+      Value<String?> accountId,
+      Value<String?> tagIds,
+      Value<String?> aiResult,
       Value<String?> suggestedCategoryName,
       Value<int> suggestedCategoryScore,
       Value<String?> paymentHint,
@@ -28214,6 +28484,31 @@ class $$AutoCaptureDraftsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagIds => $composableBuilder(
+    column: $table.tagIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aiResult => $composableBuilder(
+    column: $table.aiResult,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -28342,6 +28637,31 @@ class $$AutoCaptureDraftsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagIds => $composableBuilder(
+    column: $table.tagIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aiResult => $composableBuilder(
+    column: $table.aiResult,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get suggestedCategoryName => $composableBuilder(
     column: $table.suggestedCategoryName,
     builder: (column) => ColumnOrderings(column),
@@ -28449,6 +28769,25 @@ class $$AutoCaptureDraftsTableAnnotationComposer
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get tagIds =>
+      $composableBuilder(column: $table.tagIds, builder: (column) => column);
+
+  GeneratedColumn<String> get aiResult =>
+      $composableBuilder(column: $table.aiResult, builder: (column) => column);
+
   GeneratedColumn<String> get suggestedCategoryName => $composableBuilder(
     column: $table.suggestedCategoryName,
     builder: (column) => column,
@@ -28555,6 +28894,11 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String> type = const Value.absent(),
                 Value<String?> txId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> currencyCode = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> tagIds = const Value.absent(),
+                Value<String?> aiResult = const Value.absent(),
                 Value<String?> suggestedCategoryName = const Value.absent(),
                 Value<int> suggestedCategoryScore = const Value.absent(),
                 Value<String?> paymentHint = const Value.absent(),
@@ -28580,6 +28924,11 @@ class $$AutoCaptureDraftsTableTableManager
                 type: type,
                 txId: txId,
                 note: note,
+                currencyCode: currencyCode,
+                categoryId: categoryId,
+                accountId: accountId,
+                tagIds: tagIds,
+                aiResult: aiResult,
                 suggestedCategoryName: suggestedCategoryName,
                 suggestedCategoryScore: suggestedCategoryScore,
                 paymentHint: paymentHint,
@@ -28607,6 +28956,11 @@ class $$AutoCaptureDraftsTableTableManager
                 Value<String> type = const Value.absent(),
                 Value<String?> txId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> currencyCode = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> tagIds = const Value.absent(),
+                Value<String?> aiResult = const Value.absent(),
                 Value<String?> suggestedCategoryName = const Value.absent(),
                 Value<int> suggestedCategoryScore = const Value.absent(),
                 Value<String?> paymentHint = const Value.absent(),
@@ -28632,6 +28986,11 @@ class $$AutoCaptureDraftsTableTableManager
                 type: type,
                 txId: txId,
                 note: note,
+                currencyCode: currencyCode,
+                categoryId: categoryId,
+                accountId: accountId,
+                tagIds: tagIds,
+                aiResult: aiResult,
                 suggestedCategoryName: suggestedCategoryName,
                 suggestedCategoryScore: suggestedCategoryScore,
                 paymentHint: paymentHint,

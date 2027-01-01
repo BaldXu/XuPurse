@@ -21,7 +21,10 @@ import java.io.File
  *
  * 方法：
  * - `status`：权限/连接/队列/最近抓取与最近一次被丢弃原因（真机调参靠它）
- * - `setConfig`：{enabled}，立即生效；监听名单见 AutoCaptureAccessibilityService
+ * - `setConfig`：{enabled}，自动记账总开关，立即生效；监听名单见 AutoCaptureAccessibilityService
+ * - `setScreenCaptureConfig`：{enabled}，截图记账独立开关（常驻通知/一键截图）
+ * - `takePendingScreenCapture`：取走待识别的截图（路径 + 来源/时间，只返回一次）
+ * - `clearPendingScreenCapture`：丢弃待识别截图（取消/关闭开关）
  * - `setTemplateAnchors`：{rules} 下发学习模板的「包名 + 锚点」索引（原生放行用）
  * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
  * - `clearQueue`：丢弃未消费事件
@@ -55,6 +58,24 @@ class AutoCaptureBridge(
                     AutoCaptureStore.setEnabled(activity, enabled)
                     AutoCaptureAccessibilityService.refreshConfig(activity)
                     result.success(statusMap())
+                }
+                "setScreenCaptureConfig" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    AutoCaptureStore.setScreenCaptureEnabled(activity, enabled)
+                    if (!enabled) AutoCaptureStore.clearPendingScreenShot(activity)
+                    AutoCaptureAccessibilityService.refreshConfig(activity)
+                    result.success(statusMap())
+                }
+                "setScreenCaptureAiConfig" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    AutoCaptureStore.setScreenCaptureAiEnabled(activity, enabled)
+                    AutoCaptureAccessibilityService.refreshConfig(activity)
+                    result.success(statusMap())
+                }
+                "takePendingScreenCapture" -> result.success(AutoCaptureStore.takePendingScreenShot(activity))
+                "clearPendingScreenCapture" -> {
+                    AutoCaptureStore.clearPendingScreenShot(activity)
+                    result.success(true)
                 }
                 "setTemplateAnchors" -> {
                     val raw = call.argument<String>("rules") ?: "[]"
@@ -270,6 +291,9 @@ class AutoCaptureBridge(
         }
         return mapOf(
             "enabled" to AutoCaptureStore.isEnabled(activity),
+            "screenCaptureEnabled" to AutoCaptureStore.isScreenCaptureEnabled(activity),
+            "screenCaptureAiEnabled" to AutoCaptureStore.isScreenCaptureAiEnabled(activity),
+            "screenCaptureLast" to AutoCaptureStore.lastScreenCaptureResult(activity),
             "permissionEnabled" to AutoCaptureAccessibilityService.isPermissionEnabled(activity),
             "serviceConnected" to AutoCaptureAccessibilityService.connected,
             "queueSize" to AutoCaptureStore.size(activity),

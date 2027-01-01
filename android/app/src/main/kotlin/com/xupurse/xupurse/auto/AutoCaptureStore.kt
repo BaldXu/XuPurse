@@ -27,6 +27,9 @@ object AutoCaptureStore {
     private const val KEY_LAST_REJECT_AT = "last_reject_at"
     private const val KEY_LAST_SAMPLE = "last_sample"
     private const val KEY_TEMPLATE_ANCHORS = "template_anchors"
+    private const val KEY_SCREEN_CAPTURE_ENABLED = "screen_capture_enabled"
+    private const val KEY_SCREEN_CAPTURE_AI = "screen_capture_ai_enabled"
+    private const val KEY_SCREEN_CAPTURE_LAST = "screen_capture_last_result"
 
     /** 队列文件超过该体积时裁剪（防止用户长期不开 App 撑爆存储）。 */
     private const val MAX_FILE_BYTES = 256 * 1024
@@ -77,6 +80,94 @@ object AutoCaptureStore {
         val dir = File(context.applicationContext.filesDir, "auto_capture")
         if (!dir.exists()) dir.mkdirs()
         return dir
+    }
+
+    /** 截图记账开关（与自动监听总开关独立，互不影响）。 */
+    fun isScreenCaptureEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SCREEN_CAPTURE_ENABLED, false)
+
+    fun setScreenCaptureEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SCREEN_CAPTURE_ENABLED, enabled).apply()
+    }
+
+    /**
+     * 截图识别是否走 AI（识屏记账的「AI 识别」开关 + AI 已配置 + 图片能力已验证，
+     * 由 Dart 侧算好「实际是否可用」再下发）。false = 走原来的本机 OCR。
+     */
+    fun isScreenCaptureAiEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SCREEN_CAPTURE_AI, false)
+
+    fun setScreenCaptureAiEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SCREEN_CAPTURE_AI, enabled).apply()
+    }
+
+    /** 截图记账最近一次结果文案（设置页状态展示用，不含任何交易内容）。 */
+    fun noteScreenCaptureResult(context: Context, message: String) {
+        prefs(context).edit().putString(KEY_SCREEN_CAPTURE_LAST, message).apply()
+    }
+
+    fun lastScreenCaptureResult(context: Context): String =
+        prefs(context).getString(KEY_SCREEN_CAPTURE_LAST, "") ?: ""
+
+    /** 临时截图目录（cacheDir 下，处理完由 Dart 读取后立即删除，不进相册/备份）。 */
+    fun screenCaptureDir(context: Context): File {
+        val dir = File(context.applicationContext.cacheDir, "screen_capture")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    /**
+     * 写入一张待识别的截图。
+     *
+     * 只保留最近一张：先删旧 meta（提交标记）再写图，最后写 meta —— 中途被杀
+     * 只会留下无 meta 的孤儿图，Dart 侧读不到半成品。
+     */
+    @Synchronized
+    fun writePendingScreenShot(context: Context, bytes: ByteArray, meta: JSONObject): Boolean {
+        val dir = screenCaptureDir(context)
+        return try {
+            val metaFile = File(dir, "pending.json")
+            if (metaFile.exists()) metaFile.delete()
+            val image = File(dir, "pending.jpg")
+            image.writeBytes(bytes)
+            meta.put("path", image.absolutePath)
+            metaFile.writeText(meta.toString(), Charsets.UTF_8)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * 取走待识别的截图元信息（只返回一次：读后删除 meta；图片由 Dart 读完删除）。
+     * meta.mode = manual（手动识别）/ auto（自动监测兜底）。
+     */
+    @Synchronized
+    fun takePendingScreenShot(context: Context): String? {
+        val dir = screenCaptureDir(context)
+        val metaFile = File(dir, "pending.json")
+        if (!metaFile.exists()) return null
+        return try {
+            val raw = metaFile.readText(Charsets.UTF_8)
+            metaFile.delete()
+            raw
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** 清理待处理截图（关闭开关 / 识别失败 / 取消时兜底调用）。 */
+    @Synchronized
+    fun clearPendingScreenShot(context: Context) {
+        val dir = screenCaptureDir(context)
+        try {
+            File(dir, "pending.json").delete()
+            dir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("pending.")) f.delete()
+            }
+        } catch (_: Throwable) {
+            // 忽略
+        }
     }
 
     /**
