@@ -17,6 +17,7 @@ class ActivityMessageTile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.footer,
+    this.expanded = false,
   });
 
   final ActivityEntry entry;
@@ -29,6 +30,9 @@ class ActivityMessageTile extends StatelessWidget {
   /// 为空时高度为 0，不占位。
   final Widget? footer;
 
+  /// 单击展开：标题与正文不再截断，显示完整文本。
+  final bool expanded;
+
   IconData get _icon => switch (entry.message.type) {
     'backupFailed' => Icons.backup_outlined,
     'backupSucceeded' => Icons.backup_outlined,
@@ -38,6 +42,8 @@ class ActivityMessageTile extends StatelessWidget {
     'importFailed' => Icons.file_download_off_outlined,
     'importSucceeded' => Icons.file_download_done_outlined,
     'autoCapturePending' => Icons.document_scanner_outlined,
+    'voiceAiFailed' => Icons.mic_none_rounded,
+    'voiceAiInterrupted' => Icons.mic_none_rounded,
     'budgetReminder' => Icons.savings_outlined,
     _ => switch (entry.category) {
       ActivityCategory.pending => Icons.error_outline,
@@ -126,8 +132,10 @@ class ActivityMessageTile extends StatelessWidget {
                           Expanded(
                             child: Text(
                               message.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: expanded ? null : 1,
+                              overflow: expanded
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
                               style: textTheme.bodyLarge?.copyWith(
                                 fontWeight: unread
                                     ? FontWeight.w600
@@ -139,13 +147,21 @@ class ActivityMessageTile extends StatelessWidget {
                       ),
                       if ((message.body ?? '').isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          message.body!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : XpMotion.micro,
+                          alignment: Alignment.topCenter,
+                          child: Text(
+                            message.body!,
+                            maxLines: expanded ? null : 2,
+                            overflow: expanded
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              height: 1.35,
+                            ),
                           ),
                         ),
                       ],

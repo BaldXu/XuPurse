@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/enums.dart';
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
+import '../../domain/ai_bookkeeping/ai_source.dart';
 import '../../domain/auto_capture/auto_capture_defaults.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_snapshot.dart';
@@ -37,6 +38,7 @@ import '../widgets/xp_empty_state.dart';
 import '../widgets/xp_param_row.dart';
 import '../widgets/xp_sheet.dart';
 import '../widgets/xp_snack.dart';
+import 'ai_draft_feedback_page.dart';
 import 'bookkeeping_page.dart';
 
 /// 用户在结果页做出的操作（返回给调用方决定提示与后续动作）。
@@ -138,10 +140,18 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
           ? const SizedBox.shrink()
           : draft == null
           ? _missing(context)
-          : _readBody(draft, categories, accounts),
-      bottomNavigationBar: _loading || draft == null
-          ? null
-          : _bottomBar(draft, categories),
+          : Stack(
+              children: [
+                Positioned.fill(child: _readBody(draft, categories, accounts)),
+                // 悬浮在内容之上：不铺底部底栏背景，列表内容从按钮下方滚过。
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _bottomBar(draft, categories),
+                ),
+              ],
+            ),
     );
   }
 
@@ -166,16 +176,20 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
     final type = _billTypeOf(draft);
     final suggestedCategory = _resolveCategoryId(draft, categories, type);
     final defaultAccount = _resolveAccountId(draft, accounts, type, prefs);
-    final isScreenAi = draft.sourceType == 'screen_ai';
+    final isScreenAi = isAiBookkeepingSource(draft.sourceType);
     final aiNeeds = _aiNeedsConfirm(draft);
     final blockReason = _confirmBlockReason(draft, categories);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         XpSpacing.l,
         XpSpacing.s,
         XpSpacing.l,
-        XpSpacing.l,
+        XpSpacing.l +
+            44 +
+            XpSpacing.s +
+            XpSpacing.m +
+            MediaQuery.viewPaddingOf(context).bottom,
       ),
       children: [
         _HeroCard(draft: draft, type: type, amount: draft.amount),
@@ -206,6 +220,17 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
           _sectionLabel('识别原文'),
           _rawCard(draft),
         ],
+        const SizedBox(height: XpSpacing.m),
+        XpCard(
+          padding: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: XpParamRow(
+            leadingIcon: Icons.chat_bubble_outline,
+            label: '跟 AI 反馈调整识别结果',
+            subtitle: '告诉 AI 哪里识别不对、应该怎么改，确认后再应用',
+            onTap: _saving ? null : _openAiFeedback,
+          ),
+        ),
         if (AutoCaptureSnapshot.tryParse(draft.pageSnapshot)
             case final snapshot? when snapshot.isUsable) ...[
           const SizedBox(height: XpSpacing.l),
@@ -250,6 +275,10 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
       borderRadius: BorderRadius.circular(XpRadius.c),
     );
     const height = 44.0;
+    // 悬浮按钮禁用态必须是实心灰（不透明），不要半透明色。
+    final disabledBg = scheme.surfaceContainerHighest;
+    final disabledFg = scheme.onSurfaceVariant;
+    final shadowColor = Colors.black.withValues(alpha: 0.22);
 
     return SafeArea(
       top: false,
@@ -268,6 +297,9 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
                 onPressed: _saving ? null : _discard,
                 height: height,
                 expand: true,
+                elevation: 3,
+                disabledBackgroundColor: disabledBg,
+                disabledForegroundColor: disabledFg,
                 child: const Text('放弃'),
               ),
             ),
@@ -278,12 +310,13 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
                 style: FilledButton.styleFrom(
                   backgroundColor: whiteBg,
                   foregroundColor: scheme.primary,
-                  disabledBackgroundColor: whiteBg.withValues(alpha: 0.5),
-                  disabledForegroundColor: scheme.primary.withValues(
-                    alpha: 0.35,
-                  ),
+                  disabledBackgroundColor: disabledBg,
+                  disabledForegroundColor: disabledFg,
                   minimumSize: const Size.fromHeight(height),
                   shape: shape,
+                  elevation: 3,
+                  shadowColor: shadowColor,
+                  surfaceTintColor: Colors.transparent,
                 ),
                 child: const Text('编辑'),
               ),
@@ -296,12 +329,20 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(height),
                   shape: shape,
+                  elevation: 3,
+                  shadowColor: shadowColor,
+                  surfaceTintColor: Colors.transparent,
+                  disabledBackgroundColor: disabledBg,
+                  disabledForegroundColor: disabledFg,
                 ),
                 child: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       )
                     : const Text('确认入账'),
               ),
@@ -356,7 +397,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             label: '分类',
             value:
                 categoryName ??
-                (draft.sourceType == 'screen_ai' ? '未识别，请选择' : '其他'),
+                (isAiBookkeepingSource(draft.sourceType) ? '未识别，请选择' : '其他'),
             showChevron: false,
           ),
           const XpParamDivider(),
@@ -491,6 +532,20 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
 
   // ---------- 动作 ----------
 
+  /// 带着这条识别结果进入 AI 反馈聊天；用户确认应用调整后刷新本页。
+  Future<void> _openAiFeedback() async {
+    final draft = _draft;
+    if (draft == null || _saving) return;
+    final applied = await Navigator.of(context).push<bool>(
+      XpRoute<bool>(builder: (_) => AiDraftFeedbackPage(draftId: draft.id)),
+    );
+    if (!mounted || applied != true) return;
+    await _load();
+    if (mounted) {
+      showXpSnack(context, '已应用 AI 调整，请核对后再确认入账');
+    }
+  }
+
   Future<void> _openLearn(
     AutoCaptureDraft draft,
     AutoCaptureSnapshot snapshot,
@@ -592,7 +647,7 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
   // ---------- 小工具 ----------
 
   static bool _isAiDraft(AutoCaptureDraft draft) =>
-      draft.sourceType == 'screen_ai';
+      isAiBookkeepingSource(draft.sourceType);
 
   static BillType _billTypeOf(AutoCaptureDraft draft) {
     switch (draft.type) {

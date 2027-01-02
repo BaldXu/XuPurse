@@ -28,6 +28,7 @@ import 'budget_providers.dart';
 import 'recurring_streams.dart';
 import 'screen_capture_provider.dart';
 import 'update_provider.dart';
+import 'voice_ai_submitter.dart';
 
 // ---------- SharedPreferences 预热 ----------
 
@@ -372,6 +373,7 @@ class AutoCapturePermissionLossNotifier extends Notifier<int?> {
 final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
   final flags = ref.watch(activityFlagsProvider);
   final session = ref.watch(activitySessionProvider);
+  final voiceQueue = ref.watch(voiceAiQueueProvider);
   final backup = ref.watch(autoBackupProvider);
   final update = ref.watch(updateProvider);
   final recurring =
@@ -424,8 +426,29 @@ final activityMessagesProvider = Provider<List<ActivityEntry>>((ref) {
     ),
   );
 
+  // 上次退出 App 时没处理完的语音记账文本：投影成一条待办（用户选继续/取消）。
+  final interrupted = voiceQueue.interrupted;
+  final all = <ActivityMessage>[...messages];
+  if (interrupted.isNotEmpty) {
+    all.add(
+      ActivityMessage(
+        id: 'voiceAiInterrupted:${interrupted.first.id}',
+        type: 'voiceAiInterrupted',
+        category: ActivityCategory.pending,
+        title: '上次语音记账的 AI 处理没完成',
+        body:
+            '退出 App 时还有 ${interrupted.length} 条语音记账文本没交给 AI 处理。'
+            '点开选择「继续」或「取消」。',
+        time: interrupted.first.submittedAt,
+        related: const ActivityRelated('voiceAiQueue'),
+        searchParts: const ['语音记账', '语音', 'AI', '未处理', '继续', '取消'],
+      ),
+    );
+    all.sort((a, b) => b.time.compareTo(a.time));
+  }
+
   return [
-    for (final m in messages)
+    for (final m in all)
       if (!flags.clearedIds.contains(m.id))
         ActivityEntry(
           m,

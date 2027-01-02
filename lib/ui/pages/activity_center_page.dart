@@ -18,6 +18,7 @@ import '../../state/backup_reminder_provider.dart';
 import '../../state/budget_providers.dart';
 import '../../state/providers.dart';
 import '../../state/recurring_provider.dart';
+import '../../state/voice_ai_submitter.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/activity_message_tile.dart';
@@ -160,7 +161,8 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     if (!mounted) return;
     // 周期记账 / 备份提醒：点一下就地展开操作区（不直接跳页，防误触）。
     if (entry.message.type == 'recurringGenerated' ||
-        entry.message.type == 'backupOverdue') {
+        entry.message.type == 'backupOverdue' ||
+        entry.message.type == 'voiceAiInterrupted') {
       setState(() {
         _expandedId = _expandedId == entry.id ? null : entry.id;
       });
@@ -202,7 +204,24 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
       return;
     }
     final related = entry.message.related;
-    if (related == null) return;
+    const handledRelated = {
+      'backup',
+      'import',
+      'update',
+      'rule',
+      'bill',
+      'autoCapturePermission',
+      'budget',
+    };
+    if (related == null || !handledRelated.contains(related.type)) {
+      // 没有可跳转动作的通知/记录：单击就地展开/收起完整文本。
+      if ((entry.message.body ?? '').trim().isNotEmpty) {
+        setState(() {
+          _expandedId = _expandedId == entry.id ? null : entry.id;
+        });
+      }
+      return;
+    }
     switch (related.type) {
       case 'backup':
         await _pushPage(const BackupPage());
@@ -897,8 +916,61 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
         onGoBackup: _goBackupFromReminder,
         onDisable: () => _disableBackupReminder(entry),
       ),
+      'voiceAiInterrupted' => _voiceInterruptedActions(),
       _ => null,
     };
+  }
+
+  /// 上次退出 App 时遗留的语音记账：继续处理 / 取消。
+  Widget _voiceInterruptedActions() {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _continueVoiceInterrupted,
+            icon: const Icon(Icons.play_arrow_rounded, size: 17),
+            label: const Text('继续'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(38),
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+            ),
+          ),
+        ),
+        const SizedBox(width: XpSpacing.s),
+        Expanded(
+          child: TextButton.icon(
+            onPressed: _cancelVoiceInterrupted,
+            icon: const Icon(Icons.close, size: 17),
+            label: const Text('取消'),
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.error,
+              minimumSize: const Size.fromHeight(38),
+              padding: const EdgeInsets.symmetric(horizontal: XpSpacing.s),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _continueVoiceInterrupted() async {
+    await ref.read(voiceAiQueueProvider.notifier).continueInterrupted();
+    if (!mounted) return;
+    showXpSnack(context, '已继续处理上次没完成的语音记账');
+  }
+
+  Future<void> _cancelVoiceInterrupted() async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '取消上次的语音记账？',
+      content: '还没交给 AI 处理的语音识别文本会被丢弃；已经生成的明细不受影响。',
+      confirmLabel: '取消处理',
+    );
+    if (!ok || !mounted) return;
+    await ref.read(voiceAiQueueProvider.notifier).cancelInterrupted();
+    if (!mounted) return;
+    showXpSnack(context, '已取消上次遗留的语音记账');
   }
 
   /// 预算提醒行下方的临时免打扰操作：仅本周 / 本月（年度不需要单独免打扰，
@@ -1028,8 +1100,11 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     final tile = ActivityMessageTile(
       entry: entry,
       onTap: () => _open(entry),
-      onLongPress: entry.isPending ? () => _confirmDone(entry) : null,
+      onLongPress: entry.isPending && entry.message.type != 'voiceAiInterrupted'
+          ? () => _confirmDone(entry)
+          : null,
       footer: _footerFor(entry),
+      expanded: _expandedId == entry.id,
     );
     if (entry.message.type != 'budgetReminder') return tile;
     return Column(

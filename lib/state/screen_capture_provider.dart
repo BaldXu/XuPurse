@@ -7,7 +7,6 @@
 ///   已验证时生效；关闭时和以前一样走本机 OCR，不消耗 Token）。
 library;
 
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,9 +21,9 @@ import '../domain/ai/ai_types.dart';
 import '../domain/ai_bookkeeping/ai_bill_draft.dart';
 import '../domain/ai_bookkeeping/ai_bill_parser.dart';
 import '../domain/ai_bookkeeping/ai_bookkeeping_engine.dart';
-import '../domain/auto_capture/auto_capture_models.dart';
+import '../domain/ai_bookkeeping/ai_draft_saver.dart';
+import '../domain/ai_bookkeeping/ai_source.dart';
 import '../domain/screen_capture/screen_capture_models.dart';
-import '../domain/services/auto_capture_service.dart';
 import 'auto_capture_provider.dart';
 import 'providers.dart';
 
@@ -319,81 +318,27 @@ class ScreenCaptureController {
     }
 
     final repo = _ref.read(autoCaptureRepoProvider);
-    final ids = <String>[];
-    var duplicateBlocked = false;
-    for (final bill in result.bills) {
-      final candidate = _candidateOf(shot: shot, bill: bill);
-      final fingerprint = AutoCaptureService.fingerprintOf(candidate);
-      final existing = await repo.findByFingerprint(fingerprint);
-      final aiResult = jsonEncode({
-        'engine': 'ai_bookkeeping',
-        'model': config.model,
-        'configName': config.name,
-        'confidence': bill.confidence,
-        'needsConfirm': bill.needsConfirm,
-        'evidence': bill.evidence,
-        'currencyCode': bill.currencyCode,
-        'baseCurrency': context.baseCurrency,
-        'reason': result.reason,
-      });
-      if (existing != null && existing.status == 'confirmed' && !forceNew) {
-        // 疑似与已入账的交易重复：不覆盖、不直接新建，交给用户决定。
-        duplicateBlocked = true;
-        continue;
-      }
-      final useFingerprint = forceNew && existing != null
-          ? '$fingerprint|again${nowMs + ids.length}'
-          : fingerprint;
-      final id = await repo.upsertAiDraft(
-        fingerprint: useFingerprint,
-        candidate: candidate,
-        categoryId: bill.categoryId,
-        categoryName: bill.categoryName,
-        accountId: bill.accountId,
-        currencyCode: bill.currencyCode,
-        tagIds: bill.tagIds,
-        aiResult: aiResult,
-      );
-      if (!ids.contains(id)) ids.add(id);
-    }
+    final saved = await AiDraftSaver(repo).save(
+      bills: result.bills,
+      sourceType: kAiSourceScreen,
+      sourceApp: shot.packageName,
+      appLabel: shot.label,
+      capturedAt: shot.capturedAt,
+      model: config.model,
+      configName: config.name,
+      baseCurrency: context.baseCurrency,
+      reason: result.reason,
+      forceNew: forceNew,
+      nowMs: nowMs,
+    );
 
-    if (ids.isEmpty && duplicateBlocked) {
+    if (saved.draftIds.isEmpty && saved.duplicateBlocked) {
       return const ScreenCaptureOutcome(
         error: '疑似与已入账的交易重复，没有新建草稿。如确实要再记一笔，可以点「仍然新建」',
         duplicate: true,
       );
     }
-    return ScreenCaptureOutcome(draftIds: List.unmodifiable(ids));
-  }
-
-  TransactionCandidate _candidateOf({
-    required ScreenCaptureShot shot,
-    required AiBillDraft bill,
-  }) {
-    final missing = <String>[
-      if (bill.amount == null) 'amount',
-      if (bill.merchant == null) 'merchant',
-      if (bill.time == null) 'time',
-      if (bill.txId == null) 'txId',
-    ];
-    return TransactionCandidate(
-      sourceApp: shot.packageName,
-      appLabel: shot.label,
-      amount: bill.amount,
-      merchant: bill.merchant,
-      time: bill.time ?? shot.capturedAt,
-      type: bill.type,
-      txId: bill.txId,
-      rawText: bill.evidence ?? '',
-      confidence: bill.confidence,
-      missingFields: missing,
-      captureStatus: CaptureStatus.ok,
-      capturedAt: shot.capturedAt,
-      note: bill.note,
-      categoryName: bill.categoryName,
-      categoryMatchScore: bill.categoryId == null ? 0 : 100,
-      paymentHint: null,
-    );
+    return ScreenCaptureOutcome(draftIds: saved.draftIds);
   }
 
   static String _aiErrorText(AiApiException e) {

@@ -38,6 +38,8 @@ class XpButton extends StatelessWidget {
     this.borderRadius = XpRadius.c,
     this.textStyle,
     this.elevation,
+    this.disabledBackgroundColor,
+    this.disabledForegroundColor,
   });
 
   /// 点击回调；null = 禁用。
@@ -70,6 +72,12 @@ class XpButton extends StatelessWidget {
   /// 阴影高度；非空时按钮呈现悬浮感（底部悬浮操作按钮用）。
   final double? elevation;
 
+  /// 可选：覆盖禁用态底色（默认半透明）；悬浮操作栏请传实心灰避免半透明。
+  final Color? disabledBackgroundColor;
+
+  /// 可选：覆盖禁用态前景色（默认半透明）。
+  final Color? disabledForegroundColor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -93,8 +101,10 @@ class XpButton extends StatelessWidget {
     final style = FilledButton.styleFrom(
       backgroundColor: bg,
       foregroundColor: fg,
-      disabledBackgroundColor: bg.withValues(alpha: 0.38),
-      disabledForegroundColor: fg.withValues(alpha: 0.38),
+      disabledBackgroundColor:
+          disabledBackgroundColor ?? bg.withValues(alpha: 0.38),
+      disabledForegroundColor:
+          disabledForegroundColor ?? fg.withValues(alpha: 0.38),
       shape: XpShape.smooth(borderRadius: BorderRadius.circular(borderRadius)),
       minimumSize: Size(expand ? double.infinity : 0, height),
       elevation: elevation,

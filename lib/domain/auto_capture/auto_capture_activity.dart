@@ -12,6 +12,7 @@ library;
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
 import '../activity/activity_message.dart';
+import '../ai_bookkeeping/ai_source.dart';
 import 'auto_capture_models.dart';
 
 /// 待确认候选 → 待处理消息（每个候选一条）。
@@ -50,7 +51,7 @@ List<ActivityMessage> buildAutoCaptureMessages(List<AutoCaptureDraft> drafts) {
         time: draft.time ?? draft.capturedAt,
         related: ActivityRelated('autoCapture', draft.id),
         searchParts: [
-          '识屏记账',
+          aiSourceShortLabel(draft.sourceType),
           '自动记账',
           '待确认',
           if (app.isNotEmpty) app,

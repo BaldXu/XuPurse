@@ -11,6 +11,7 @@ import '../data/auto_capture/auto_capture_platform.dart';
 import '../data/auto_capture/auto_capture_template_store.dart';
 import '../data/database/app_database.dart';
 import '../data/repositories/auto_capture_repository.dart';
+import '../domain/ai_bookkeeping/ai_source.dart';
 import '../domain/auto_capture/auto_capture_defaults.dart';
 import '../domain/auto_capture/auto_capture_models.dart';
 import '../domain/services/auto_capture_service.dart';
@@ -161,27 +162,21 @@ class AutoCaptureController {
     if (accounts.isEmpty) throw StateError('当前账本还没有账户');
 
     final prefs = _ref.read(defaultAccountProvider);
-    final aiDraft = draft.sourceType == 'screen_ai';
+    final aiDraft = isAiBookkeepingSource(draft.sourceType);
 
-    // 分类：AI 草稿只接受严格匹配结果，不回落「其他」；不确定就要求用户先选。
-    String? finalCategoryId = categoryId;
+    // 分类：优先用草稿里严格匹配到的分类 id（AI 草稿与合并草稿都适用），
+    // 避免结果页显示的分类和实际入账分类不一致；AI 草稿不回落「其他」。
+    String? finalCategoryId =
+        categoryId ?? _validCategoryId(categories, billType, draft.categoryId);
     if (finalCategoryId == null) {
       if (aiDraft) {
-        finalCategoryId = _validCategoryId(
-          categories,
-          billType,
-          draft.categoryId,
-        );
-        if (finalCategoryId == null) {
-          throw StateError('分类还没确认，请点「编辑」选择分类');
-        }
-      } else {
-        finalCategoryId = AutoCaptureDefaults.categoryId(
-          categories: categories,
-          type: billType,
-          suggestedName: draft.suggestedCategoryName,
-        );
+        throw StateError('分类还没确认，请点「编辑」选择分类');
       }
+      finalCategoryId = AutoCaptureDefaults.categoryId(
+        categories: categories,
+        type: billType,
+        suggestedName: draft.suggestedCategoryName,
+      );
     }
     if (finalCategoryId == null) {
       throw StateError('缺少可用分类，请点「编辑」手动选择');

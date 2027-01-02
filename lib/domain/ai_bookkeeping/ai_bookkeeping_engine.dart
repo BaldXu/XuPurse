@@ -79,6 +79,7 @@ class AiBookkeepingEngine {
 - confidence：0 到 1 的识别把握
 
 当前账本：
+- 当前时间：${_formatTime(context.nowMs)}
 - 本位币：${context.baseCurrency}
 ${categoryLines.join('\n')}
 - 账户列表：${accountNames.isEmpty ? '（无）' : accountNames.join('、')}
@@ -87,7 +88,7 @@ ${categoryLines.join('\n')}
 规则：
 1. 内容必须确实代表已经发生的交易才填 isTransaction=true。商品浏览页、支付页面但尚未完成、聊天记录、账单列表 / 汇总页、资产或设置页等，一律 isTransaction=false、transactions=[]，并在 reason 中说明原因。
 2. 结合交易语义判断方向：不要简单按商家名称映射固定分类（例如瑞幸咖啡通常是餐饮 / 饮品、滴滴出行通常是交通 / 打车、Steam 通常是娱乐 / 游戏）；Apple.com/bill 等需要结合交易内容判断，不能直接认定为会员订阅；信用卡还款属于 transfer，不是普通消费。
-3. 金额、时间、商家只能来自内容，禁止编造。缺失或不明确的字段填 null，并写入 needsConfirm。
+3. 金额、时间、商家只能来自内容，禁止编造。缺失或不明确的字段填 null，并写入 needsConfirm。内容里说「今天 / 昨天 / 前天 / 早上 / 下午」等相对时间时，按上面的「当前时间」换算成具体的 YYYY-MM-DD HH:mm；只说了日期没说明时刻就不写时刻。金额可能是中文数字（如十五块、二十八）时换算成数字。
 4. 分类必须结合当前账本的分类列表、交易内容与用户习惯选择，禁止自造；没有把握就 null。
 5. 一次内容包含多笔交易时全部列出，不要合并成一笔。
 6. 只输出 JSON。
@@ -157,7 +158,7 @@ ${categoryLines.join('\n')}
         topP: config.topP,
         thinkingLevel: AiThinkingLevel.off,
         attachment: attachment,
-        timeout: const Duration(seconds: 90),
+        timeout: const Duration(seconds: 30),
       );
       AiTurnResult? result;
       await for (final ev in adapter.run(request)) {

@@ -53,5 +53,7 @@
 	<string>用于从相册选择图片并裁剪成自定义分类图标（图片只保存在本机）</string>
 	<key>NSCameraUsageDescription</key>
 	<string>用于拍照并裁剪成自定义分类图标（图片只保存在本机）</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于语音记账：在本机将语音转成文字（录音不上传、不长期保存）</string>
 </dict>
 </plist>

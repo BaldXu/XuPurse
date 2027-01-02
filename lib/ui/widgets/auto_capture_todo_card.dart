@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/amount.dart';
 import '../../data/database/app_database.dart';
+import '../../domain/ai_bookkeeping/ai_source.dart';
 import '../../domain/auto_capture/auto_capture_models.dart';
 import '../tokens/design_tokens.dart';
 import 'app_icon.dart';
@@ -83,7 +84,11 @@ class AutoCaptureTodoCard extends StatelessWidget {
                           spacing: 6,
                           runSpacing: 4,
                           children: [
-                            _pill('识屏记账', scheme.primary, textTheme),
+                            _pill(
+                              aiSourceShortLabel(draft.sourceType),
+                              scheme.primary,
+                              textTheme,
+                            ),
                             _pill(
                               _isRefund ? '待处理' : '待确认',
                               XpSemanticColors.warning,
@@ -175,7 +180,11 @@ class AutoCaptureTodoCard extends StatelessWidget {
         child: name != null
             ? AppIcon(name: name, size: 22)
             : Icon(
-                Icons.document_scanner_outlined,
+                switch (draft.sourceType) {
+                  kAiSourceVoice => Icons.mic_none_rounded,
+                  kAiSourceText => Icons.notes_rounded,
+                  _ => Icons.document_scanner_outlined,
+                },
                 size: 20,
                 color: scheme.primary,
               ),

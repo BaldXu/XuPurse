@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/theme_provider.dart';
@@ -14,7 +15,9 @@ class XpFab extends StatefulWidget {
   const XpFab({
     super.key,
     required this.onPressed,
+    this.onLongPress,
     this.icon,
+    this.pressedIcon,
     this.label,
     this.tooltip,
     this.heroTag,
@@ -24,8 +27,14 @@ class XpFab extends StatefulWidget {
 
   final VoidCallback? onPressed;
 
+  /// 可选长按回调（如「记一笔」长按语音记账）；null = 不响应长按。
+  final VoidCallback? onLongPress;
+
   /// 图标(icon-only FAB 时必传,label 传 null)。
   final Widget? icon;
+
+  /// 可选：手指按下时显示的临时图标（松开/取消后恢复 [icon]）。
+  final Widget? pressedIcon;
 
   /// 标签(非空 = FloatingActionButton.extended)。
   final Widget? label;
@@ -80,51 +89,69 @@ class _XpFabState extends State<XpFab> {
         ? Colors.white
         : (widget.foregroundColor ?? scheme.primary);
 
+    // 长按语音入口与 Tooltip 默认的长按手势会抢事件：有 onLongPress 时
+    // 不再给 FloatingActionButton 挂 tooltip，避免长按只弹 tooltip。
+    final fabTooltip = widget.onLongPress != null ? null : widget.tooltip;
+    final icon = (_pressed && !disabled && widget.pressedIcon != null)
+        ? widget.pressedIcon
+        : widget.icon;
     Widget fab;
     if (widget.label != null) {
       fab = FloatingActionButton.extended(
         heroTag: widget.heroTag,
-        tooltip: widget.tooltip,
+        tooltip: fabTooltip,
         onPressed: widget.onPressed,
         backgroundColor: backgroundColor,
         foregroundColor: foregroundColor,
         elevation: cardsOn ? 0 : null,
-        icon: widget.icon,
+        icon: icon,
         label: widget.label!,
       );
     } else {
       fab = FloatingActionButton(
         heroTag: widget.heroTag,
-        tooltip: widget.tooltip,
+        tooltip: fabTooltip,
         onPressed: widget.onPressed,
         backgroundColor: backgroundColor,
         foregroundColor: foregroundColor,
         elevation: cardsOn ? 0 : null,
         shape: cardsOn ? shape : null,
-        child: widget.icon,
+        child: icon,
       );
     }
 
     // 按压缩放只作用于模糊层之上的内容层：磨砂表面固定不动，
     // BackdropFilter 采样区不随按压缩放 → 按压期间零模糊重算。
-    if (!reduceMotion) {
-      fab = Listener(
-        onPointerDown: (_) => setState(() => _pressed = true),
-        onPointerUp: (_) => setState(() => _pressed = false),
-        onPointerCancel: (_) => setState(() => _pressed = false),
-        child: AnimatedScale(
-          scale: _pressed ? 0.96 : 1.0,
-          duration: XpMotion.micro,
-          curve: XpMotion.easeOut,
-          child: fab,
-        ),
-      );
-    }
+    // 按下图标切换与 reduce-motion 无关：始终监听指针状态。
+    fab = Listener(
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: reduceMotion
+          ? fab
+          : AnimatedScale(
+              scale: _pressed ? 0.96 : 1.0,
+              duration: XpMotion.micro,
+              curve: XpMotion.easeOut,
+              child: fab,
+            ),
+    );
 
     if (cardsOn && !disabled) {
       // 结构/参数对齐 XpCard._frostCard：普通 BackdropFilter + src、
       // RepaintBoundary（grouped 共享快照的闪灰黑问题见 xp_card.dart 注释）。
       fab = RepaintBoundary(child: _frostFab(fab, shape));
+    }
+    if (widget.onLongPress != null) {
+      final onLongPress = widget.onLongPress!;
+      fab = GestureDetector(
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          if (_pressed) setState(() => _pressed = false);
+          onLongPress();
+        },
+        child: fab,
+      );
     }
     return fab;
   }

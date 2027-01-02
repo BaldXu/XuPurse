@@ -29,6 +29,7 @@ import '../widgets/xp_text_field.dart';
 import 'ai_capability_page.dart';
 import 'auto_capture_page.dart';
 import 'help/ai_help_page.dart';
+import 'voice_settings_page.dart';
 
 /// AI 设置页：多配置管理（新增/编辑/删除/启用停用/切换当前）+ 连通性测试
 /// + 能力检测入口。
@@ -58,6 +59,18 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
         AiCapabilityState.likely => '可能支持图片输入，进入识屏记账页可重新检测',
         AiCapabilityState.unsupported => '当前模型不支持图片输入，识图走本机 OCR',
         AiCapabilityState.unknown => '图片能力未知，进入识屏记账页可主动检测',
+      };
+    }
+    final String voiceSubtitle;
+    if (currentConfig == null) {
+      voiceSubtitle = '需要先配置可用的 AI 模型（文本理解）';
+    } else {
+      final textCap = capNotifier.stateOf(currentConfig, AiCapability.textChat);
+      voiceSubtitle = switch (textCap) {
+        AiCapabilityState.verified => '本地语音转文字，AI 生成明细；模型与语言在此管理',
+        AiCapabilityState.likely => '本地语音转文字，AI 生成明细；模型与语言在此管理',
+        AiCapabilityState.unsupported => '当前 AI 模型不支持文本理解，语音记账不可用',
+        AiCapabilityState.unknown => '文本理解能力未知，可进入语音记账页检测',
       };
     }
 
@@ -150,14 +163,28 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage>
                 XpCard(
                   padding: EdgeInsets.zero,
                   clipBehavior: Clip.antiAlias,
-                  child: XpParamRow(
-                    leadingIcon: Icons.photo_camera_outlined,
-                    accent: XpAccent.screenCapture,
-                    label: '识屏记账',
-                    subtitle: screenCaptureSubtitle,
-                    onTap: () => Navigator.of(
-                      context,
-                    ).push(XpRoute(builder: (_) => const AutoCapturePage())),
+                  child: Column(
+                    children: [
+                      XpParamRow(
+                        leadingIcon: Icons.photo_camera_outlined,
+                        accent: XpAccent.screenCapture,
+                        label: '识屏记账',
+                        subtitle: screenCaptureSubtitle,
+                        onTap: () => Navigator.of(context).push(
+                          XpRoute(builder: (_) => const AutoCapturePage()),
+                        ),
+                      ),
+                      const XpParamDivider(),
+                      XpParamRow(
+                        leadingIcon: Icons.mic_none_outlined,
+                        accent: XpAccent.ai,
+                        label: '语音记账',
+                        subtitle: voiceSubtitle,
+                        onTap: () => Navigator.of(context).push(
+                          XpRoute(builder: (_) => const VoiceSettingsPage()),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: XpSpacing.l),

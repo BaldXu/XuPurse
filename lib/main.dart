@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:showcaseview/showcaseview.dart';
 
 import 'data/backup/auto_backup_service.dart';
 import 'data/database/book_selection_store.dart';
@@ -15,6 +16,7 @@ import 'domain/ai/ai_service.dart';
 import 'domain/services/currency_service.dart';
 import 'state/auto_backup_provider.dart';
 import 'state/auto_capture_provider.dart';
+import 'state/asr_provider.dart';
 import 'state/activity_provider.dart';
 import 'state/amount_privacy_provider.dart';
 import 'state/backup_reminder_provider.dart';
@@ -37,10 +39,13 @@ import 'state/screen_orientation_provider.dart';
 import 'state/theme_provider.dart';
 import 'state/update_provider.dart';
 import 'state/user_profile_provider.dart';
+import 'state/voice_ai_submitter.dart';
+import 'state/voice_ui_provider.dart';
 import 'ui/liquid_glass/glass_program.dart';
 import 'ui/layout/xp_page_scaffold_mixin.dart';
 import 'ui/pages/activity_center_page.dart';
 import 'ui/pages/main_shell.dart';
+import 'ui/pages/auto_capture_result_page.dart';
 import 'ui/pages/screen_capture_review_page.dart';
 import 'ui/theme.dart';
 import 'ui/tokens/design_tokens.dart';
@@ -62,6 +67,8 @@ final ScrollBehavior _glassSafeScrollBehavior = const MaterialScrollBehavior()
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // ShowcaseView（Coach Mark 引导）全局注册一次：长按语音记账入口的引导用。
+  ShowcaseView.register(overlayColor: Colors.black, overlayOpacity: 0.55);
   await CurrencyService.init();
   await ThemeNotifier.init();
   await FrostedGlassNotifier.init();
@@ -86,6 +93,9 @@ Future<void> main() async {
   await BackupReminderNotifier.init();
   await AutoCaptureNotifier.init();
   await ScreenCaptureNotifier.init();
+  await AsrController.init();
+  await VoiceUiPrefsNotifier.init();
+  await VoiceAiQueueNotifier.init();
   await ActivityPrefs.init();
   await UserProfileNotifier.init();
   await PageSearchNotifier.init();
@@ -257,6 +267,10 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
     // 用户从微信/支付宝切回 App：立刻同步一次，待确认列表马上能看到。
     if (state == AppLifecycleState.resumed) {
       ref.read(autoCaptureControllerProvider).sync();
+      // 换模型 / 授权变化后回前台时，重新同步原生「实际是否走 AI」与常驻通知状态。
+      unawaited(
+        ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger(),
+      );
       // 截图记账：通知按钮截完图唤起 App → 回前台后立刻处理待识别截图。
       unawaited(_handlePendingScreenCapture());
       // 回前台补记周期记账（App 长时间在后台时唯一可靠时机）。
@@ -316,6 +330,18 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       if (changed) {
         unawaited(ref.read(recurringControllerProvider).runDue(force: true));
       }
+    });
+    // 语音记账：AI 5 秒内返回且只有一条明细时，直接打开识屏记账结果页。
+    ref.listen<String?>(voiceAiResultOpenProvider, (previous, next) {
+      if (next == null || next == previous) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = appNavigatorKey.currentState;
+        ref.read(voiceAiResultOpenProvider.notifier).state = null;
+        if (nav == null) return;
+        nav.push(
+          XpRoute<void>(builder: (_) => AutoCaptureResultPage(draftId: next)),
+        );
+      });
     });
     // 点击状态栏通知 → 打开动态中心（payload = 消息指纹，合并推送时为占位符）。
     ref.listen<String?>(activityOpenProvider, (previous, next) {

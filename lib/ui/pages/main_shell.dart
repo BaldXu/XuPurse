@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:showcaseview/showcaseview.dart';
 
 import '../../state/activity_provider.dart';
 import '../../state/instant_open_provider.dart';
 import '../../state/liquid_glass_provider.dart';
 import '../../state/theme_provider.dart';
+import '../../state/voice_ui_provider.dart';
 import '../layout/breakpoints.dart';
 import '../layout/lazy_indexed_stack.dart';
 import '../liquid_glass/glass_config.dart';
@@ -14,6 +18,7 @@ import '../liquid_glass/nav_glass_theme.dart';
 import '../tokens/design_tokens.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/voice_record_sheet.dart';
 import '../widgets/xp_fab.dart';
 import '../widgets/xp_frosted_bar.dart';
 import '../widgets/xp_route_snapshot.dart';
@@ -59,6 +64,10 @@ class MainShellState extends ConsumerState<MainShell>
 
   /// 秒开模式的入口正在处理中：防冷启动与回前台两个触发点重复 push。
   bool _quickEntryOpening = false;
+
+  /// 语音记账 Coach Mark 的引导目标（「记一笔」FAB）。
+  final GlobalKey _fabCoachKey = GlobalKey();
+  bool _voiceCoachScheduled = false;
 
   @override
   void initState() {
@@ -172,12 +181,69 @@ class MainShellState extends ConsumerState<MainShell>
 
   /// 明细页「记一笔」FAB。放在外层壳（而非内层页面 Scaffold）：
   /// 外层 Scaffold 会把 FAB 自动置于底部导航之上，避免被悬浮玻璃遮挡。
+  ///
+  /// 长按语音记账：语音设置里打开「在明细页显示语音记账」后，长按 FAB 从底部
+  /// 展开录音卡片；点击仍是原来的手动记账入口。开关刚打开时用 ShowcaseView
+  /// 做一次「长按，试试语音记账」Coach Mark 引导。
   Widget _buildFab() {
-    return XpFab(
-      tooltip: '记一笔',
+    final voiceUi = ref.watch(voiceUiPrefsProvider);
+    final voiceOn = voiceUi.fabLongPressEnabled;
+    final fab = XpFab(
+      tooltip: voiceOn ? '记一笔（长按语音记账）' : '记一笔',
       onPressed: () => BookkeepingPage.push(context),
+      onLongPress: voiceOn
+          ? () {
+              ref.read(voiceUiPrefsProvider.notifier).dismissFabHint();
+              unawaited(showVoiceRecordSheet(context));
+            }
+          : null,
       icon: const Icon(Icons.add),
+      // 语音记账开关打开时：按下 FAB 临时变成麦克风，松开恢复「+」。
+      pressedIcon: voiceOn ? const Icon(Icons.mic_none_rounded) : null,
     );
+    if (!voiceOn) return fab;
+    final scheme = Theme.of(context).colorScheme;
+    return Showcase(
+      key: _fabCoachKey,
+      description: '长按，试试语音记账',
+      tooltipPosition: TooltipPosition.top,
+      targetShapeBorder: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      targetPadding: const EdgeInsets.all(6),
+      tooltipBackgroundColor: scheme.inverseSurface,
+      textColor: scheme.onInverseSurface,
+      descTextStyle: TextStyle(
+        color: scheme.onInverseSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+      tooltipBorderRadius: BorderRadius.circular(XpRadius.m),
+      child: fab,
+    );
+  }
+
+  /// 开关刚打开（提示待显示）且当前就在明细页时，自动弹出一次 Coach Mark。
+  void _maybeStartVoiceCoachMark() {
+    final voiceUi = ref.watch(voiceUiPrefsProvider);
+    if (!voiceUi.fabLongPressEnabled || !voiceUi.fabHintPending) return;
+    if (_index != 0) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (_voiceCoachScheduled) return;
+    _voiceCoachScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_fabCoachKey.currentContext == null) {
+        _voiceCoachScheduled = false;
+        return;
+      }
+      ref.read(voiceUiPrefsProvider.notifier).dismissFabHint();
+      try {
+        ShowcaseView.get().startShowCase([_fabCoachKey]);
+      } catch (_) {
+        // 未注册（例如组件测试环境）时静默跳过，不影响 FAB 长按本身。
+      }
+    });
   }
 
   /// 宽屏：左侧带文字标签的宽侧栏 + 内容区。
@@ -314,6 +380,8 @@ class MainShellState extends ConsumerState<MainShell>
     final hasUnread = ref.watch(
       activityUnreadCountProvider.select((count) => count > 0),
     );
+    // 语音记账开关刚打开时，等回到明细页后自动显示一次 Coach Mark。
+    _maybeStartVoiceCoachMark();
     // LayoutBuilder 而非 MediaQuery.sizeOf：跟随实际可用宽窄切换布局。
     // 被二级页盖住 / 返回的转场期间整页冻结成快照（含标题栏、悬浮玻璃
     // 导航栏），避免转场里玻璃层采不到背景变成透明；返回动画结束恢复 live。

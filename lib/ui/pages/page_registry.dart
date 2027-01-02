@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/voice_ai_gate.dart';
 import '../tokens/xp_accents.dart';
 import 'about_page.dart';
 import 'account_manage_page.dart';
@@ -50,6 +51,8 @@ import 'tag_category_manage_page.dart';
 import 'theme_settings_page.dart';
 import 'trend_page.dart';
 import 'user_profile_page.dart';
+import 'voice_bookkeeping_page.dart';
+import 'voice_settings_page.dart';
 import 'wishlist/wish_list_page.dart';
 
 /// 页面搜索自身条目的 id（搜索/收藏/历史展示时排除自身）。
@@ -146,6 +149,10 @@ bool _reportUnlocked(WidgetRef ref) =>
     ref.watch(reportGateProvider).value?.unlocked ?? false;
 
 const String _reportLockedMessage = '记账满 10 条、跨度超过一周后解锁';
+
+/// 语音记账解锁条件：已配置可用的 AI 模型，且能力检测确认支持文本理解
+/// 与结构化输出（语音只负责本地转文字，明细分类由 AI 生成）。
+bool _voiceBookkeepingUnlocked(WidgetRef ref) => voiceBookkeepingAiReady(ref);
 
 /// 全站可搜索页面的唯一登记表。
 ///
@@ -249,6 +256,27 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 4,
     keywords: const ['zdjz', '识屏记账', '自动记账', '截图记账', '识屏', 'auto capture'],
     buildPage: () => const AutoCapturePage(),
+  ),
+  XpPageEntry(
+    id: 'voice-bookkeeping',
+    title: '语音记账',
+    icon: Icons.mic_none_outlined,
+    accent: XpAccent.ai,
+    group: XpPageGroup.feature,
+    mineOrder: 14,
+    keywords: const ['yyjz', '语音记账', '语音', '录音', 'voice'],
+    buildPage: () => const VoiceBookkeepingPage(),
+    isUnlocked: _voiceBookkeepingUnlocked,
+    lockedMessage: kVoiceAiLockedMessage,
+  ),
+  XpPageEntry(
+    id: 'voice-settings',
+    title: '语音识别设置',
+    icon: Icons.graphic_eq_rounded,
+    accent: XpAccent.ai,
+    group: XpPageGroup.ai,
+    keywords: const ['yyjz', '语音记账', '模型', 'asr', 'sensevoice', 'sherpa'],
+    buildPage: () => const VoiceSettingsPage(),
   ),
   XpPageEntry(
     id: 'asset-ocr',
@@ -749,6 +777,7 @@ const Map<String, String> kPageRegistryExclusions = <String, String>{
   'RecurringDetailPage': '需要周期规则 id',
   'WishDetailPage': '需要愿望 id',
   'WishReportPage': '需要愿望报告数据',
+  'AiDraftFeedbackPage': '需要待确认草稿 id 作为 AI 反馈上下文',
   'YearReportPage': '需要年份参数',
   'BudgetDetailPage': '依赖预算范围上下文（由预算页进入）',
   'BudgetBillsPage': '需要预算范围与锚点',

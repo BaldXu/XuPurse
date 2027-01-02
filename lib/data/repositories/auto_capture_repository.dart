@@ -284,6 +284,57 @@ class AutoCaptureRepository {
     )..where((t) => t.id.equals(id))).go();
   }
 
+  /// 应用 AI 对话反馈给出的调整（只写传进来的字段，null = 保持原值）。
+  ///
+  /// 与 [updateFields] 分开：AI 调整还会涉及分类 / 账户 / 标签 / 备注 / 币种
+  /// / ai_result 等字段，且仍然遵守「不直接入账」的约定（只改待确认候选）。
+  Future<void> applyAdjustment(
+    String id, {
+    int? amount,
+    String? type,
+    String? merchant,
+    int? time,
+    String? note,
+    String? txId,
+    String? currencyCode,
+    String? categoryId,
+    String? suggestedCategoryName,
+    String? accountId,
+    List<String>? tagIds,
+    int? confidence,
+    String? aiResult,
+  }) {
+    return (_db.update(
+      _db.autoCaptureDrafts,
+    )..where((t) => t.id.equals(id))).write(
+      AutoCaptureDraftsCompanion(
+        amount: amount == null ? const Value.absent() : Value(amount),
+        type: type == null ? const Value.absent() : Value(type),
+        merchant: merchant == null ? const Value.absent() : Value(merchant),
+        time: time == null ? const Value.absent() : Value(time),
+        note: note == null ? const Value.absent() : Value(note),
+        txId: txId == null ? const Value.absent() : Value(txId),
+        currencyCode: currencyCode == null
+            ? const Value.absent()
+            : Value(currencyCode),
+        categoryId: categoryId == null
+            ? const Value.absent()
+            : Value(categoryId),
+        suggestedCategoryName: suggestedCategoryName == null
+            ? const Value.absent()
+            : Value(suggestedCategoryName),
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
+        tagIds: tagIds == null
+            ? const Value.absent()
+            : Value(jsonEncode(tagIds)),
+        confidence: confidence == null
+            ? const Value.absent()
+            : Value(confidence),
+        aiResult: aiResult == null ? const Value.absent() : Value(aiResult),
+      ),
+    );
+  }
+
   /// 用户手动编辑候选（金额/商户/时间/类型）后落库。
   ///
   /// **只写传进来的字段**：`Value(null)` 在 companion 里是「显式置空」，
