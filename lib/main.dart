@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:showcaseview/showcaseview.dart';
 
-import 'data/backup/auto_backup_service.dart';
+import 'data/backup/backup_v3_restore.dart';
+import 'data/backup/backup_v3_service.dart';
 import 'data/database/book_selection_store.dart';
 import 'data/database/database_manager.dart';
 import 'domain/activity/activity_message.dart';
@@ -70,6 +71,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // ShowcaseView（Coach Mark 引导）全局注册一次：长按语音记账入口的引导用。
   ShowcaseView.register(overlayColor: Colors.black, overlayOpacity: 0.55);
+  // 数据库管理器提前建好：先检查上次恢复是否被中断，必要时用本机回滚快照
+  // 恢复，再初始化各 provider（让恢复出来的配置被正确读到）。
+  final manager = DatabaseManager(
+    onCurrentBookChanged: BookSelectionStore.write,
+  );
+  try {
+    await BackupV3RestoreService(manager).recoverPendingIfNeeded();
+  } catch (_) {
+    // 回滚失败不阻塞启动；pending 标记保留，下次继续尝试。
+  }
   await CurrencyService.init();
   await ThemeNotifier.init();
   await FrostedGlassNotifier.init();
@@ -104,11 +115,8 @@ Future<void> main() async {
   await MineFeatureOrderNotifier.init();
   await QuickHomeCardNotifier.init();
 
-  // 初始化数据库管理器：打开全局库 → 无账本则创建默认账本 → 打开**上次使用
+  // 打开全局库 → 无账本则创建默认账本 → 打开**上次使用
   // 的账本**（记录为空或指向已删除账本时才退回最早创建的账本）。
-  final manager = DatabaseManager(
-    onCurrentBookChanged: BookSelectionStore.write,
-  );
   final books = await manager.listBooks();
   if (books.isEmpty) {
     await manager.createBook(name: '默认账本');
@@ -161,6 +169,7 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
   /// 前台每 10 分钟检查一次周期记账（没有后台任务，只能靠前台补）。
   Timer? _recurringTimer;
   String? _lastBookId;
+  bool _autoBackupChecking = false;
 
   @override
   void initState() {
@@ -213,24 +222,34 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
   /// 刚备份过就不该再冒出「7 天没备份」；失败了也要立刻能在动态中心看到
   /// 「定时备份失败」待办（原因/分类已由服务写进 prefs）。
   Future<void> _runAutoBackupOnce() async {
-    final result = await AutoBackupService(
-      ref.read(databaseManagerProvider),
-    ).maybeRun();
-    if (!mounted) return;
-    await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
-    if (!mounted) return;
-    if (result != null && ref.read(autoBackupProvider).messagesEnabled) {
-      ref
-          .read(activitySessionProvider.notifier)
-          .addRecord(
-            type: 'autoBackupSucceeded',
-            title: '定时备份成功',
-            body: result.summary,
-            related: const ActivityRelated('backup'),
-            searchParts: const ['备份', '定时备份', '成功'],
-          );
+    if (_autoBackupChecking) return;
+    _autoBackupChecking = true;
+    try {
+      final result = await BackupV3Service(
+        ref.read(databaseManagerProvider),
+      ).maybeRunAuto();
+      if (!mounted) return;
+      await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+      if (!mounted) return;
+      if (result != null && ref.read(autoBackupProvider).messagesEnabled) {
+        ref
+            .read(activitySessionProvider.notifier)
+            .addRecord(
+              type: 'autoBackupSucceeded',
+              title: '自动备份成功',
+              body: result.summary,
+              related: const ActivityRelated('backup'),
+              searchParts: const ['备份', '自动备份', '成功'],
+            );
+      }
+      await ref.read(backupReminderProvider.notifier).reload();
+    } catch (_) {
+      if (mounted) {
+        await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+      }
+    } finally {
+      _autoBackupChecking = false;
     }
-    await ref.read(backupReminderProvider.notifier).reload();
   }
 
   @override
@@ -281,7 +300,8 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       unawaited(_handlePendingScreenCapture());
       // 回前台补记周期记账（App 长时间在后台时唯一可靠时机）。
       unawaited(ref.read(recurringControllerProvider).runDue());
-      // 回前台重算备份提醒（跨过 7 天阈值时这次就能冒出消息）。
+      // 回前台也检查一次自动备份（超过 24 小时就补跑），再重算备份提醒。
+      unawaited(_runAutoBackupOnce());
       unawaited(ref.read(backupReminderProvider.notifier).reload());
     }
     // 退到后台：把「没推过的未读 / 待处理」合并成一条状态栏通知。

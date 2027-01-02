@@ -38,12 +38,17 @@ class MainActivity : FlutterActivity() {
     private val updateChannelName = "xupurse/update"
     private val hapticChannelName = "xupurse/haptics"
     private val folder = "XuPurse"
+    private val v3Folder = "XuPurseBackup"
     private val pickTreeRequest = 0x5150
     private var pendingPick: MethodChannel.Result? = null
     private val storagePermRequest = 0x5151
 
     /** Android 9 及以下：等权限结果后重试的那次写入。 */
     private var pendingSave: Triple<String, String, MethodChannel.Result>? = null
+
+    /** Android 9 及以下：V3 备份文件夹操作的权限等待回调。 */
+    private var pendingV3Action: (() -> Any?)? = null
+    private var pendingV3Result: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -74,6 +79,55 @@ class MainActivity : FlutterActivity() {
                         "listIn" -> result.success(listIn(treeArg(call)))
                         "deleteIn" -> result.success(deleteIn(treeArg(call), call.argument<String>("name") ?: ""))
                         "treeLabel" -> result.success(treeLabel(treeArg(call)))
+                        // —— V3 备份文件夹：相对路径 + 二进制内容 ——
+                        "v3Write" -> {
+                            val tree = call.argument<String>("tree")
+                            val base = call.argument<String>("base") ?: v3Folder
+                            val path = call.argument<String>("path") ?: ""
+                            val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                            runV3(result, tree) {
+                                if (tree.isNullOrEmpty()) {
+                                    writePublicV3(base, path, bytes)
+                                } else {
+                                    writeTreeV3(Uri.parse(tree), base, path, bytes)
+                                }
+                            }
+                        }
+                        "v3Read" -> {
+                            val tree = call.argument<String>("tree")
+                            val base = call.argument<String>("base") ?: v3Folder
+                            val path = call.argument<String>("path") ?: ""
+                            runV3(result, tree) {
+                                if (tree.isNullOrEmpty()) {
+                                    readPublicV3(base, path)
+                                } else {
+                                    readTreeV3(Uri.parse(tree), base, path)
+                                }
+                            }
+                        }
+                        "v3Delete" -> {
+                            val tree = call.argument<String>("tree")
+                            val base = call.argument<String>("base") ?: v3Folder
+                            val path = call.argument<String>("path") ?: ""
+                            runV3(result, tree) {
+                                if (tree.isNullOrEmpty()) {
+                                    deletePublicV3(base, path)
+                                } else {
+                                    deleteTreeV3(Uri.parse(tree), base, path)
+                                }
+                            }
+                        }
+                        "v3List" -> {
+                            val tree = call.argument<String>("tree")
+                            val base = call.argument<String>("base") ?: v3Folder
+                            runV3(result, tree) {
+                                if (tree.isNullOrEmpty()) {
+                                    listPublicV3(base)
+                                } else {
+                                    listTreeV3(Uri.parse(tree), base)
+                                }
+                            }
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (t: Throwable) {
@@ -277,6 +331,325 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // —— V3 备份文件夹（相对路径 + 二进制） ——
+
+    private fun runV3(result: MethodChannel.Result, tree: String?, block: () -> Any?) {
+        if (!tree.isNullOrEmpty() || !needsLegacyPermission()) {
+            try {
+                result.success(block())
+            } catch (t: Throwable) {
+                result.error("public_backup_failed", t.message ?: t.toString(), null)
+            }
+            return
+        }
+        if (pendingV3Action != null) {
+            result.error("save_in_progress", "正在等待存储权限授权", null)
+            return
+        }
+        pendingV3Action = block
+        pendingV3Result = result
+        try {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermRequest)
+        } catch (t: Throwable) {
+            pendingV3Action = null
+            pendingV3Result = null
+            result.error("permission_failed", t.message ?: "无法申请存储权限", null)
+        }
+    }
+
+    private fun pathSegments(vararg paths: String): List<String> {
+        val out = ArrayList<String>()
+        for (raw in paths) {
+            val trimmed = raw.trim('/')
+            if (trimmed.isEmpty()) continue
+            for (seg in trimmed.split('/')) {
+                if (seg.isEmpty()) continue
+                if (seg == "." || seg == "..") throw IllegalArgumentException("bad path")
+                out.add(seg)
+            }
+        }
+        return out
+    }
+
+    private fun splitPath(path: String): Pair<String, String> {
+        if (path.isEmpty() || path.contains("..")) throw IllegalArgumentException("bad path")
+        val i = path.lastIndexOf('/')
+        if (i < 0) return Pair("", path)
+        return Pair(path.substring(0, i), path.substring(i + 1))
+    }
+
+    private fun treeRootUri(tree: Uri): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+    private fun treeChildrenUri(tree: Uri, parent: Uri): Uri =
+        DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parent))
+
+    private fun findTreeChild(tree: Uri, parent: Uri, name: String): Uri? {
+        val proj = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        )
+        contentResolver.query(treeChildrenUri(tree, parent), proj, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == name) {
+                    return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resolveTreeDir(
+        tree: Uri,
+        segments: List<String>,
+        create: Boolean,
+    ): Uri? {
+        var cur: Uri = treeRootUri(tree)
+        for (seg in segments) {
+            val next = findTreeChild(tree, cur, seg) ?: run {
+                if (!create) return null
+                DocumentsContract.createDocument(
+                    contentResolver,
+                    cur,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    seg,
+                ) ?: throw IllegalStateException("createDirectory failed: $seg")
+            }
+            cur = next
+        }
+        return cur
+    }
+
+    private fun resolveTreeFile(tree: Uri, base: String, path: String, create: Boolean): Uri? {
+        val (sub, name) = splitPath(path)
+        if (name.isEmpty()) throw IllegalArgumentException("name is empty")
+        val dirSegs = pathSegments(base, sub)
+        val dir = resolveTreeDir(tree, dirSegs, create) ?: return null
+        val existing = findTreeChild(tree, dir, name)
+        if (existing != null) return existing
+        if (!create) return null
+        return DocumentsContract.createDocument(contentResolver, dir, "application/octet-stream", name)
+            ?: throw IllegalStateException("createFile failed: $name")
+    }
+
+    private fun writeTreeV3(tree: Uri, base: String, path: String, bytes: ByteArray): String {
+        val target = resolveTreeFile(tree, base, path, create = true)
+            ?: throw IllegalStateException("cannot create file: $path")
+        contentResolver.openOutputStream(target, "wt")?.use { out ->
+            out.write(bytes)
+            out.flush()
+        } ?: throw IllegalStateException("openOutputStream failed")
+        return path
+    }
+
+    private fun readTreeV3(tree: Uri, base: String, path: String): ByteArray? {
+        val doc = resolveTreeFile(tree, base, path, create = false) ?: return null
+        contentResolver.openInputStream(doc)?.use { input -> return input.readBytes() }
+        return null
+    }
+
+    private fun deleteTreeV3(tree: Uri, base: String, path: String): Boolean {
+        val doc = resolveTreeFile(tree, base, path, create = false) ?: return false
+        return try {
+            DocumentsContract.deleteDocument(contentResolver, doc)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun listTreeV3(tree: Uri, base: String): List<Map<String, Any>> {
+        val out = ArrayList<Map<String, Any>>()
+        val start = resolveTreeDir(tree, pathSegments(base), create = false) ?: return out
+        walkTreeFiles(tree, start, "", out)
+        return out
+    }
+
+    private fun walkTreeFiles(
+        tree: Uri,
+        dir: Uri,
+        prefix: String,
+        out: MutableList<Map<String, Any>>,
+    ) {
+        val proj = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        contentResolver.query(treeChildrenUri(tree, dir), proj, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val docId = cursor.getString(0) ?: continue
+                val name = cursor.getString(1) ?: continue
+                val mime = cursor.getString(2) ?: ""
+                val rel = if (prefix.isEmpty()) name else "$prefix/$name"
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    walkTreeFiles(
+                        tree,
+                        DocumentsContract.buildDocumentUriUsingTree(tree, docId),
+                        rel,
+                        out,
+                    )
+                } else {
+                    out.add(
+                        mapOf(
+                            "path" to rel,
+                            "size" to (if (cursor.isNull(3)) 0L else cursor.getLong(3)),
+                            "modified" to (if (cursor.isNull(4)) 0L else cursor.getLong(4)),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun publicRelDir(base: String, sub: String): String {
+        val segs = ArrayList<String>()
+        segs.add(Environment.DIRECTORY_DOWNLOADS)
+        segs.addAll(pathSegments(base, sub))
+        return segs.joinToString("/") + "/"
+    }
+
+    private fun publicRoot(base: String): File {
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val segs = pathSegments(base)
+        var cur = downloads
+        for (seg in segs) cur = File(cur, seg)
+        return cur
+    }
+
+    private fun writePublicV3(base: String, path: String, bytes: ByteArray): String {
+        val (sub, name) = splitPath(path)
+        if (name.isEmpty()) throw IllegalArgumentException("name is empty")
+        val relDir = publicRelDir(base, sub)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = collectionUri()
+            val where = "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?"
+            var uri: Uri? = null
+            contentResolver.query(collection, arrayOf(MediaStore.Downloads._ID), where, arrayOf(name, relDir), null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                }
+            val target = uri ?: run {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                    put(MediaStore.Downloads.RELATIVE_PATH, relDir)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                contentResolver.insert(collection, values) ?: throw IllegalStateException("insert failed")
+            }
+            contentResolver.openOutputStream(target, "wt")?.use { out ->
+                out.write(bytes)
+                out.flush()
+            } ?: throw IllegalStateException("openOutputStream failed")
+            contentResolver.update(
+                target,
+                ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
+                null,
+                null,
+            )
+            return "Download/$base/$path"
+        }
+        val root = publicRoot(base)
+        val dir = if (sub.isEmpty()) root else File(root, sub)
+        if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("mkdirs failed: $dir")
+        val file = File(dir, name)
+        file.writeBytes(bytes)
+        return "Download/$base/$path"
+    }
+
+    private fun readPublicV3(base: String, path: String): ByteArray? {
+        val (sub, name) = splitPath(path)
+        if (name.isEmpty()) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = collectionUri()
+            val relDir = publicRelDir(base, sub)
+            val where = "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?"
+            contentResolver.query(collection, arrayOf(MediaStore.Downloads._ID), where, arrayOf(name, relDir), null)
+                ?.use { cursor ->
+                    if (!cursor.moveToFirst()) return null
+                    val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    contentResolver.openInputStream(uri)?.use { input -> return input.readBytes() }
+                }
+            return null
+        }
+        val root = publicRoot(base)
+        val file = if (sub.isEmpty()) File(root, name) else File(File(root, sub), name)
+        return if (file.exists()) file.readBytes() else null
+    }
+
+    private fun deletePublicV3(base: String, path: String): Boolean {
+        val (sub, name) = splitPath(path)
+        if (name.isEmpty()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = collectionUri()
+            val relDir = publicRelDir(base, sub)
+            val where = "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?"
+            return contentResolver.delete(collection, where, arrayOf(name, relDir)) > 0
+        }
+        val root = publicRoot(base)
+        val file = if (sub.isEmpty()) File(root, name) else File(File(root, sub), name)
+        return file.exists() && file.delete()
+    }
+
+    private fun listPublicV3(base: String): List<Map<String, Any>> {
+        val out = ArrayList<Map<String, Any>>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = collectionUri()
+            val prefix = publicRelDir(base, "")
+            val projection = arrayOf(
+                MediaStore.Downloads.DISPLAY_NAME,
+                MediaStore.Downloads.RELATIVE_PATH,
+                MediaStore.Downloads.SIZE,
+                MediaStore.Downloads.DATE_MODIFIED,
+            )
+            contentResolver.query(
+                collection,
+                projection,
+                "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf("$prefix%"),
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(0) ?: continue
+                    val relPath = cursor.getString(1) ?: continue
+                    if (!relPath.startsWith(prefix)) continue
+                    val folder = relPath.substring(prefix.length).trimEnd('/')
+                    val rel = if (folder.isEmpty()) name else "$folder/$name"
+                    out.add(
+                        mapOf(
+                            "path" to rel,
+                            "size" to cursor.getLong(2),
+                            "modified" to cursor.getLong(3) * 1000L,
+                        ),
+                    )
+                }
+            }
+            return out
+        }
+        val root = publicRoot(base)
+        if (!root.exists()) return out
+        fun walk(dir: File, prefix: String) {
+            dir.listFiles()?.forEach { f ->
+                val rel = if (prefix.isEmpty()) f.name else "$prefix/${f.name}"
+                if (f.isDirectory) {
+                    walk(f, rel)
+                } else if (f.isFile) {
+                    out.add(
+                        mapOf(
+                            "path" to rel,
+                            "size" to f.length(),
+                            "modified" to f.lastModified(),
+                        ),
+                    )
+                }
+            }
+        }
+        walk(root, "")
+        return out
+    }
+
     // —— 默认位置：公共 Download 目录 ——
 
     /** Android 9 及以下写公共目录需要 legacy 权限，缺就先向用户申请再写。 */
@@ -323,6 +696,25 @@ class MainActivity : FlutterActivity() {
                     pending.third.error(
                         "permission_denied",
                         "未授予「存储」权限，自动备份无法写入公共 Download/XuPurse/，请到系统设置里允许",
+                        null,
+                    )
+                }
+            }
+            val v3 = pendingV3Action
+            val v3Result = pendingV3Result
+            pendingV3Action = null
+            pendingV3Result = null
+            if (v3 != null && v3Result != null) {
+                if (granted) {
+                    try {
+                        v3Result.success(v3())
+                    } catch (t: Throwable) {
+                        v3Result.error("public_backup_failed", t.message ?: t.toString(), null)
+                    }
+                } else {
+                    v3Result.error(
+                        "permission_denied",
+                        "未授予「存储」权限，无法写入公共 Download/XuPurseBackup/，请到系统设置里允许",
                         null,
                     )
                 }

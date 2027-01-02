@@ -1,48 +1,32 @@
-import 'dart:convert';
+import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/backup/backup_v3_models.dart';
+import '../../data/backup/backup_v3_restore.dart';
+import '../../data/backup/backup_v3_service.dart';
+import '../../data/backup/backup_v3_store.dart';
+import '../../data/backup/backup_v3_store_base.dart';
 import '../../data/backup/auto_backup_service.dart';
-import '../../data/backup/auto_backup_store.dart';
-import '../../data/backup/backup_service.dart';
-import '../../data/backup/encryption_service.dart';
-import '../../data/backup/restore_service.dart';
-import '../../data/backup/saver.dart';
-import '../../domain/ai/ai_config.dart';
-import '../../domain/ai/ai_scope.dart';
-import '../../domain/ai/ai_service.dart';
 import '../../domain/activity/activity_message.dart';
 import '../../state/activity_provider.dart';
 import '../../state/auto_backup_provider.dart';
 import '../../state/backup_reminder_provider.dart';
-import '../../state/default_account_provider.dart';
-import '../../state/icon_pack_provider.dart';
-import '../../state/mine_feature_order_provider.dart';
 import '../../state/providers.dart';
-import '../../state/theme_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import '../tokens/xp_accents.dart';
-import '../widgets/app_icon.dart';
-import '../widgets/long_press_delete_button.dart';
-import '../widgets/restore_dialogs.dart';
 import '../widgets/xp_card.dart';
 import '../widgets/xp_param_row.dart';
-import '../widgets/xp_switch.dart';
 import '../widgets/xp_sheet.dart';
-import '../widgets/xp_sliding_segmented.dart';
 import '../widgets/xp_snack.dart';
-import 'encryption_help_page.dart';
+import '../widgets/xp_switch.dart';
+import 'backup_restore_refresh.dart';
+import 'restore_page.dart';
 
-/// 备份页：左上角「手动备份 / 定时备份」二选一。
-///
-/// - 手动备份：选择备份内容 → 可选加密 → 右上角「备份」→ 系统保存窗口
-///   （Android/iOS 走 SAF，无需存储权限，兼容 Android 11+ scoped storage）。
-/// - 定时备份：选择备份内容 / 加密 / 固定保存位置 + 机制说明；
-///   切到该模式即启用，切回手动则停用。
+/// 备份页（V3）：立即备份 + 自动备份合一，一个备份文件夹 + 历史快照。
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 
@@ -50,1039 +34,840 @@ class BackupPage extends ConsumerStatefulWidget {
   ConsumerState<BackupPage> createState() => _BackupPageState();
 }
 
-/// 备份方式二选一。
-enum _BackupMode { manual, auto }
-
 class _BackupPageState extends ConsumerState<BackupPage>
     with XpPageScaffold<BackupPage> {
-  /// 数据库文件：始终包含，不可取消勾选。
-  static const bool _includeDatabase = true;
+  bool _loading = true;
+  bool _busy = false;
+  BackupV3FolderInspection? _inspection;
+  BackupV3Estimate? _estimate;
+  String _locationLabel = '';
+  String? _locationHint;
 
-  /// 应用设置（主题/磨砂/默认账户/汇率/AI 配置等）：可选，默认勾选。
-  bool _includeSettings = true;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reloadAll());
+  }
 
-  /// 手动备份：本次是否加密。
-  bool _encrypted = false;
+  Future<void> _reloadAll() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _locationHint = null;
+    });
+    final dir = ref.read(autoBackupProvider).dir;
+    final mgr = ref.read(databaseManagerProvider);
+    final service = BackupV3Service(mgr);
+    BackupV3FolderInspection? inspection;
+    String? hint;
+    try {
+      _locationLabel = await backupV3LocationLabel(dir);
+    } catch (_) {
+      _locationLabel = '';
+    }
+    try {
+      final store = await openCurrentBackupV3Store(dir, create: false);
+      final fmt = await store.readBytes('format.json');
+      if (fmt == null) {
+        inspection = const BackupV3FolderInspection(
+          snapshots: [],
+          checks: {},
+          totalBytes: 0,
+        );
+      } else {
+        inspection = await service.inspectFolder(store: store);
+      }
+    } catch (e) {
+      hint = e.toString();
+    }
+    BackupV3Estimate? estimate;
+    try {
+      estimate = await service.estimate(components: BackupV3Components.all);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _inspection = inspection;
+      _estimate = estimate;
+      _locationHint = hint;
+    });
+  }
 
-  /// 备份执行中（按钮转加载态）。
-  bool _backingUp = false;
-
-  /// 定时备份执行中（立即备份按钮转加载态）。
-  bool _autoBacking = false;
-
-  /// 「立即备份」执行中（防重复点击）。
-  bool _runningAutoNow = false;
-
-  /// 当前模式。初始跟随定时备份开关状态（重进页面回到上次的模式）。
-  late _BackupMode _mode = ref.read(autoBackupProvider).enabled
-      ? _BackupMode.auto
-      : _BackupMode.manual;
-
-  bool get _canBackup => !_backingUp;
+  Future<T> _withProgress<T>(
+    String title,
+    Future<T> Function(void Function(BackupV3Progress)) action,
+  ) async {
+    final notifier = ValueNotifier<BackupV3Progress>(
+      const BackupV3Progress(stage: BackupV3Stage.preparing),
+    );
+    final navigator = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _BackupProgressDialog(title: title, progress: notifier),
+      ),
+    );
+    try {
+      return await action((p) => notifier.value = p);
+    } finally {
+      if (mounted) navigator.pop();
+      notifier.dispose();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final auto = ref.watch(autoBackupProvider);
+    final snapshots = _inspection?.snapshots ?? const <BackupV3SnapshotInfo>[];
     return buildXpScaffold(
-      appBar: AppBar(
-        title: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260),
-          child: XpSlidingSegmented<_BackupMode>(
-            items: const [
-              XpSegmentedItem(
-                value: _BackupMode.manual,
-                label: '手动备份',
-                icon: Icons.person_outline,
-              ),
-              XpSegmentedItem(
-                value: _BackupMode.auto,
-                label: '定时备份',
-                icon: Icons.schedule,
-              ),
-            ],
-            selected: _mode,
-            onChanged: _onModeChanged,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: XpSpacing.l),
-            child: Center(
-              child: _mode == _BackupMode.manual
-                  ? _backingUp
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : TextButton(
-                            onPressed: _canBackup ? _onBackupPressed : null,
-                            child: const Text('备份'),
-                          )
-                  : _autoBacking
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : TextButton(
-                      onPressed: _onAutoSaveTask,
-                      child: const Text('保存定时备份任务'),
-                    ),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('备份与恢复')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          XpSpacing.l,
-          XpSpacing.s,
-          XpSpacing.l,
-          32,
-        ),
-        children: _mode == _BackupMode.manual
-            ? _buildManualBody(scheme)
-            : _buildAutoBody(scheme, auto),
+        padding: const EdgeInsets.fromLTRB(XpSpacing.l, XpSpacing.s, XpSpacing.l, 32),
+        children: [
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: XpSpacing.xl),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else ...[
+            _buildStatusCard(auto, scheme),
+            const SizedBox(height: XpSpacing.xl),
+            const _SectionLabel('备份内容'),
+            _buildContentCard(auto, scheme),
+            const SizedBox(height: XpSpacing.xl),
+            _buildActionButtons(auto),
+            const SizedBox(height: XpSpacing.xl),
+            _buildHistory(scheme, snapshots),
+            const SizedBox(height: XpSpacing.xl),
+            const _SectionLabel('历史保留'),
+            XpCard(
+              padding: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: XpParamRow(
+                leadingIcon: Icons.history,
+                accent: XpAccent.backup,
+                label: '保留数量',
+                subtitle: '自动清理最早的历史快照（默认 30 次）',
+                value: '最近 ${auto.retention} 次',
+                onTap: _busy ? null : _onEditRetention,
+              ),
+            ),
+            const SizedBox(height: XpSpacing.xl),
+            const _SectionLabel('隐私提醒'),
+            XpCard(
+              padding: const EdgeInsets.all(XpSpacing.l),
+              child: Text(
+                '备份文件包含你的账单数据及相关照片，请妥善保管备份文件夹，'
+                '避免将其放置在不可信的位置。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  // ---------- 手动备份视图 ----------
-
-  List<Widget> _buildManualBody(ColorScheme scheme) {
-    return [
-      Text(
-        '备份文件包含所选内容，建议定期备份并妥善保存。'
-        '恢复时从同一文件导入即可。',
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('备份内容'),
-      _buildContentCard(),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('加密'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: XpParamRow(
-          leadingIcon: Icons.lock_outline,
-          accent: XpAccent.tag,
-          label: '加密备份',
-          subtitle: _encrypted ? '已开启：备份将使用密码加密' : '为备份设置密码，防止文件泄露',
-          showChevron: false,
-          onTap: () => _onEncryptToggle(!_encrypted),
-          valueWidget: Row(
-            mainAxisSize: MainAxisSize.min,
+  Widget _buildStatusCard(AutoBackupState auto, ColorScheme scheme) {
+    final last = auto.lastSuccessAt;
+    final status = auto.lastError;
+    return XpCard(
+      padding: const EdgeInsets.all(XpSpacing.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              IconButton(
-                icon: AppIcon(
-                  icon: Icons.info_outline,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                tooltip: '加密介绍',
-                onPressed: _openEncryptionHelp,
-              ),
-              XpSwitch(value: _encrypted, onChanged: _onEncryptToggle),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('保存位置'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: XpParamRow(
-          leadingIcon: Icons.folder_outlined,
-          accent: XpAccent.backup,
-          label: '保存方式',
-          subtitle: kIsWeb
-              ? '点击「备份」后由浏览器弹出保存窗口，选择位置保存'
-              : '点击「备份」后由系统弹出保存窗口，选择位置保存',
-          showChevron: false,
-          onTap: null,
-        ),
-      ),
-    ];
-  }
-
-  // ---------- 定时备份视图 ----------
-
-  List<Widget> _buildAutoBody(ColorScheme scheme, AutoBackupState auto) {
-    return [
-      Text(
-        '保存定时备份任务后生效：每次打开 App 会自动检查，距上次自动备份 '
-        '超过 24 小时就自动备份一份。',
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      if (auto.enabled) ...[
-        const SizedBox(height: XpSpacing.xl),
-        const _SectionLabel('当前定时任务'),
-        XpCard(
-          padding: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              XpSpacing.l,
-              XpSpacing.s,
-              XpSpacing.l,
-              XpSpacing.s,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _InfoRow(
-                  label: '下次自动备份',
-                  value: auto.lastAt == null
-                      ? '首次启动后自动检查'
-                      : _fmtTime(
-                          auto.lastAt! +
-                              AutoBackupService.interval.inMilliseconds,
-                        ),
-                ),
-                _InfoRow(
-                  label: '上次自动备份',
-                  value: auto.lastAt == null ? '尚未备份' : _fmtTime(auto.lastAt!),
-                ),
-                if ((auto.lastError ?? '').isNotEmpty)
-                  _InfoRow(label: '上次失败原因', value: auto.lastError!),
-                if ((auto.lastWarning ?? '').isNotEmpty)
-                  _InfoRow(label: '上次提示', value: auto.lastWarning!),
-                _InfoRow(
-                  label: '加密',
-                  value: auto.hasPassword ? '已加密（密码保存在本机）' : '明文（未加密）',
-                ),
-                _InfoRow(
-                  label: '保存位置',
-                  value: auto.dir != null && auto.dir!.isNotEmpty
-                      ? treeDirLabel(auto.dir!)
-                      : (kIsWeb
-                            ? '浏览器私有文件系统（OPFS）'
-                            : usesPublicBackupDir
-                            ? '手机存储/Download/XuPurse/'
-                            : '应用文档目录'),
-                ),
-                _InfoRow(
-                  label: '备份内容',
-                  value: auto.includeSettings ? '数据库 + 应用设置' : '仅数据库',
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _runningAutoNow ? null : _onRunAutoNow,
-                        icon: _runningAutoNow
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.bolt_outlined, size: 18),
-                        label: Text(_runningAutoNow ? '备份中…' : '立即备份'),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '自动备份',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      TextButton.icon(
-                        onPressed: _onDeleteAutoTask,
-                        icon: Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: scheme.error,
-                        ),
-                        label: Text(
-                          '删除定时任务',
-                          style: TextStyle(color: scheme.error),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('备份内容'),
-      _buildContentCard(),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('加密'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: XpParamRow(
-          leadingIcon: Icons.lock_outline,
-          accent: XpAccent.tag,
-          label: '加密备份',
-          subtitle: auto.hasPassword
-              ? '已加密：每次自动备份都用本机保存的密码加密'
-              : '定时备份将用密码加密，密码保存在本机',
-          showChevron: false,
-          onTap: () => _onAutoEncryptToggle(!auto.hasPassword),
-          valueWidget: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: AppIcon(
-                  icon: Icons.info_outline,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                tooltip: '加密介绍',
-                onPressed: _openEncryptionHelp,
-              ),
-              XpSwitch(
-                value: auto.hasPassword,
-                onChanged: (v) => _onAutoEncryptToggle(v),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('保存位置'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            XpParamRow(
-              leadingIcon: Icons.folder_outlined,
-              accent: XpAccent.backup,
-              label: '保存方式',
-              subtitle: auto.dir != null && auto.dir!.isNotEmpty
-                  ? '已配置：${treeDirLabel(auto.dir!)}'
-                  : kIsWeb
-                  ? '默认：浏览器私有文件系统（OPFS）'
-                  : usesPublicBackupDir
-                  ? '默认：手机存储/Download/XuPurse/（点按可改到自选文件夹）'
-                  : '默认：应用文档目录（xupurse_auto_backup.json）',
-              showChevron: !kIsWeb,
-              onTap: kIsWeb ? null : _onChooseAutoBackupDir,
-            ),
-            const XpParamDivider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                XpSpacing.l,
-                XpSpacing.xs,
-                XpSpacing.s,
-                XpSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      auto.dir != null && auto.dir!.isNotEmpty
-                          ? '备份会写入你选的文件夹（${treeDirLabel(auto.dir!)}），'
-                                '卸载 App 也不清除；文件名带时间戳，最多保留最近 '
-                                '$autoBackupKeep 份'
-                          : usesPublicBackupDir
-                          ? '写入手机公共目录，卸载 App 也不会被清除；'
-                                '文件名带时间戳，最多保留最近 $autoBackupKeep 份。'
-                                '想放到自己的文件夹（含 SD 卡）就点按上方选目录'
-                          : '点按上方选择保存目录（配置一次，自动备份都写这里）',
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '每次打开 App 检查，距上次成功备份超过 24 小时自动执行',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                  if (auto.dir != null && auto.dir!.isNotEmpty)
-                    TextButton(
-                      onPressed: _onResetAutoBackupDir,
-                      child: const Text('恢复默认'),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('动态中心消息'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: XpParamRow(
-          leadingIcon: Icons.notifications_active_outlined,
-          accent: XpAccent.reminder,
-          label: '定时备份消息',
-          subtitle: auto.messagesEnabled
-              ? '备份成功后记一条、失败时提醒一次，都在动态中心看'
-              : '已关闭：之后不再提示定时备份成功/失败',
-          showChevron: false,
-          onTap: () => _onToggleMessages(!auto.messagesEnabled),
-          valueWidget: XpSwitch(
-            value: auto.messagesEnabled,
-            onChanged: _onToggleMessages,
+              XpSwitch(value: auto.enabled, onChanged: _onToggleAuto),
+            ],
           ),
-        ),
-      ),
-      const SizedBox(height: XpSpacing.xl),
-      const _SectionLabel('定时备份说明'),
-      XpCard(
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(XpSpacing.l),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: XpSpacing.m),
+          _InfoRow(
+            label: '备份位置',
+            value: _locationLabel.isEmpty
+                ? '未选择'
+                : _locationLabel,
+          ),
+          if (_locationHint != null)
+            _InfoRow(label: '位置状态', value: _locationHint!),
+          _InfoRow(
+            label: '最近成功备份',
+            value: last == null
+                ? '尚未备份'
+                : DateFormat('yyyy-MM-dd HH:mm').format(
+                    DateTime.fromMillisecondsSinceEpoch(last),
+                  ),
+          ),
+          _InfoRow(
+            label: '最近状态',
+            value: status != null && status.isNotEmpty ? '失败：$status' : '正常',
+          ),
+          _InfoRow(label: '待备份内容', value: _pendingLabel()),
+          _InfoRow(
+            label: '备份文件夹',
+            value: _inspection == null
+                ? '不可用'
+                : '${_inspection!.snapshots.length} 个历史 · ${_fmtBytes(_inspection!.totalBytes)}',
+          ),
+          const SizedBox(height: XpSpacing.s),
+          Row(
             children: [
-              Row(
-                children: [
-                  AppIcon(
-                    icon: Icons.info_outline,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: XpSpacing.s),
-                  Text(
-                    '定时备份是怎么运作的？',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: XpSpacing.s),
-              _Bullet(text: '每次打开 App 自动检查一次：距上次自动备份超过 24 小时就自动备份'),
-              _Bullet(
-                text: auto.dir != null && auto.dir!.isNotEmpty
-                    ? '文件自动保存到你选的文件夹（${treeDirLabel(auto.dir!)}），'
-                          '卸载重装不会丢，最多保留最近 $autoBackupKeep 份'
-                    : usesPublicBackupDir
-                    ? '文件默认保存到手机存储 Download/XuPurse/，卸载重装也不会丢，'
-                          '最多保留最近 $autoBackupKeep 份'
-                    : kIsWeb
-                    ? '文件默认保存到浏览器私有文件系统，只覆盖上一次定时备份文件'
-                    : '文件默认保存到应用文档目录，只覆盖上一次定时备份文件',
-              ),
-              _Bullet(text: '不影响你手动保存的备份文件'),
-              _Bullet(text: '备份内容默认明文保存，可开启上方「加密备份」防止泄露'),
-              const SizedBox(height: XpSpacing.s),
-              Text(
-                '上次自动备份：${auto.lastAt == null ? '尚未备份' : DateFormat('yyyy-MM-dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(auto.lastAt!))}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: XpSpacing.m),
-              SizedBox(
-                width: double.infinity,
+              Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _autoBacking ? null : _restoreFromAutoBackup,
-                  icon: const Icon(Icons.settings_backup_restore),
-                  label: const Text('从定时备份恢复'),
+                  onPressed: _busy ? null : _onChangeLocation,
+                  icon: const Icon(Icons.folder_open_outlined, size: 18),
+                  label: const Text('更换位置'),
+                ),
+              ),
+              const SizedBox(width: XpSpacing.s),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _onCheckBackup,
+                  icon: const Icon(Icons.verified_outlined, size: 18),
+                  label: const Text('检查备份'),
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: XpSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  auto.messagesEnabled ? '动态中心会提示自动备份结果' : '动态中心不提示自动备份结果',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              XpSwitch(
+                value: auto.messagesEnabled,
+                onChanged: _onToggleMessages,
+              ),
+            ],
+          ),
+        ],
       ),
-    ];
+    );
   }
 
-  /// 备份内容卡（手动 / 定时共用）。
-  Widget _buildContentCard() {
+  String _pendingLabel() {
+    if (_inspection == null || _inspection!.snapshots.isEmpty) return '还没有备份';
+    final e = _estimate;
+    if (e == null) return '计算中';
+    final parts = <String>[];
+    if (e.dataPending) parts.add('数据有更新');
+    if (e.configPending) parts.add('配置有更新');
+    if (e.pendingImageCount > 0) parts.add('${e.pendingImageCount} 张图片待备份');
+    return parts.isEmpty ? '无' : parts.join('、');
+  }
+
+  Widget _buildContentCard(AutoBackupState auto, ColorScheme scheme) {
+    final e = _estimate;
     return XpCard(
       padding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          CheckboxListTile(
-            value: _includeDatabase,
-            // 数据库文件百分百被勾选且不允许取消勾选
-            onChanged: null,
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            title: const Text('数据库文件'),
-            subtitle: const Text('全部账本的账单、账户、分类、预算等数据'),
+          _toggleRow(
+            title: '数据库表',
+            subtitle: '账单、账户、分类、预算、愿望单等数据'
+                '${e == null ? '' : ' · 约 ${_fmtBytes(e.databaseBytes)}'}',
+            value: auto.includeDatabase,
+            onChanged: _onToggleDatabase,
           ),
           const XpParamDivider(),
-          CheckboxListTile(
-            value: _includeSettings,
-            onChanged: (v) => setState(() => _includeSettings = v ?? false),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: const EdgeInsets.symmetric(horizontal: XpSpacing.l),
-            title: const Text('应用设置'),
-            subtitle: const Text('主题、磨砂、默认账户、汇率、AI 配置等偏好'),
+          _toggleRow(
+            title: 'APP 配置',
+            subtitle: '主题、偏好等（不含 AI API Key）'
+                '${e == null ? '' : ' · 约 ${_fmtBytes(e.configBytes)}'}',
+            value: auto.includeConfig,
+            onChanged: _onToggleConfig,
+          ),
+          const XpParamDivider(),
+          _toggleRow(
+            title: '图片备份',
+            subtitle: e == null
+                ? '账单照片、愿望单照片、自定义图标'
+                : '${e.imageCount} 张 · 约 ${_fmtBytes(e.imageBytes)} · '
+                      '待备份 ${e.pendingImageCount} 张'
+                      '${e.pendingImageBytes > 0 ? '（${_fmtBytes(e.pendingImageBytes)}）' : ''}',
+            value: auto.includeImages,
+            onChanged: _onToggleImages,
           ),
         ],
       ),
     );
   }
 
-  // ---------- 模式切换 ----------
-
-  /// 切换手动 / 定时视图。定时任务的创建 / 删除由
-  /// 「保存定时备份任务」和「删除定时任务」按钮控制，切 tab 不影响任务。
-  void _onModeChanged(_BackupMode mode) {
-    if (mode == _mode) return;
-    setState(() => _mode = mode);
-  }
-
-  // ---------- 定时备份动作 ----------
-
-  /// 选择 / 修改定时备份保存目录（配置一次，之后自动备份都写该目录）。
-  Future<void> _onChooseAutoBackupDir() async {
-    final action = await showXpDialog<String>(
-      context: context,
-      title: '定时备份保存位置',
-      contentWidget: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _toggleRow({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: XpSpacing.l, vertical: XpSpacing.s),
+      child: Row(
         children: [
-          Text(
-            '定时备份是自动运行的，无法每次弹窗选择位置。'
-            '这里配置一次保存目录，之后每次自动备份都会写入该目录。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.bodyLarge),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          if (!kIsWeb) ...[
-            const SizedBox(height: XpSpacing.s),
-            Text(
-              '提示：Android 受系统限制暂不支持自定义目录，请使用默认位置。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          const SizedBox(width: XpSpacing.s),
+          XpSwitch(value: value, onChanged: onChanged),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+    );
+  }
+
+  Widget _buildActionButtons(AutoBackupState auto) {
+    final anySelected = auto.includeDatabase || auto.includeConfig || auto.includeImages;
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: (_busy || !anySelected) ? null : _onBackupNow,
+            icon: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.backup_outlined),
+            label: Text(_busy ? '处理中…' : '立即备份'),
+          ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, 'choose'),
-          child: const Text('选择目录'),
+        const SizedBox(height: XpSpacing.s),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : _openRestorePage,
+            icon: const Icon(Icons.restore),
+            label: const Text('恢复备份（含旧版 JSON）'),
+          ),
         ),
       ],
     );
-    if (action != 'choose' || !mounted) return;
-    try {
-      final mgr = ref.read(databaseManagerProvider);
-      final picked = await AutoBackupService(mgr).configureDir();
-      if (picked == null || !mounted) return; // 用户取消
-      await ref.read(autoBackupProvider.notifier).setDir(picked);
-      if (mounted) showXpSnack(context, '定时备份将保存到：${treeDirLabel(picked)}');
-    } on UnsupportedError catch (e) {
-      if (!mounted) return;
-      showXpSnack(context, e.message ?? '当前平台不支持选择目录', error: true);
-    } catch (e) {
-      if (!mounted) return;
-      showXpSnack(context, '选择目录失败：$e', error: true);
-    }
   }
 
-  /// 恢复默认保存位置（清除已配置目录）。
-  Future<void> _onResetAutoBackupDir() async {
-    final mgr = ref.read(databaseManagerProvider);
-    await AutoBackupService(mgr).clearDir();
-    await ref.read(autoBackupProvider.notifier).setDir(null);
-    if (mounted) showXpSnack(context, '已恢复默认保存位置');
-  }
-
-  /// 定时备份加密开关：开启先设密码（≥4 位，密码存本机）；关闭需确认。
-  Future<void> _onAutoEncryptToggle(bool value) async {
-    if (value) {
-      final password = await _askPassword();
-      if (password == null || !mounted) return;
-      await ref.read(autoBackupProvider.notifier).setPassword(password);
-      if (mounted) showXpSnack(context, '已开启定时备份加密，密码保存在本机');
-      return;
-    }
-    final ok = await confirmXpDialog(
-      context,
-      title: '关闭加密定时备份？',
-      content:
-          '关闭后，后续定时备份将不再加密，改为明文保存。'
-          '已加密的历史定时备份文件不受影响，仍可用原密码恢复。',
-      confirmLabel: '关闭加密',
+  Widget _buildHistory(ColorScheme scheme, List<BackupV3SnapshotInfo> snapshots) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('历史备份'),
+        if (snapshots.isEmpty)
+          XpCard(
+            padding: const EdgeInsets.all(XpSpacing.l),
+            child: Text(
+              _locationHint == null
+                  ? '还没有备份记录。点上面的「立即备份」生成第一个快照。'
+                  : '尚未建立可用备份文件夹：$_locationHint',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final s in snapshots) ...[
+            _buildSnapshotCard(s, scheme),
+            const SizedBox(height: XpSpacing.s),
+          ],
+      ],
     );
-    if (ok && mounted) {
-      await ref.read(autoBackupProvider.notifier).setPassword('');
-      if (mounted) showXpSnack(context, '已关闭定时备份加密');
-    }
   }
 
-  /// 保存定时备份任务（右上角按钮）：无任务 → 创建（首次解释）；
-  /// 已有任务 → 提示覆盖，确认后覆盖（任务保持唯一）。
-  Future<void> _onAutoSaveTask() async {
-    final auto = ref.read(autoBackupProvider);
-    if (auto.enabled) {
-      final ok = await confirmXpDialog(
-        context,
-        title: '覆盖定时备份任务？',
-        content:
-            '已有一个正在执行的定时备份任务，保存新设置将覆盖它'
-            '（定时备份任务始终只有一个）。\n\n'
-            '任务生效后，每次打开 App 会自动检查：距上次自动备份超过 '
-            '24 小时就自动备份一份。',
-        confirmLabel: '覆盖保存',
-      );
-      if (!ok || !mounted) return;
-    } else {
-      final ok = await confirmXpDialog(
-        context,
-        title: '保存定时备份任务？',
-        content:
-            '保存后定时备份任务即生效：每次打开 App 会自动检查，'
-            '距上次自动备份超过 24 小时就自动备份一份。\n\n'
-            '文件自动保存到固定位置（可配置），只覆盖上一次定时备份文件，'
-            '不影响手动备份。${auto.hasPassword ? '' : '\n\n当前未加密，建议开启「加密备份」防止文件泄露。'}',
-        confirmLabel: '保存任务',
-      );
-      if (!ok || !mounted) return;
-    }
-    await ref
-        .read(autoBackupProvider.notifier)
-        .saveTask(includeSettings: _includeSettings);
+  Widget _buildSnapshotCard(BackupV3SnapshotInfo s, ColorScheme scheme) {
+    final check = _inspection?.checks[s.id];
+    final type = s.trigger == BackupV3Trigger.auto ? '自动' : '手动';
+    final comps = [
+      if (s.components.database) '数据',
+      if (s.components.config) '配置',
+      if (s.components.images) '图片',
+    ].join('+');
+    final status = _snapshotStatus(s, check);
+    return XpCard(
+      padding: const EdgeInsets.all(XpSpacing.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  DateFormat('yyyy-MM-dd HH:mm:ss').format(
+                    DateTime.fromMillisecondsSinceEpoch(s.createdAt),
+                  ),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                type,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: XpSpacing.xs),
+          Text(
+            '$comps · 数据 ${_fmtBytes(s.stats.dataBytes + s.stats.configBytes)}'
+            '${s.components.images ? ' · 图片 ${s.stats.imageCount} 张 / ${_fmtBytes(s.stats.imageBytes)}' : ''}'
+            ' · $status',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: XpSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _busy ? null : () => _onRestoreSnapshot(s),
+                child: const Text('恢复'),
+              ),
+              TextButton(
+                onPressed: _busy ? null : () => _onDeleteSnapshot(s),
+                style: TextButton.styleFrom(foregroundColor: scheme.error),
+                child: const Text('删除'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _snapshotStatus(BackupV3SnapshotInfo s, BackupV3SnapshotCheck? c) {
+    if (c == null) return '未校验';
+    if (!c.dataFilesOk) return '数据文件缺失/损坏';
+    if (c.corruptImageBlobs.isNotEmpty) return '图片损坏 ${c.corruptImageBlobs.length} 张';
+    if (c.missingImageCount > 0) return '缺少图片 ${c.missingImageCount} 张';
+    return '完整';
+  }
+
+  // ---------- actions ----------
+
+  Future<void> _onToggleAuto(bool value) async {
+    await ref.read(autoBackupProvider.notifier).setEnabled(value);
     if (!mounted) return;
-    showXpSnack(context, auto.enabled ? '定时备份任务已覆盖保存' : '定时备份任务已创建');
-  }
-
-  /// 「立即备份」：按当前定时任务配置立刻写一份定时备份，
-  /// 但**不更新**「上次自动备份」时间 —— 24 小时节奏保持不变。
-  Future<void> _onRunAutoNow() async {
-    if (_runningAutoNow) return;
-    final auto = ref.read(autoBackupProvider);
-    final where = auto.dir != null && auto.dir!.isNotEmpty
-        ? treeDirLabel(auto.dir!)
-        : (kIsWeb
-              ? '浏览器私有文件系统'
-              : usesPublicBackupDir
-              ? '手机存储/Download/XuPurse/'
-              : '应用文档目录');
-    final next = auto.lastAt == null
-        ? '首次启动后自动检查'
-        : _fmtTime(auto.lastAt! + AutoBackupService.interval.inMilliseconds);
-
-    final ok = await confirmXpDialog(
+    showXpSnack(
       context,
-      title: '立即备份一次？',
-      content:
-          '按当前定时任务配置（${auto.hasPassword ? '加密' : '明文'}、'
-          '${auto.includeSettings ? '数据库+应用设置' : '仅数据库'}）'
-          '立刻写一份备份到：$where\n\n'
-          '不会改变定时节奏：下次自动备份仍是 $next。\n'
-          '定时备份文件只保留最近 $autoBackupKeep 份，较早的会被删掉。',
-      confirmLabel: '立即备份',
+      value ? '已开启自动备份：打开 App 时检查，超过 24 小时自动备份' : '已关闭自动备份',
     );
-    if (ok != true || !mounted) return;
-
-    setState(() => _runningAutoNow = true);
-    final mgr = ref.read(databaseManagerProvider);
-    try {
-      final result = await AutoBackupService(mgr).run(manual: true);
-      await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
-      // 立即备份也刷新备份提醒的时间线（服务里已写好 prefs，这里同步 UI 状态）。
-      await ref.read(backupReminderProvider.notifier).reload();
-      if (!mounted) return;
-      _addAutoBackupRecord(result);
-      showXpSnack(context, '已备份到：${result.saved}');
-    } catch (e) {
-      await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
-      if (!mounted) return;
-      // 失败原因已由 run() 写进 prefs，动态中心会投影成「定时备份失败」待办；
-      // 这里只提示，不再额外塞一条同样的待办（否则一次失败出两条）。
-      showXpSnack(context, '备份失败：${AutoBackupService.describeError(e)}');
-    } finally {
-      if (mounted) setState(() => _runningAutoNow = false);
-    }
   }
 
-  /// 动态中心记一条「定时备份成功」（用户关掉「定时备份消息」时不记）。
-  ///
-  /// 只放用户关心的基础信息：什么时候备份的、共多少条明细、比上次新增几条。
-  void _addAutoBackupRecord(AutoBackupResult result) {
-    if (!ref.read(autoBackupProvider).messagesEnabled) return;
-    ref
-        .read(activitySessionProvider.notifier)
-        .addRecord(
-          type: 'autoBackupSucceeded',
-          title: '定时备份成功',
-          body: result.summary,
-          related: const ActivityRelated('backup'),
-          searchParts: const ['备份', '定时备份', '成功'],
-        );
-  }
-
-  /// 「定时备份消息」开关：关掉后动态中心不再提示备份成功/失败。
   Future<void> _onToggleMessages(bool value) async {
     await ref.read(autoBackupProvider.notifier).setMessagesEnabled(value);
     if (!mounted) return;
-    showXpSnack(context, value ? '已开启定时备份消息' : '已关闭定时备份消息，动态中心不再提示备份结果');
+    showXpSnack(context, value ? '已开启备份结果提示' : '已关闭备份结果提示');
   }
 
-  /// 删除定时备份任务：确认弹窗内长按 3 秒才真正删除。
-  Future<void> _onDeleteAutoTask() async {
-    final confirmed = await showXpDialog<bool>(
+  Future<void> _onToggleDatabase(bool v) async {
+    await ref.read(autoBackupProvider.notifier).setIncludeDatabase(v);
+  }
+
+  Future<void> _onToggleConfig(bool v) async {
+    await ref.read(autoBackupProvider.notifier).setIncludeConfig(v);
+  }
+
+  Future<void> _onToggleImages(bool v) async {
+    await ref.read(autoBackupProvider.notifier).setIncludeImages(v);
+  }
+
+  Future<void> _onEditRetention() async {
+    final auto = ref.read(autoBackupProvider);
+    final controller = TextEditingController(text: '${auto.retention}');
+    final result = await showXpDialog<String>(
       context: context,
-      title: '删除定时备份任务？',
+      title: '历史保留数量',
       contentWidget: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '删除后定时备份将停止，不再自动备份。'
-            '已产生的定时备份文件仍保留，可随时恢复。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            '超过数量时自动清理最早的快照；只清理没有任何快照再引用的图片。',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: XpSpacing.m),
-          LongPressDeleteButton(
-            seconds: 3,
-            onConfirmed: () => Navigator.pop(context, true),
+          const SizedBox(height: XpSpacing.s),
+          TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: '保留最近几次（1~500）'),
           ),
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, controller.text),
+          child: const Text('保存'),
         ),
       ],
     );
-    if (confirmed != true || !mounted) return;
-    await ref.read(autoBackupProvider.notifier).setEnabled(false);
+    controller.dispose();
+    if (result == null || !mounted) return;
+    final parsed = int.tryParse(result.trim());
+    if (parsed == null || parsed < 1 || parsed > kBackupV3MaxRetention) {
+      showXpSnack(context, '请输入 1~$kBackupV3MaxRetention 之间的数字', error: true);
+      return;
+    }
+    await ref.read(autoBackupProvider.notifier).setRetention(parsed);
+    try {
+      final store = await openCurrentBackupV3Store(
+        ref.read(autoBackupProvider).dir,
+      );
+      await BackupV3Service(
+        ref.read(databaseManagerProvider),
+      ).enforceRetention(store, parsed);
+    } catch (_) {
+      // 位置当前不可用时先记下数量，下次备份成功时再清理。
+    }
     if (!mounted) return;
-    showXpSnack(context, '已删除定时备份任务');
+    await _reloadAll();
+    if (!mounted) return;
+    showXpSnack(context, '已设置保留最近 $parsed 次备份');
   }
 
-  String _fmtTime(int ms) => DateFormat(
-    'yyyy-MM-dd HH:mm',
-  ).format(DateTime.fromMillisecondsSinceEpoch(ms));
-
-  /// 从定时备份恢复：读固定文件 →（加密则输密码，可无限重试）→
-  /// 选覆盖/追加 → 执行 → 刷新数据源。
-  Future<void> _restoreFromAutoBackup() async {
-    final mgr = ref.read(databaseManagerProvider);
-    final content = await AutoBackupService(mgr).readLast();
-    if (content == null) {
-      if (!mounted) return;
-      showXpSnack(context, '还没有定时备份文件');
+  Future<void> _onBackupNow() async {
+    if (_busy) return;
+    final auto = ref.read(autoBackupProvider);
+    final components = BackupV3Components(
+      database: auto.includeDatabase,
+      config: auto.includeConfig,
+      images: auto.includeImages,
+    );
+    if (!components.any) {
+      showXpSnack(context, '至少选择一项备份内容', error: true);
       return;
     }
-    if (!mounted) return;
-
-    // 1. 识别加密并解出明文负载（复用恢复页密码弹窗）。
-    final String payloadJson;
+    final where = _locationLabel.isEmpty ? '默认位置' : _locationLabel;
+    final ok = await confirmXpDialog(
+      context,
+      title: '立即备份？',
+      content:
+          '将按当前开关备份到：$where\n'
+          '每次生成一个历史快照，图片只补新的，不重复复制。',
+      confirmLabel: '开始备份',
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
     try {
-      final head = jsonDecode(content);
-      if (head is Map && head['enc'] == BackupEncryption.envelopeMagic) {
-        final decrypted = await showDialog<String>(
-          context: context,
-          builder: (_) => RestorePasswordDialog(envelopeJson: content),
-        );
-        if (decrypted == null || !mounted) return; // 取消
-        payloadJson = decrypted;
-      } else {
-        payloadJson = content;
-      }
-    } catch (_) {
+      final mgr = ref.read(databaseManagerProvider);
+      final result = await _withProgress(
+        '正在备份',
+        (p) => BackupV3Service(mgr).runBackup(
+          trigger: BackupV3Trigger.manual,
+          components: components,
+          onProgress: p,
+        ),
+      );
+      await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+      await ref.read(backupReminderProvider.notifier).reload();
       if (!mounted) return;
-      showXpSnack(context, '定时备份文件无法解析', error: true);
-      return;
-    }
-
-    // 2. 格式 / 版本校验。
-    final RestoreSummary summary;
-    try {
-      summary = RestoreService.inspect(payloadJson);
+      ref.read(activitySessionProvider.notifier).addRecord(
+        type: 'backupSucceededManual',
+        title: '手动备份已完成',
+        body: result.summary,
+        related: const ActivityRelated('backup'),
+        searchParts: const ['备份', '手动备份'],
+      );
+      final missing = result.snapshot.missingImages.length;
+      showXpSnack(
+        context,
+        missing > 0
+            ? '备份完成，但有 $missing 张源图片缺失（已记录在快照里）'
+            : '备份完成：${_fmtTime(result.at)}',
+        error: missing > 0,
+      );
+      await _reloadAll();
     } catch (e) {
       if (!mounted) return;
-      showXpSnack(context, '定时备份文件不适配：$e', error: true);
+      showXpSnack(context, '备份失败：${AutoBackupService.describeError(e)}', error: true);
+      await _reloadAll();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onChangeLocation() async {
+    if (_busy) return;
+    final ok = await confirmXpDialog(
+      context,
+      title: '更换备份位置？',
+      content: '选择新的父目录后，会把当前备份文件夹完整复制过去；复制并校验成功后切换，旧位置不会被删除。',
+      confirmLabel: '选择新位置',
+    );
+    if (ok != true || !mounted) return;
+    final BackupLocationChoice? choice;
+    try {
+      choice = await pickBackupV3Location();
+    } catch (e) {
+      if (mounted) showXpSnack(context, '选择位置失败：$e', error: true);
+      return;
+    }
+    if (choice == null || !mounted) return;
+    final pickedChoice = choice;
+    setState(() => _busy = true);
+    try {
+      final mgr = ref.read(databaseManagerProvider);
+      await _withProgress(
+        '正在复制备份',
+        (p) => BackupV3Service(mgr).changeLocation(pickedChoice, onProgress: p),
+      );
+      await ref.read(autoBackupProvider.notifier).refreshFromPrefs();
+      if (!mounted) return;
+      showXpSnack(context, '备份位置已切换到：${pickedChoice.label}');
+      await _reloadAll();
+    } catch (e) {
+      if (!mounted) return;
+      showXpSnack(context, '更换位置失败：$e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onCheckBackup() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final mgr = ref.read(databaseManagerProvider);
+      final dir = ref.read(autoBackupProvider).dir;
+      final result = await _withProgress('正在检查备份', (p) async {
+        final store = await openCurrentBackupV3Store(dir, create: true);
+        final probe = 'tmp/probe_${DateTime.now().millisecondsSinceEpoch}';
+        await store.writeBytes(probe, [1]);
+        await store.deleteFile(probe);
+        final fmt = await store.readBytes('format.json');
+        if (fmt == null) {
+          return const BackupV3FolderInspection(
+            snapshots: [],
+            checks: {},
+            totalBytes: 0,
+          );
+        }
+        return BackupV3Service(mgr).inspectFolder(
+          store: store,
+          deep: true,
+          onProgress: p,
+        );
+      });
+      if (!mounted) return;
+      setState(() => _inspection = result);
+      final bad = result.snapshots.where((s) => result.checks[s.id]?.ok != true).length;
+      showXpSnack(
+        context,
+        result.snapshots.isEmpty
+            ? '还没有备份快照'
+            : (bad == 0
+                  ? '检查完成：${result.snapshots.length} 个快照全部完整'
+                  : '检查完成：$bad 个快照存在问题'),
+        error: bad > 0 || result.invalidSnapshotDirs.isNotEmpty,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showXpSnack(context, '检查失败：$e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onDeleteSnapshot(BackupV3SnapshotInfo s) async {
+    final ok = await confirmXpDialog(
+      context,
+      title: '删除这次历史备份？',
+      content: '删除后无法从该时间点恢复；其他历史备份和仍被引用的图片不受影响。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final mgr = ref.read(databaseManagerProvider);
+      await BackupV3Service(mgr).deleteSnapshot(s.id);
+      if (!mounted) return;
+      showXpSnack(context, '已删除这次历史备份');
+      await _reloadAll();
+    } catch (e) {
+      if (!mounted) return;
+      showXpSnack(context, '删除失败：$e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onRestoreSnapshot(BackupV3SnapshotInfo s) async {
+    if (_busy) return;
+    final dir = ref.read(autoBackupProvider).dir;
+    final mgr = ref.read(databaseManagerProvider);
+    final BackupFolderStore store;
+    try {
+      store = await openCurrentBackupV3Store(dir, create: false);
+    } catch (e) {
+      if (mounted) showXpSnack(context, '备份位置不可用：$e', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    BackupV3SnapshotCheck check;
+    try {
+      check = await _withProgress(
+        '正在检查备份',
+        (p) => BackupV3Service(mgr).checkSnapshot(store, s, deep: true, checkRefs: true),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showXpSnack(context, '检查失败：$e', error: true);
       return;
     }
     if (!mounted) return;
-
-    // 3. 选择恢复方式（覆盖 / 追加）+ 是否覆盖应用设置。
-    final options =
-        await showDialog<({RestoreMode mode, bool overwriteSettings})>(
-          context: context,
-          builder: (_) => RestoreOptionsDialog(summary: summary),
-        );
-    if (options == null || !mounted) return;
-
-    // 4. 执行恢复。
-    setState(() => _autoBacking = true);
-    try {
-      await RestoreService(mgr).restore(
-        payloadJson,
-        mode: options.mode,
-        overwriteSettings: options.overwriteSettings,
+    if (!check.dataFilesOk) {
+      setState(() => _busy = false);
+      await showXpDialog<void>(
+        context: context,
+        title: '备份不完整',
+        content: '数据文件缺失或损坏，不能恢复。',
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('知道了'))],
       );
-      await _ensureCurrentBookAndRefresh(
-        overwriteSettings: options.overwriteSettings,
+      return;
+    }
+    var allowMissing = false;
+    if (check.problemImageCount > 0) {
+      allowMissing = await confirmXpDialog(
+        context,
+        title: '备份里缺少或损坏图片',
+        content: '缺少 ${check.missingImageCount} 张、损坏 ${check.corruptImageBlobs.length} 张。'
+            '继续恢复后，这些图片位置会显示占位图。仍要恢复吗？',
+        confirmLabel: '仍要恢复',
+      ) == true;
+      if (!allowMissing || !mounted) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
+    final ok = await confirmXpDialog(
+      context,
+      title: '恢复到这个时间点？',
+      content:
+          '当前全部数据将被覆盖为 ${_fmtTime(s.createdAt)} 的快照。\n'
+          '恢复前会自动做一份本机回滚快照，失败时自动回退。',
+      confirmLabel: '开始恢复',
+      danger: true,
+    );
+    if (ok != true || !mounted) {
+      setState(() => _busy = false);
+      return;
+    }
+    try {
+      final result = await _withProgress(
+        '正在恢复',
+        (p) => BackupV3RestoreService(mgr).restoreSnapshot(
+          store,
+          s,
+          allowMissingImages: allowMissing,
+          onProgress: p,
+        ),
+      );
+      await ensureCurrentBookAndRefresh(
+        ref,
+        overwriteSettings: s.components.config,
       );
       if (!mounted) return;
       showXpSnack(
         context,
-        options.mode == RestoreMode.overwrite
-            ? '已覆盖恢复 ${summary.bookNames.length} 个账本'
-            : '已追加导入 ${summary.bookNames.length} 个账本',
+        result.missingImages > 0
+            ? '已恢复 ${result.restoredBooks} 个账本，${result.missingImages} 张图片缺失'
+            : '已恢复 ${result.restoredBooks} 个账本',
+        error: result.missingImages > 0,
       );
+      await _reloadAll();
     } catch (e) {
       if (!mounted) return;
-      // 覆盖模式可能已删除部分账本：兜底当前账本并刷新，避免停留在
-      // 「无当前账本」状态（后续访问 dbProvider 会抛 StateError）。
-      await _ensureCurrentBookAndRefresh(overwriteSettings: false);
+      await ensureCurrentBookAndRefresh(ref, overwriteSettings: false);
       if (!mounted) return;
       showXpSnack(context, '恢复失败：$e', error: true);
     } finally {
-      if (mounted) setState(() => _autoBacking = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  /// 确保存在当前账本（覆盖恢复后可能为 null），并刷新数据/设置数据源。
-  Future<void> _ensureCurrentBookAndRefresh({
-    required bool overwriteSettings,
-  }) async {
-    final mgr = ref.read(databaseManagerProvider);
-    if (mgr.currentBookId == null) {
-      final rest = await mgr.listBooks();
-      if (rest.isNotEmpty) {
-        await mgr.openBook(rest.first.id);
-      } else {
-        await mgr.createBook(name: '默认账本');
-      }
-    }
-    _refreshAfterRestore(overwriteSettings: overwriteSettings);
+  void _openRestorePage() {
+    Navigator.of(context).push(XpRoute(builder: (_) => const RestorePage()));
   }
 
-  /// 恢复后刷新数据源；覆盖了应用设置时连偏好 provider 一并重建。
-  void _refreshAfterRestore({required bool overwriteSettings}) {
-    ref.invalidate(dbProvider);
-    ref.invalidate(currentBookProvider);
-    ref.invalidate(baseCurrencyProvider);
-    ref.invalidate(minBillTimeProvider);
-    ref.invalidate(minDataTimeProvider);
-    ref.read(homeMonthsProvider.notifier).state = 1;
-    ref.read(homeTypeFilterProvider.notifier).state = HomeTypeFilter.all;
-    ref.read(homeCustomRangeProvider.notifier).state = null;
-    if (overwriteSettings) {
-      ref.invalidate(themeProvider);
-      ref.invalidate(frostedGlassProvider);
-      ref.invalidate(transitionBlurProvider);
-      ref.invalidate(iconPackProvider);
-      // 主题级字段为 null 时兜底回全局值，恢复设置后全局兜底也须重建。
-      ref.invalidate(legacyFrostedGlassProvider);
-      ref.invalidate(legacyTransitionBlurProvider);
-      ref.invalidate(legacyIconPackProvider);
-      ref.invalidate(defaultAccountProvider);
-      ref.invalidate(aiConfigProvider);
-      ref.invalidate(aiScopeProvider);
-      ref.invalidate(aiChatProvider);
-      ref.invalidate(currencyServiceProvider);
-      ref.invalidate(mineFeatureOrderProvider);
-    }
-  }
-
-  // ---------- 手动备份动作 ----------
-
-  void _openEncryptionHelp() {
-    Navigator.of(
-      context,
-    ).push(XpRoute(builder: (_) => const EncryptionHelpPage()));
-  }
-
-  /// 加密开关：开启时先弹窗告知速度与丢密码风险，确认后才真正开启。
-  Future<void> _onEncryptToggle(bool value) async {
-    if (!value) {
-      setState(() => _encrypted = false);
-      return;
-    }
-    final ok = await confirmXpDialog(
-      context,
-      title: '开启加密备份？',
-      content:
-          '加密后备份和恢复会比平时慢一些；'
-          '密码不会保存在任何地方，忘记密码将无法找回备份数据。',
-      confirmLabel: '开启加密',
-    );
-    if (ok && mounted) setState(() => _encrypted = true);
-  }
-
-  /// 右上角「备份」：先确认，再（若加密）输入密码两次，然后执行。
-  Future<void> _onBackupPressed() async {
-    final scope = _includeDatabase
-        ? '数据库文件${_includeSettings ? '、应用设置' : ''}'
-        : '应用设置';
-    final ok = await confirmXpDialog(
-      context,
-      title: '开始备份？',
-      content: kIsWeb
-          ? '将备份「$scope」${_encrypted ? '（已加密）' : ''}。'
-                '确认后浏览器会弹出保存窗口，由你选择保存位置。'
-          : '将备份「$scope」${_encrypted ? '（已加密）' : ''}。'
-                '确认后系统会弹出保存窗口，由你选择保存位置。',
-      confirmLabel: '开始备份',
-    );
-    if (!ok || !mounted) return;
-
-    String? password;
-    if (_encrypted) {
-      password = await _askPassword();
-      if (password == null || !mounted) return;
-    }
-
-    setState(() => _backingUp = true);
-    try {
-      final mgr = ref.read(databaseManagerProvider);
-      final json = await BackupService(
-        mgr,
-      ).exportAll(password: password, includeSettings: _includeSettings);
-      final name =
-          'xupurse_backup_${DateTime.now().millisecondsSinceEpoch}.json';
-      final saved = await saveBackupTo(name, json);
-      if (!mounted) return;
-      if (saved == null) return; // IO 平台：用户在系统保存窗口点了取消
-      // 手动备份也算「备份过」：备份提醒的 7 天倒计时从这一刻重新算。
-      await ref.read(backupReminderProvider.notifier).markBackedUp();
-      if (!mounted) return;
-      ref
-          .read(activitySessionProvider.notifier)
-          .addRecord(
-            type: 'backupSucceededManual',
-            title: '手动备份已完成',
-            body: '已保存到：$saved',
-            related: const ActivityRelated('backup'),
-            searchParts: const ['备份', '手动备份'],
-          );
-      showXpSnack(context, '备份完成：$saved');
-    } catch (e) {
-      if (!mounted) return;
-      ref
-          .read(activitySessionProvider.notifier)
-          .addPending(
-            type: 'backupFailedManual',
-            title: '备份失败',
-            body: AutoBackupService.describeError(e),
-            related: const ActivityRelated('backup'),
-            searchParts: const ['备份', '失败'],
-          );
-      showXpSnack(context, '备份失败：$e', error: true);
-    } finally {
-      if (mounted) setState(() => _backingUp = false);
-    }
-  }
-
-  /// 加密密码输入弹窗：输入两次以确认，返回确认后的密码；取消返回 null。
-  Future<String?> _askPassword() {
-    final password = TextEditingController();
-    final confirm = TextEditingController();
-    final error = ValueNotifier<String?>(null);
-
-    void submit() {
-      final err =
-          BackupEncryption.validatePassword(password.text) ??
-          (password.text != confirm.text ? '两次输入的密码不一致' : null);
-      if (err != null) {
-        error.value = err;
-        return;
-      }
-      Navigator.pop(context, password.text);
-    }
-
-    final result = showXpDialog<String>(
-      context: context,
-      title: '设置备份密码',
-      contentWidget: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '加密备份需要设置密码，恢复时用同一密码解密。'
-            '密码无法找回，请务必牢记。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: XpSpacing.m),
-          TextField(
-            controller: password,
-            obscureText: true,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: '密码',
-              hintText: '至少 4 位',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: XpSpacing.m),
-          ValueListenableBuilder<String?>(
-            valueListenable: error,
-            builder: (_, e, __) => TextField(
-              controller: confirm,
-              obscureText: true,
-              onSubmitted: (_) => submit(),
-              decoration: InputDecoration(
-                labelText: '确认密码',
-                errorText: e,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, null),
-          child: const Text('取消'),
-        ),
-        FilledButton(onPressed: submit, child: const Text('开始备份')),
-      ],
-    );
-    return result.whenComplete(() {
-      password.dispose();
-      confirm.dispose();
-      error.dispose();
-    });
-  }
+  String _fmtTime(int ms) =>
+      DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.fromMillisecondsSinceEpoch(ms));
 }
 
-/// 分组小标题。
+String _fmtBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+}
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
-
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        XpSpacing.xs,
-        0,
-        XpSpacing.xs,
-        XpSpacing.s,
-      ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(XpSpacing.xs, 0, XpSpacing.xs, XpSpacing.s),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// 任务信息行：标签 + 值（当前定时任务卡用）。
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.label, required this.value});
-
   final String label;
   final String value;
 
@@ -1099,9 +884,7 @@ class _InfoRow extends StatelessWidget {
             width: 96,
             child: Text(
               label,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
           Expanded(child: Text(value, style: textTheme.bodySmall)),
@@ -1111,41 +894,38 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// 说明列表项：小圆点 + 文字。
-class _Bullet extends StatelessWidget {
-  const _Bullet({required this.text});
-
-  final String text;
+class _BackupProgressDialog extends StatelessWidget {
+  const _BackupProgressDialog({required this.title, required this.progress});
+  final String title;
+  final ValueNotifier<BackupV3Progress> progress;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: XpSpacing.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.primary.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-          const SizedBox(width: XpSpacing.s),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-        ],
+    return AlertDialog(
+      title: Text(title),
+      content: ValueListenableBuilder<BackupV3Progress>(
+        valueListenable: progress,
+        builder: (context, p, _) {
+          final frac = p.fraction;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(value: frac),
+              const SizedBox(height: 12),
+              Text('${p.stageLabel}${p.total > 0 ? ' ${p.current}/${p.total}' : ''}'),
+              if (p.message.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  p.message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

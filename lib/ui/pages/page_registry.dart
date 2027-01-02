@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -110,6 +111,7 @@ class XpPageEntry {
     this.visibility = XpPageVisibility.normal,
     this.mineOrder,
     this.isUnlocked,
+    this.isSupported,
     this.lockedMessage = '当前暂不可用',
   });
 
@@ -137,14 +139,23 @@ class XpPageEntry {
   /// 回调在 build 阶段调用，内部用 `ref.watch` 才能跟随数据变化。
   final bool Function(WidgetRef ref)? isUnlocked;
 
+  /// 平台能力门槛（如 iOS 暂不支持文件夹备份）；false 时搜索里隐藏、入口不显示。
+  final bool Function()? isSupported;
+
   /// 被门槛挡住时的提示文案（宫格里点击时展示）。
   final String lockedMessage;
 
   bool get visibleInCurrentBuild => visibility.visibleInCurrentBuild;
 
   bool isAvailable(WidgetRef ref) =>
-      visibleInCurrentBuild && (isUnlocked?.call(ref) ?? true);
+      visibleInCurrentBuild &&
+      (isSupported?.call() ?? true) &&
+      (isUnlocked?.call(ref) ?? true);
 }
+
+/// iOS 暂不支持 V3 备份文件夹（系统限制 + 原生目录授权未实现），先隐藏入口。
+bool backupFeatureSupported() =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
 
 bool _reportUnlocked(WidgetRef ref) =>
     ref.watch(reportGateProvider).value?.unlocked ?? false;
@@ -454,6 +465,7 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     accent: XpAccent.backup,
     group: XpPageGroup.data,
     keywords: const ['bf', '备份', 'backup'],
+    isSupported: backupFeatureSupported,
     buildPage: () => const BackupPage(),
   ),
   XpPageEntry(
@@ -463,6 +475,7 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     accent: XpAccent.business,
     group: XpPageGroup.data,
     keywords: const ['hfbf', '恢复', 'restore'],
+    isSupported: backupFeatureSupported,
     buildPage: () => const RestorePage(),
   ),
 
@@ -640,6 +653,8 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     title: '加密备份有什么用？',
     icon: Icons.lock_outline,
     accent: XpAccent.backup,
+    // 新版备份不再提供加密，这个说明页只在 Debug 保留。
+    visibility: XpPageVisibility.debugOnly,
     group: XpPageGroup.help,
     keywords: const ['jmbf', '加密备份', 'encryption'],
     buildPage: () => const EncryptionHelpPage(),

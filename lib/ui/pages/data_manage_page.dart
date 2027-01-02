@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +19,9 @@ import '../widgets/xp_snack.dart';
 import 'backup_page.dart';
 import 'import_page.dart';
 import 'restore_page.dart';
+
+bool _backupSupported() =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
 
 /// 数据管理页：第三方数据导入 + 备份 + 清空所有数据（开发用）。
 class DataManagePage extends ConsumerStatefulWidget {
@@ -127,34 +132,37 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
                   XpRoute(builder: (_) => const ImportPage()),
                 ),
               ),
-              ListTile(
-                leading: const _TintedIcon(
-                  Icons.backup_outlined,
-                  accent: XpAccent.backup,
+              if (_backupSupported())
+                ListTile(
+                  leading: const _TintedIcon(
+                    Icons.backup_outlined,
+                    accent: XpAccent.backup,
+                  ),
+                  title: const Text('备份'),
+                  subtitle: const Text('备份数据、配置与图片，增量备份 + 历史快照'),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () => Navigator.push(
+                    context,
+                    XpRoute(builder: (_) => const BackupPage()),
+                  ),
                 ),
-                title: const Text('备份'),
-                subtitle: const Text('全量备份数据库与设置，可加密'),
-                trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => Navigator.push(
-                  context,
-                  XpRoute(builder: (_) => const BackupPage()),
+              if (_backupSupported())
+                ListTile(
+                  leading: const _TintedIcon(
+                    Icons.restore,
+                    accent: XpAccent.business,
+                  ),
+                  title: const Text('恢复备份'),
+                  subtitle: const Text('从备份文件夹或旧版 JSON 恢复数据'),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () => Navigator.push(
+                    context,
+                    XpRoute(builder: (_) => const RestorePage()),
+                  ),
                 ),
-              ),
-              ListTile(
-                leading: const _TintedIcon(
-                  Icons.restore,
-                  accent: XpAccent.business,
-                ),
-                title: const Text('恢复备份'),
-                subtitle: const Text('从备份文件恢复数据，可解密加密备份'),
-                trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => Navigator.push(
-                  context,
-                  XpRoute(builder: (_) => const RestorePage()),
-                ),
-              ),
               // 备份提醒开关：默认开。动态中心长按「不再提醒」3 秒 = 关掉它。
-              SwitchListTile.adaptive(
+              if (_backupSupported())
+                SwitchListTile.adaptive(
                 secondary: const _TintedIcon(
                   Icons.notifications_active_outlined,
                   accent: XpAccent.reminder,
@@ -173,23 +181,30 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
-          // 危险操作提示条（errorContainer 语义色），非常规卡片表面，保留裸 Card。
+          // 危险操作提示条：红底白字白图标。
           Card(
             clipBehavior: Clip.antiAlias,
-            color: Theme.of(
-              context,
-            ).colorScheme.errorContainer.withValues(alpha: 0.4),
+            color: Theme.of(context).colorScheme.error,
             child: ListTile(
+              iconColor: Colors.white,
+              textColor: Colors.white,
               leading: AppIcon(
                 icon: Icons.delete_forever_outlined,
-                color: Theme.of(context).colorScheme.error,
+                color: Colors.white,
               ),
-              title: Text(
+              title: const Text(
                 '清空所有数据',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text('删除当前账本全部数据并重置（开发阶段使用，不可恢复）'),
-              trailing: const Icon(Icons.chevron_right, size: 20),
+              subtitle: Text(
+                '删除当前账本全部数据并重置（开发阶段使用，不可恢复）',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: Colors.white,
+              ),
               onTap: _showClearConfirm,
             ),
           ),

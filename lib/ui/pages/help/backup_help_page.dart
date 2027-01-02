@@ -4,7 +4,7 @@ import '../../layout/xp_page_scaffold_mixin.dart';
 import '../../tokens/design_tokens.dart';
 import 'help_widgets.dart';
 
-/// 说明页：备份范围、不备份的内容、加密与恢复注意事项。
+/// 说明页：V3 备份文件夹、三个内容开关、历史快照、恢复与隐私提醒。
 class BackupHelpPage extends StatefulWidget {
   const BackupHelpPage({super.key});
 
@@ -29,85 +29,80 @@ class _BackupHelpPageState extends State<BackupHelpPage>
         ),
         children: [
           Text(
-            '备份会生成一个本地文件，包含账本数据和可选的应用设置；'
-            '它不会自动上传到云端。下面说明哪些内容会备份、哪些不会，'
-            '以及恢复时需要注意什么。',
+            '新版把备份做成一个本地文件夹 XuPurseBackup：里面保存业务数据快照、'
+            '历史记录和全部关联图片。只保留这个文件夹，就能在换设备或重装后恢复。'
+            '备份不会上传到云端。',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: XpSpacing.xl),
-
-          const HelpSectionTitle('备份范围'),
+          const HelpSectionTitle('备份内容（三个开关）'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
             icon: Icons.inventory_2_outlined,
-            title: '账本数据（每次都会备份）',
+            title: '数据库表',
             points: [
-              '一次备份包含全部账本，不只是当前选中的账本。',
-              '账户、分类、标签，以及账单和关联的转账、退款、借入借出、报销、分期，还有账户余额快照。',
-              '预算（默认月预算、特殊月份、分类分配）、周期记账规则与执行记录、消费清单、愿望单（名称、价格、进度、备注）、自动记账待确认草稿、第三方导入映射和年度报告缓存。',
-              '分类的名称、颜色和图标选择会一起备份；其中自定义图标只备份“用了哪个图标”的引用。',
+              '一次备份包含全部账本：账户、分类、标签、账单、账户快照、预算、周期规则、愿望单等全部业务表。',
+              '每次成功备份生成一个历史快照，可以恢复到任意保留中的时间点。',
+              '备份保留数量默认 30 次，可自行调整；超过数量会清理最早的快照。',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
           const HelpPointCard(
             icon: Icons.tune_outlined,
-            title: '应用设置（可选）',
+            title: 'APP 配置',
             points: [
-              '手动备份和定时备份都可以勾选「应用设置」：包含主题外观、磨砂玻璃、图标包、默认账户、汇率覆盖、AI 配置、用户名与头像等本机偏好。',
-              '如果配置过 AI 的 API Key，它属于设置项，会随应用设置一起进入备份；请妥善保管备份文件，建议开启加密。',
-              '不勾选时只备份账本数据，新设备恢复后保持原来的应用设置。',
-            ],
-          ),
-          const SizedBox(height: XpSpacing.xl),
-
-          const HelpSectionTitle('不会备份的内容'),
-          const SizedBox(height: XpSpacing.m),
-          const HelpPointCard(
-            icon: Icons.image_not_supported_outlined,
-            title: '图片文件',
-            points: [
-              '自定义分类图标的图片本身不会备份。分类上“用了哪个图标”的选择会保留：同一台设备恢复且本机图片还在时可以正常显示，换设备或重装后需要重新选择或新建图标。',
-              '愿望单的图片文件不会备份，只备份图片路径；恢复后本机找不到原图时会显示占位图，需要重新选择图片。',
-              '备份文件本身、安装包、日志，以及导入用的原始 .db 文件也不在备份范围内。',
+              '主题外观、磨砂玻璃、图标包、默认账户、汇率覆盖、用户名与头像等本机偏好。',
+              'AI 模型配置（API Key、模型、地址、当前选择等）整个都不写入备份；恢复配置时也不会覆盖本机 AI 配置。',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
           const HelpPointCard(
-            icon: Icons.schedule_outlined,
-            title: '定时任务与本机状态',
+            icon: Icons.photo_library_outlined,
+            title: '图片备份',
             points: [
-              '定时备份任务本身不会备份：开关、保存目录、上次备份时间、备份提醒状态和定时备份密码都只留在本机；换机后需要重新设置定时任务。',
-              '当前选中的账本、新版本更新提醒等只属于本机界面状态，也不会带过去。',
+              '账单明细照片、愿望单照片、自定义分类/标签图标都会备份。',
+              '图片按内容哈希只存一份；之后新增的图片会增量加入，旧图片不会重复复制。',
+              '清理旧历史快照时，只删除不再被任何剩余快照引用的图片。',
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
-
-          const HelpSectionTitle('加密与恢复'),
+          const HelpSectionTitle('自动备份与恢复'),
           const SizedBox(height: XpSpacing.m),
           const HelpPointCard(
-            icon: Icons.lock_outline,
-            title: '加密后请记住密码',
+            icon: Icons.schedule_outlined,
+            title: '自动备份',
             points: [
-              '备份可以设置密码加密；密码不会写进备份文件，忘记密码将无法恢复。',
-              '备份文件只保存在你选择的位置，应用不会自动上传或同步到云端。',
+              '打开 App 或回到前台时检查一次；距上次成功备份超过 24 小时自动执行。',
+              '系统不保证刚好在某个时刻执行；失败会记录原因，下次打开 App 再尝试。',
+              '自动备份失败不会影响 App 正常使用，已有历史快照也不受影响。',
             ],
           ),
           const SizedBox(height: XpSpacing.xs),
           const HelpPointCard(
             icon: Icons.restore_outlined,
-            title: '恢复前先看清覆盖范围',
+            title: '恢复备份',
             points: [
-              '覆盖恢复：用备份替换本机现有账本，备份里没有的账本也会被删除；恢复前建议先备份一次当前数据。',
-              '追加恢复：把备份里的账本作为新账本导入，保留本机现有账本。',
-              '恢复时可以选择是否覆盖应用设置；勾选后会替换当前的主题、AI 配置等偏好，请确认后再覆盖。',
+              '可以选择备份文件夹里的任意历史快照；恢复会覆盖当前数据，照片与业务关联会一起恢复。',
+              '恢复前会自动生成一份本机回滚快照；成功即清理，失败会自动回退到恢复前状态。',
+              '旧版 V2 JSON 仍可恢复（加密备份需要输入密码），但旧备份不包含照片。',
+            ],
+          ),
+          const SizedBox(height: XpSpacing.xl),
+          const HelpSectionTitle('隐私提醒'),
+          const SizedBox(height: XpSpacing.m),
+          HelpPointCard(
+            icon: Icons.privacy_tip_outlined,
+            title: '备份不加密，请妥善保管文件夹',
+            points: const [
+              '备份文件包含你的账单数据及相关照片，请妥善保管备份文件夹，避免将其放置在不可信的位置。',
+              '本版本不提供备份加密；旧版加密 JSON 只保留解密恢复能力。',
+              '只备份到本机或你选择的本地文件夹，不上传云端，也不做多设备同步。',
             ],
           ),
           const SizedBox(height: XpSpacing.l),
-          const HelpNote(
-            '入口：我的 → 数据管理 → 备份 / 恢复备份。',
-          ),
+          const HelpNote('入口：我的 → 数据管理 → 备份 / 恢复备份。'),
         ],
       ),
     );

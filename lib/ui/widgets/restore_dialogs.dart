@@ -142,7 +142,8 @@ class _RestoreOptionsDialogState extends State<RestoreOptionsDialog> {
           children: [
             Text(
               '备份包含 ${summary.bookNames.length} 个账本'
-              '${summary.bookNames.isEmpty ? '' : '：${summary.bookNames.join('、')}'}',
+              '${summary.bookNames.isEmpty ? '' : '：${summary.bookNames.join('、')}'}\n'
+              '旧版 JSON 备份不包含照片，恢复后照片位置会显示占位图。',
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -170,7 +171,7 @@ class _RestoreOptionsDialogState extends State<RestoreOptionsDialog> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text('覆盖应用设置'),
-                subtitle: const Text('主题、磨砂、默认账户、汇率、AI 配置等'),
+                subtitle: const Text('主题、磨砂、默认账户、汇率等（不含 AI 模型配置）'),
               ),
             ],
           ],

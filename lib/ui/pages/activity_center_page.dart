@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -224,7 +226,9 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
     }
     switch (related.type) {
       case 'backup':
-        await _pushPage(const BackupPage());
+        if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+          await _pushPage(const BackupPage());
+        }
       case 'import':
         await _pushPage(const ImportPage());
       case 'update':
@@ -1049,6 +1053,7 @@ class _ActivityCenterPageState extends ConsumerState<ActivityCenterPage>
   /// 备份提醒「去备份」：直接进备份页（手动/定时都在里面）。
   Future<void> _goBackupFromReminder() async {
     setState(() => _expandedId = null);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return;
     await _pushPage(const BackupPage());
   }
 

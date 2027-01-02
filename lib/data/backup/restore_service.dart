@@ -213,6 +213,13 @@ class RestoreService {
         (m) => Bill.fromJson(m).toCompanion(true),
         data['bills'],
       );
+      // V3 备份：明细照片关联关系随业务数据恢复（图片文件由恢复流程另行写回）。
+      _batchInsert(
+        batch,
+        db.billPhotos,
+        (m) => BillPhoto.fromJson(m).toCompanion(true),
+        data['bill_photos'],
+      );
       _batchInsert(
         batch,
         db.billLocations,
