@@ -73,6 +73,9 @@ class BillService {
   /// - transfer：转出账户 `-amount`（快照 type=3）+ 转入账户 `+toAmount`
   ///   （快照 type=4，toAmount 缺省为 amount），并写 Transfers 扩展表
   ///   （手续费 fee = amount - toAmount）。
+  ///
+  /// [onBillInserted] 在账单及其余额/快照/转账/标签全部写入后、事务提交前执行；
+  /// 回调抛错会回滚整笔账单（自动记账用它把候选状态更新与入账绑成原子操作）。
   Future<String> addBill({
     required BillType type,
     required String categoryId,
@@ -87,6 +90,7 @@ class BillService {
     int? currencyAmount,
     String? baseCurrency,
     int? transferToAmount,
+    Future<void> Function(String billId)? onBillInserted,
   }) async {
     _validate(
       type: type,
@@ -142,6 +146,7 @@ class BillService {
         );
       }
       if (tagIds.isNotEmpty) await _bills.setBillTags(billId, tagIds);
+      if (onBillInserted != null) await onBillInserted(billId);
     });
     await _recordStats(stats?.billAdded(time));
     return billId;

@@ -10,8 +10,10 @@ void main() {
   test('AiStatsContext.build：分类/标签逐月生成且不因 record sort 丢失', () async {
     final db = AppDatabase.memory();
     final now = DateTime.now();
-    // 上个月某天 + 本月某天，制造跨两个月的数据
-    final thisMonth = DateTime(now.year, now.month, 5);
+    // 上个月某天 + 本月 1 日，制造跨两个月的数据。
+    // 本月固定用 1 日而不是 5 日：测试在月初运行（如 1 月 2 日）时，
+    // 5 日属于未来，会被统计窗口排除，造成与日期相关的假失败。
+    final thisMonth = DateTime(now.year, now.month, 1);
     final lastMonth = DateTime(now.year, now.month - 1, 20);
     final t1 = thisMonth.millisecondsSinceEpoch;
     final t0 = lastMonth.millisecondsSinceEpoch;
@@ -99,9 +101,10 @@ void main() {
   test('AiStatsContext.build：全部档位超 24 个月时保留最近月份并提示', () async {
     final db = AppDatabase.memory();
     final now = DateTime.now();
-    // 3 年前（应被截断丢弃）与本月的两笔支出
+    // 3 年前（应被截断丢弃）与本月的两笔支出；本月同样用 1 日，避免月初
+    // 运行时把「本月 5 日」当成未来账单排除。
     final old = DateTime(now.year - 3, 1, 15);
-    final recent = DateTime(now.year, now.month, 5);
+    final recent = DateTime(now.year, now.month, 1);
     final tOld = old.millisecondsSinceEpoch;
     final tRecent = recent.millisecondsSinceEpoch;
 

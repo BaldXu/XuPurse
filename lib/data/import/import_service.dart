@@ -487,7 +487,8 @@ class ImportService {
   }
 
   /// 账户上参与余额重算的账单净变化（与 BillService.recalculateAllBalances
-  /// 同口径：跳过 extra.skipInRecalculate 的账单，即调账与第三方导入账单）。
+  /// 同口径：跳过 extra.skipInRecalculate 的账单，转账转入用 to_amount，
+  /// 并把退款回补计入）。
   ///
   /// 用于权威快照来源（initial == current，一木/昼虎）覆盖余额时反推
   /// initialBalance，保证「重算 = initialBalance + Σ参与账单」依然等于权威值。
@@ -499,6 +500,10 @@ class ImportService {
                   t.incomeAccountId.equals(accountId),
             ))
             .get();
+    final transferToAmounts = {
+      for (final t in await _db.select(_db.transfers).get())
+        t.billId: t.toAmount ?? t.amount,
+    };
     var delta = 0;
     for (final b in rows) {
       final extra = BillExtra.fromJson(b.extra);
@@ -512,8 +517,19 @@ class ImportService {
           if (b.accountId == accountId) delta += b.amount;
         case 'transfer':
           if (b.accountId == accountId) delta -= b.amount;
-          if (b.incomeAccountId == accountId) delta += b.amount;
+          if (b.incomeAccountId == accountId) {
+            delta += transferToAmounts[b.id] ?? b.amount;
+          }
       }
+    }
+    // 退款回补和 BillService.recalculateAllBalances 一样，按原支出账单的
+    // 账户回加；被跳过的账单（调账/第三方导入）其退款同样不参与。
+    final byId = {for (final b in rows) b.id: b};
+    for (final r in await _db.select(_db.refunds).get()) {
+      final b = byId[r.billId];
+      if (b == null || b.type != 'expense') continue;
+      if (BillExtra.fromJson(b.extra).skipInRecalculate) continue;
+      if (b.accountId == accountId) delta += r.amount;
     }
     return delta;
   }

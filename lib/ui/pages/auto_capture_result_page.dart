@@ -596,14 +596,14 @@ class _AutoCaptureResultPageState extends ConsumerState<AutoCaptureResultPage>
             currencyCode: draft.currencyCode,
           ),
           onSaved: (id) => billId = id,
+          // 与建账单同一事务：候选状态写失败会回滚这笔新建账单。
+          onBillInserted: (id) => ref
+              .read(autoCaptureControllerProvider)
+              .markDraftConfirmed(draft.id, id),
         ),
       ),
     );
     if (!mounted || billId == null) return;
-    await ref
-        .read(autoCaptureControllerProvider)
-        .markDraftConfirmed(draft.id, billId!);
-    if (!mounted) return;
     Navigator.of(context).pop(AutoCaptureResultAction.saved);
   }
 

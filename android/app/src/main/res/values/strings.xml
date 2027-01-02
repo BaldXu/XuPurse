@@ -2,5 +2,5 @@
 <resources>
     <!-- 无障碍服务在系统设置里的显示名与说明（用户授权时看到的文案）。 -->
     <string name="auto_capture_service_label">XuPurse 自动记账</string>
-    <string name="auto_capture_service_desc">识别微信、支付宝的支付结果页面，生成「待确认账单」交给你核对后入账。不后台截屏、不联网、不上传任何数据；只有你点状态栏「识别」时才截一张图在本机做文字识别。</string>
+    <string name="auto_capture_service_desc">识别微信、支付宝、美团等支付与主流电商应用的支付/账单页面，生成「待确认账单」交你核对后入账。只读页面文字；节点读不到金额且文字很少时，会自动补截一张当前页面在本机做 OCR（有冷却和频控）。不读取通讯录、短信，默认不联网不上传；只有你开启「AI 识别」时，截图才会发送给你配置的 AI 服务商。</string>
 </resources>

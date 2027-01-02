@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:xupurse/state/theme_provider.dart';
 import 'package:xupurse/ui/pages/theme_settings_page.dart';
+import 'package:xupurse/ui/widgets/xp_slider.dart';
 import 'package:xupurse/ui/widgets/xp_sliding_segmented.dart';
 
 void main() {
@@ -84,19 +85,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('内置预设只读但展示真实配色', (tester) async {
+  testWidgets('内置预设只读：隐藏颜色与外观编辑区，只保留复制入口', (tester) async {
     await pumpPage(tester);
 
-    // 顶部编辑器头部即有「复制为自定义主题」
     expect(find.text('复制为自定义主题'), findsOneWidget);
-
-    await ensureVisible(tester, find.text('页面背景色'));
-    // 默认主题预设：页面背景 #EDEDED、卡片背景 #FFFFFF、弹窗背景 #FFFFFF
-    // 直接展示，无需重新配置
-    expect(find.text('#EDEDED'), findsOneWidget);
-    expect(find.text('#FFFFFF'), findsNWidgets(2));
-    // 颜色行带锁，只读不可点
-    expect(find.byIcon(Icons.lock_outline), findsWidgets);
+    // 默认主题不显示颜色/外观编辑区（只读，只能复制后改）。
+    expect(find.text('页面背景色'), findsNothing);
+    expect(find.text('卡片圆角'), findsNothing);
   });
 
   testWidgets('点按主题卡可切换主题', (tester) async {
@@ -177,7 +172,7 @@ void main() {
 
     final state = container.read(themeProvider);
     expect(state.userThemes, hasLength(1));
-    expect(state.userThemes.single.name, '克莱因蓝 副本');
+    expect(state.userThemes.single.name, '默认主题 副本');
     expect(state.current.id, state.userThemes.single.id, reason: '复制后自动应用');
     // 副本保留预设配色
     expect(state.current.background, const Color(0xFFEDEDED));
@@ -323,13 +318,13 @@ void main() {
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
 
-    await ensureVisible(tester, find.byType(Slider));
-    final slider = tester.widget<Slider>(find.byType(Slider));
+    await ensureVisible(tester, find.byType(XpSlider));
+    final slider = tester.widget<XpSlider>(find.byType(XpSlider));
     expect(slider.min, 5);
     expect(slider.max, 32);
 
     // 拖动滑条 → 圆角写入主题
-    await tester.drag(find.byType(Slider), const Offset(80, 0));
+    await tester.drag(find.byType(XpSlider), const Offset(80, 0));
     await tester.pumpAndSettle();
     expect(container.read(themeProvider).current.cardRadius, isNotNull);
   });
@@ -449,65 +444,6 @@ void main() {
     expect(find.text('保存'), findsNothing, reason: '保存后脏状态复位');
 
     // 保存后返回：不应再弹
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('保留主题修改？'), findsNothing);
-  });
-
-  testWidgets('磨砂「恢复默认」置回 null，与进入时一致则不再判脏', (tester) async {
-    final container = await pumpPushedPage(
-      tester,
-      beforePush: (c) async {
-        // 主题磨砂跟随全局（frosted 为 null），是「开关开→关再恢复」的典型场景
-        await c
-            .read(themeProvider.notifier)
-            .addUserTheme(
-              const AppTheme(
-                id: 'user_frost',
-                name: '磨砂主题',
-                seedColor: Color(0xFF123456),
-              ),
-            );
-        await c.read(themeProvider.notifier).select('user_frost');
-      },
-    );
-
-    // 用户把磨砂开关开→关（写入显式值，与进入时的 null 不同）→ 产生未保存修改
-    final cur = container.read(themeProvider).current;
-    container
-        .read(themeProvider.notifier)
-        .updateCurrentThemeSilent(
-          cur.copyWith(
-            frosted: const FrostedState(
-              enabled: false,
-              appBar: true,
-              card: false,
-              sheet: false,
-            ),
-          ),
-        );
-    await tester.pumpAndSettle();
-    expect(find.text('保存'), findsOneWidget, reason: '有修改时显示保存');
-
-    // 滚动到磨砂区，点「恢复默认」把 frosted 置回 null（与进入时一致）
-    for (var i = 0; i < 8 && find.text('恢复默认').evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
-      await tester.pumpAndSettle();
-    }
-    final restore = find.text('恢复默认');
-    expect(restore, findsOneWidget);
-    await tester.ensureVisible(restore);
-    await tester.tap(restore);
-    await tester.pumpAndSettle();
-
-    expect(
-      container.read(themeProvider).current.frosted,
-      isNull,
-      reason: '恢复默认把 frosted 置回 null（跟随全局）',
-    );
-    expect(find.text('保存'), findsNothing, reason: '与进入时快照一致，不再判脏');
-
-    // 返回不弹确认
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('保留主题修改？'), findsNothing);

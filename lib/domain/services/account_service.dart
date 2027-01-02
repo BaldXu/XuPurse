@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/errors.dart';
+import '../../core/utils/bill_extra.dart';
 import '../../core/utils/ids.dart';
 import '../../data/database/app_database.dart';
 import '../../data/repositories/account_repository.dart';
@@ -161,6 +162,8 @@ class AccountService {
   ///   保证再次导入同一第三方文件不产生重复账户（幂等）。
   /// - 可选 [newName]：合并后重命名 target。
   /// - 单事务；被合并账户物理删除。
+  /// - 合并后余额 = 保留账户 + 全部被合并账户的当前余额；并反推 initialBalance，
+  ///   保证之后全量重算不会把合并后的余额又算回保留账户原值。
   Future<void> mergeAccounts({
     required String targetId,
     required List<String> sourceIds,
@@ -170,6 +173,22 @@ class AccountService {
     if (ids.isEmpty) return;
 
     await _db.transaction(() async {
+      // 读取放进同一个事务：避免读余额之后、合并落库之前又有账单/调账改账户，
+      // 导致 mergedBalance 基于过期值。
+      final accounts = await _db.select(_db.accounts).get();
+      final byId = {for (final a in accounts) a.id: a};
+      final target = byId[targetId];
+      if (target == null) throw NotFoundException('账户不存在: $targetId');
+      var mergedBalance = target.currentBalance;
+      for (final sourceId in ids) {
+        final source = byId[sourceId];
+        if (source == null) continue;
+        if (source.currency != target.currency) {
+          throw const ValidationException('只能合并币种相同的账户，请先「批量改币种」后再合并');
+        }
+        mergedBalance += source.currentBalance;
+      }
+
       for (final sourceId in ids) {
         await _redirectReferences(sourceId, targetId);
       }
@@ -185,7 +204,72 @@ class AccountService {
       for (final sourceId in ids) {
         await _accounts.delete(sourceId);
       }
+
+      final now = nowMs();
+      final delta = await _billDeltaForAccount(targetId);
+      await _accounts.update(
+        targetId,
+        AccountsCompanion(
+          currentBalance: Value(mergedBalance),
+          // 之后若执行全量重算，initialBalance + 参与重算的账单变化 仍等于
+          // mergedBalance（skipInRecalculate 的调账/导入账单不参与 delta）。
+          initialBalance: Value(mergedBalance - delta),
+          updatedAt: Value(now),
+        ),
+      );
+      await _snapshots.insert(
+        BalanceSnapshotsCompanion.insert(
+          id: genId(),
+          accountId: targetId,
+          balance: mergedBalance,
+          timestamp: now,
+          type: SnapshotType.manual,
+          note: const Value('账户合并'),
+        ),
+      );
     });
+  }
+
+  /// 合并后目标账户上参与全量重算的账单/退款净变化。
+  ///
+  /// 必须与 [BillService.recalculateAllBalances] 同口径：跳过
+  /// `extra.skipInRecalculate`（调账/第三方导入）的账单，转账转入取
+  /// Transfers.toAmount，退款只回给原支出账单的账户。
+  Future<int> _billDeltaForAccount(String accountId) async {
+    final bills =
+        await (_db.select(_db.bills)..where(
+              (t) =>
+                  t.accountId.equals(accountId) |
+                  t.incomeAccountId.equals(accountId),
+            ))
+            .get();
+    final transferToAmounts = {
+      for (final t in await _db.select(_db.transfers).get())
+        t.billId: t.toAmount ?? t.amount,
+    };
+    var delta = 0;
+    for (final b in bills) {
+      if (BillExtra.fromJson(b.extra).skipInRecalculate) continue;
+      switch (b.type) {
+        case 'expense':
+          if (b.accountId == accountId) delta -= b.amount;
+        case 'income':
+          if (b.accountId == accountId) delta += b.amount;
+        case 'transfer':
+          if (b.accountId == accountId) delta -= b.amount;
+          if (b.incomeAccountId == accountId) {
+            delta += transferToAmounts[b.id] ?? b.amount;
+          }
+      }
+    }
+    final byId = {for (final b in bills) b.id: b};
+    for (final r in await _db.select(_db.refunds).get()) {
+      final b = byId[r.billId];
+      if (b == null || b.type != 'expense') continue;
+      if (BillExtra.fromJson(b.extra).skipInRecalculate) continue;
+      if (b.accountId == accountId) delta += r.amount;
+    }
+    return delta;
   }
 
   /// 批量设置账户币种。

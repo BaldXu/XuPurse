@@ -404,6 +404,12 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         )
         if (!verdict.looksLikeTransaction) {
             AutoCaptureStore.noteRejected(this, verdict.reason, firedAt)
+            // 判定失败的页面也写冷却：否则在电商页滚动/内容刷新时会反复读取
+            // 节点树。还在等待金额重试时先不写，重试结束（或本次就是最后一
+            // 次尝试）后再写入。
+            val willRetry = verdict.reason == "no_amount_no_txid" &&
+                attempt + 1 < MAX_ATTEMPTS
+            if (!willRetry) recentPages[pageKey] = firedAt
             // H5 / 自绘支付结果页常常只在节点树里露出商户名，金额和「支付成功」
             // 都读不到（支付宝扫码付款页真机实测只剩一个商户名节点）。
             // 节点重试仍无结果时，自动截一张当前页面走本地 OCR 兜底。

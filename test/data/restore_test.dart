@@ -2,6 +2,8 @@
 @Timeout.factor(4)
 library;
 
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -174,6 +176,38 @@ void main() {
       ).restore(json, mode: RestoreMode.overwrite, overwriteSettings: true);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('theme_current_id'), 'preset_klein');
+    });
+
+    test('旧备份设置里的 AI 配置不会被写回', () async {
+      await manager.createBook(name: '甲');
+      final payload =
+          jsonDecode(await BackupService(manager).exportAll())
+              as Map<String, Object?>;
+      final settings = Map<String, Object?>.from(
+        payload['settings'] as Map<String, Object?>,
+      );
+      // 模拟旧版 V2 备份：当年没有排除 AI 配置，连同 API Key 一起导出。
+      settings['ai_configs'] = '[{"id":"old","apiKey":"old-key"}]';
+      settings['ai_current_id'] = 'old';
+      settings['ai_capabilities_v1'] = '{"old":true}';
+      payload['settings'] = settings;
+      final json = jsonEncode(payload);
+
+      SharedPreferences.setMockInitialValues({
+        'ai_configs': '[{"id":"new","apiKey":"new-key"}]',
+        'ai_current_id': 'new',
+        'ai_capabilities_v1': '{"new":true}',
+      });
+      await RestoreService(
+        manager,
+      ).restore(json, mode: RestoreMode.overwrite, overwriteSettings: true);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('ai_configs'),
+        '[{"id":"new","apiKey":"new-key"}]',
+      );
+      expect(prefs.getString('ai_current_id'), 'new');
+      expect(prefs.getString('ai_capabilities_v1'), '{"new":true}');
     });
 
     test('不勾选时不动应用设置', () async {

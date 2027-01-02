@@ -253,17 +253,36 @@ object AutoCaptureStore {
         }
     }
 
-    /** 取出全部事件并清空队列（Dart 侧消费一次拿走）。 */
+    /** 读取全部事件但不删除（Dart 处理成功后通过 [ack] 只移除已消费部分）。 */
     @Synchronized
-    fun drain(context: Context): String {
+    fun peek(context: Context): String {
         val file = queueFile(context)
         if (!file.exists()) return ""
         return try {
-            val content = file.readText(Charsets.UTF_8)
-            file.writeText("", Charsets.UTF_8)
-            content
+            file.readText(Charsets.UTF_8)
         } catch (_: Throwable) {
             ""
+        }
+    }
+
+    /**
+     * 确认消费：只移除 [consumed] 这段前缀。
+     *
+     * 读取之后若又有新事件追加（或队列被裁剪），旧内容可能已不是当前文件前缀；
+     * 此时不清空，宁可下次重放（Dart 侧按指纹幂等合并），也不能误删新事件。
+     */
+    @Synchronized
+    fun ack(context: Context, consumed: String) {
+        if (consumed.isEmpty()) return
+        val file = queueFile(context)
+        if (!file.exists()) return
+        try {
+            val content = file.readText(Charsets.UTF_8)
+            if (content.startsWith(consumed)) {
+                file.writeText(content.substring(consumed.length), Charsets.UTF_8)
+            }
+        } catch (_: Throwable) {
+            // 忽略：ack 失败下次会重放，由 Dart 侧幂等去重。
         }
     }
 

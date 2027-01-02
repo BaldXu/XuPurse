@@ -7,6 +7,7 @@ import '../../core/utils/ids.dart';
 import '../database/app_database.dart';
 import '../database/database_manager.dart';
 import '../repositories/book_stats_repository.dart';
+import 'backup_secrets.dart';
 import 'encryption_service.dart';
 
 /// 恢复方式。
@@ -440,9 +441,13 @@ class RestoreService {
   }
 
   /// 应用设置覆盖写回：SharedPreferences 全量键值（JSON 可编码类型）。
+  ///
+  /// AI 配置类键（含 API Key）一律跳过：旧版 V2 备份可能带着它们，恢复时
+  /// 不能覆盖本机当前 AI 配置，也避免旧凭据随备份回灌。
   Future<void> _restoreSettings(Map<String, Object?> settings) async {
     final prefs = await SharedPreferences.getInstance();
     for (final e in settings.entries) {
+      if (kAiConfigPrefKeys.contains(e.key)) continue;
       switch (e.value) {
         case final String s:
           await prefs.setString(e.key, s);

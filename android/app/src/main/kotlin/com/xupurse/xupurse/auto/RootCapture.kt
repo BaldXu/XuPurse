@@ -417,6 +417,11 @@ object RootCapture {
         )
         if (!verdict.looksLikeTransaction) {
             AutoCaptureStore.noteRejected(ctx, verdict.reason, firedAt)
+            // 判定失败页面同样写冷却，避免反复 dump 同一页节点树；
+            // 仍在等待金额重试时晚一点再写，避免挡掉重试机会。
+            val willRetry = verdict.reason == "no_amount_no_txid" &&
+                attempt + 1 < MAX_ATTEMPTS
+            if (!willRetry) recentPages[pageKey] = firedAt
             // H5 / 自绘支付结果页节点里只剩商户名：dump 重试仍无结果时截图 OCR 兜底。
             if (verdict.reason == "no_amount_no_txid" &&
                 attempt + 1 >= MAX_ATTEMPTS &&

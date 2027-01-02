@@ -107,6 +107,10 @@ void main() {
       expect(b.accountId, 'acc-b');
       if (b.incomeAccountId != null) expect(b.incomeAccountId, 'acc-b');
     }
+    // 合并后余额 = 两账户当前余额之和（960000 + 2079500）。
+    // initialBalance 反推后，全量重算也应保持该余额。
+    expect(remaining.single.currentBalance, 3039500);
+    expect(remaining.single.initialBalance, 3000000);
     // 快照引用重定向
     final snaps = await db.select(db.balanceSnapshots).get();
     expect(snaps, isNotEmpty);
@@ -120,15 +124,23 @@ void main() {
     // 导入映射重定向（再次导入一木同一文件不会重建 acc-a）
     final mapping = await db.select(db.importMappings).getSingle();
     expect(mapping.targetId, 'acc-b');
+
+    // 全量重算后不应被算回保留账户原值（initialBalance 已按合并余额反推）。
+    await bills.recalculateAllBalances();
+    final afterRecalc = await (db.select(
+      db.accounts,
+    )..where((t) => t.id.equals('acc-b'))).getSingle();
+    expect(afterRecalc.currentBalance, 3039500);
   });
 
-  test('合并后保留账户余额为原值', () async {
+  test('合并后余额为两账户余额之和', () async {
     final db = mgr.current;
     await accounts.mergeAccounts(targetId: 'acc-b', sourceIds: ['acc-a']);
     final accB = await (db.select(
       db.accounts,
     )..where((t) => t.id.equals('acc-b'))).getSingle();
-    expect(accB.currentBalance, 2000000, reason: '余额以保留账户为准');
+    expect(accB.currentBalance, 3000000, reason: '合并后余额应为 2000000 + 1000000');
+    expect(accB.initialBalance, 3000000);
   });
 
   test('批量改币种', () async {

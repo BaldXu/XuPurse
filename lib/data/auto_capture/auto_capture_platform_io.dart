@@ -3,7 +3,7 @@
 /// 通道 `xupurse/auto_capture`，见 `AutoCaptureBridge.kt`：
 /// - status：权限/连接/队列/最近抓取与最近一次被丢弃原因
 /// - setConfig：总开关（自动监听固定微信 / 支付宝）
-/// - drain：取出采集事件（JSON 行）并清空原生队列
+/// - peek / ack：读取采集事件（JSON 行）；Dart 完整处理成功后确认消费
 library;
 
 import 'dart:convert';
@@ -38,26 +38,13 @@ class AutoCapturePlatform {
         : AutoCaptureStatus.fromMap(map);
   }
 
-  /// 取出并清空原生队列（一行一个 JSON 事件）。
-  static Future<List<NativeCaptureEvent>> drain() async {
-    final raw = await _channel.invokeMethod<String>('drain') ?? '';
-    final events = <NativeCaptureEvent>[];
-    for (final line in const LineSplitter().convert(raw)) {
-      final text = line.trim();
-      if (text.isEmpty) continue;
-      try {
-        final json = jsonDecode(text);
-        if (json is Map) {
-          events.add(
-            NativeCaptureEvent.fromJson(Map<String, dynamic>.from(json)),
-          );
-        }
-      } catch (_) {
-        // 单行坏了不影响其它事件（原生写文件可能被中途截断）。
-      }
-    }
-    return events;
-  }
+  /// 读取原生队列快照（一行一个 JSON 事件），不删除。
+  static Future<String> peekRaw() async =>
+      await _channel.invokeMethod<String>('peek') ?? '';
+
+  /// 确认 [consumed] 这段原始文本已完整处理；原生只移除对应前缀。
+  static Future<void> ack(String consumed) =>
+      _channel.invokeMethod<void>('ack', {'consumed': consumed});
 
   static Future<void> clearQueue() => _channel.invokeMethod<void>('clearQueue');
 

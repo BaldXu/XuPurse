@@ -280,7 +280,7 @@ class _AccountManagePageState extends ConsumerState<AccountManagePage>
               ),
               const SizedBox(height: XpSpacing.s),
               Text(
-                '合并后余额以保留账户为准；被合并账户的账单、快照等将全部转移。',
+                '合并后余额为所选账户余额之和；被合并账户的账单、快照等将全部转移。',
                 style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                 ),

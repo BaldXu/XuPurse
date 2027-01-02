@@ -197,7 +197,12 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
         }),
       );
       // 自动记账：把原生队列里的采集事件搬进数据库（失败静默，不影响启动）。
-      ref.read(autoCaptureControllerProvider).sync();
+      unawaited(
+        ref
+            .read(autoCaptureControllerProvider)
+            .sync()
+            .then<void>((_) {}, onError: (_) {}),
+      );
       // 截图记账：开关打开且权限就绪时，确保状态栏常驻通知在跑。
       unawaited(
         ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger(),
@@ -291,7 +296,12 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 用户从微信/支付宝切回 App：立刻同步一次，待确认列表马上能看到。
     if (state == AppLifecycleState.resumed) {
-      ref.read(autoCaptureControllerProvider).sync();
+      unawaited(
+        ref
+            .read(autoCaptureControllerProvider)
+            .sync()
+            .then<void>((_) {}, onError: (_) {}),
+      );
       // 换模型 / 授权变化后回前台时，重新同步原生「实际是否走 AI」与常驻通知状态。
       unawaited(
         ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger(),

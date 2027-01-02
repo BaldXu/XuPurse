@@ -3,7 +3,7 @@
 个人记账软件，核心价值是**适配并接管其他记账软件（一木、昼虎、钱迹）的数据库文件**，让数据无缝迁移到自己掌控的软件中。
 
 - Flutter 实现，**Android / Web 是日常使用端**（都实际跑过、可用）
-- Windows 桌面端有 CI 构建包（v0.4.0 起随 Release 提供 `XuPurse-windows-x64.zip`），未做完整功能验收；iOS 未验证
+- iOS 未验证；Windows 桌面端不再提供官方构建包，桌面请使用 Web 端
 - 数据全部保存在本地（SQLite / IndexedDB），不依赖任何云服务
 - 当前版本：**v0.9.0**
 
@@ -92,4 +92,4 @@ flutter analyze && flutter test
 
 > 真机覆盖安装（**不会卸载**、保留数据）：`bash tool/install_phone.sh <设备序列号>`
 >
-> Windows 桌面端由 CI（`.github/workflows/build-windows.yml`）在推 `v*` tag 时构建，并把 `XuPurse-windows-x64.zip` 附到对应 Release；本地想自己试可以 `flutter build windows --release`。iOS 未验证。
+> 不再提供 Windows 桌面端官方构建包；桌面请使用 Web 端。iOS 未验证。

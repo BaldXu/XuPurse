@@ -26,7 +26,7 @@ import java.io.File
  * - `takePendingScreenCapture`：取走待识别的截图（路径 + 来源/时间，只返回一次）
  * - `clearPendingScreenCapture`：丢弃待识别截图（取消/关闭开关）
  * - `setTemplateAnchors`：{rules} 下发学习模板的「包名 + 锚点」索引（原生放行用）
- * - `drain`：取出全部采集事件（JSON 行文本）并清空队列
+ * - `peek` / `ack`：读取全部采集事件（JSON 行文本）；Dart 完整处理成功后再确认消费
  * - `clearQueue`：丢弃未消费事件
  * - `ocrImage`：对相册选中的图片做一次本机 OCR，返回图宽高 + 行文本/坐标
  * - `ocrRegions`：{path, regions:[{x,y,w,h}]} 对归一化区域裁剪放大后分别 OCR
@@ -84,7 +84,12 @@ class AutoCaptureBridge(
                     AutoCaptureAccessibilityService.refreshConfig(activity)
                     result.success(true)
                 }
-                "drain" -> result.success(AutoCaptureStore.drain(activity))
+                "peek" -> result.success(AutoCaptureStore.peek(activity))
+                "ack" -> {
+                    val consumed = call.argument<String>("consumed") ?: ""
+                    AutoCaptureStore.ack(activity, consumed)
+                    result.success(true)
+                }
                 "clearQueue" -> {
                     AutoCaptureStore.clear(activity)
                     result.success(statusMap())

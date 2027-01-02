@@ -172,7 +172,9 @@ class _BookManagePageState extends ConsumerState<BookManagePage>
               title: '账本加载失败',
               message: '${snap.error}',
               actionLabel: '重试',
-              onAction: () => setState(() => _booksFuture = _loadBooks()),
+              onAction: () => setState(() {
+                _booksFuture = _loadBooks();
+              }),
             );
           }
           final books = snap.data ?? const <Book>[];

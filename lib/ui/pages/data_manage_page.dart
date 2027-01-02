@@ -23,7 +23,7 @@ import 'restore_page.dart';
 bool _backupSupported() =>
     kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
 
-/// 数据管理页：第三方数据导入 + 备份 + 清空所有数据（开发用）。
+/// 数据管理页：第三方数据导入 + 备份 + 清空当前账本数据。
 class DataManagePage extends ConsumerStatefulWidget {
   const DataManagePage({super.key});
 
@@ -163,21 +163,21 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
               // 备份提醒开关：默认开。动态中心长按「不再提醒」3 秒 = 关掉它。
               if (_backupSupported())
                 SwitchListTile.adaptive(
-                secondary: const _TintedIcon(
-                  Icons.notifications_active_outlined,
-                  accent: XpAccent.reminder,
+                  secondary: const _TintedIcon(
+                    Icons.notifications_active_outlined,
+                    accent: XpAccent.reminder,
+                  ),
+                  title: const Text('备份提醒'),
+                  subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
+                  value: reminderEnabled,
+                  onChanged: (value) async {
+                    await ref
+                        .read(backupReminderProvider.notifier)
+                        .setEnabled(value);
+                    if (!context.mounted) return;
+                    showXpSnack(context, value ? '已开启备份提醒' : '已关闭备份提醒，不再提醒你备份');
+                  },
                 ),
-                title: const Text('备份提醒'),
-                subtitle: const Text('超过 7 天没有备份时，在动态中心提醒你'),
-                value: reminderEnabled,
-                onChanged: (value) async {
-                  await ref
-                      .read(backupReminderProvider.notifier)
-                      .setEnabled(value);
-                  if (!context.mounted) return;
-                  showXpSnack(context, value ? '已开启备份提醒' : '已关闭备份提醒，不再提醒你备份');
-                },
-              ),
             ],
           ),
           const SizedBox(height: XpSpacing.xl),
@@ -194,10 +194,13 @@ class _DataManagePageState extends ConsumerState<DataManagePage>
               ),
               title: const Text(
                 '清空所有数据',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               subtitle: Text(
-                '删除当前账本全部数据并重置（开发阶段使用，不可恢复）',
+                '删除当前账本全部数据并重置（不可恢复）',
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
               ),
               trailing: const Icon(

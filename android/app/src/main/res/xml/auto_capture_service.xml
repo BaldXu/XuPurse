@@ -5,12 +5,12 @@
   能力边界（刻意收窄）：
   - 只声明三种事件：窗口切换（主力）、窗口内容变化（用于 debounce 计时，
     不逐条处理）、多窗口变化。
-  - canTakeScreenshot：状态栏「一键识别」需要用无障碍截图做 OCR。
-    只由用户点通知主动触发，不做后台自动截图。
-  - packageNames 不写死：运行时固定为微信 / 支付宝（见
-    AutoCaptureAccessibilityService.applyMonitorPackages）；其它应用不走
+  - canTakeScreenshot：手动识别由用户点状态栏通知触发；自动监测在节点读不到
+    金额且文字很少时，也会自动补截一张当前页面做本机 OCR（有页面冷却和频率上限）。
+  - packageNames 不写死：运行时固定为支付与主流电商名单（见
+    AutoCaptureAccessibilityService.MONITOR_PACKAGES）；其它应用不走
     自动监听，但仍可通过状态栏「一键识别」截图 OCR 识别。
-  - flagIncludeNotImportantViews：微信/支付宝会把装饰性容器的
+  - flagIncludeNotImportantViews：被监听应用会把装饰性容器的
     importantForAccessibility 标成 no，加上该 flag 才能读到里面的文字。
     节点数会变多，由代码侧的 300 节点上限兜住。
   - isAccessibilityTool=true：Android 14（API 34）起新增

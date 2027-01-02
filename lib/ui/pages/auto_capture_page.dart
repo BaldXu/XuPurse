@@ -108,7 +108,9 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
       if (!rootOk) {
         rootOk = await ref.read(rootCaptureSettingsProvider.notifier).request();
         if (rootOk) {
-          await ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger();
+          await ref
+              .read(screenCaptureSettingsProvider.notifier)
+              .ensureTrigger();
         }
       }
       if (!mounted || rootOk) return;
@@ -458,9 +460,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                   valueStyle: permissionOn
                       ? null
                       : const TextStyle(color: XpSemanticColors.danger),
-                  onTap: () => useRoot
-                      ? _requestRoot()
-                      : _openAccessibilitySettings(),
+                  onTap: () =>
+                      useRoot ? _requestRoot() : _openAccessibilitySettings(),
                 ),
                 const XpParamDivider(),
                 XpParamRow(
@@ -580,7 +581,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 _bullet(
                   '没开「AI 识别」（或没配置 AI）时，截图和以前一样走本机 OCR，'
                   '不联网、不消耗 Token；开了「AI 识别」且 AI 支持图片输入时，截图交给'
-                  '你配置的 AI 服务商识别（消耗 Token），临时截图识别完即删。',
+                  '你配置的 AI 服务商识别（消耗 Token），AI 识别的临时截图处理完即删。',
                 ),
                 _bullet('页面里能看到支付方式时会自动匹配对应账户，看不到就用默认付款账户。'),
                 _bullet('识别结果只生成「待确认账单」，你确认后才真正入账。'),
@@ -591,7 +592,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 _bullet('小米 / Redmi 需要允许自启动并关闭电池优化，否则服务会被杀。'),
                 _bullet(
                   '手动识别只在点击状态栏「识别」那一刻截图；'
-                  '自动监测只在读不到金额时兜底截图。',
+                  '自动监测只在节点读不到金额且可读文字很少时兜底截图（带冷却和频控）。',
                 ),
                 const SizedBox(height: XpSpacing.s),
                 if (!kReleaseMode) ...[

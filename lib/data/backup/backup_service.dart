@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/book_selection_store.dart';
 import '../database/database_manager.dart';
+import 'backup_secrets.dart';
 import 'encryption_service.dart';
 
 /// 备份导出 v2：全量备份 = 应用设置 + 全部账本业务数据，可选加密。
@@ -51,7 +52,7 @@ class BackupService {
   }
 
   /// 应用设置快照：SharedPreferences 全量键值（主题/磨砂/图标包/默认账户/
-  /// 汇率覆盖/AI 配置等全部偏好；值均为 JSON 可编码类型）。
+  /// 汇率覆盖等全部偏好；值均为 JSON 可编码类型）。
   ///
   /// 排除定时备份相关键（`auto_backup_` 前缀）：其中含加密密码明文，
   /// 绝不能随备份文件外泄；还有旧版本遗留的大体积定时备份 JSON、目录
@@ -65,11 +66,14 @@ class BackupService {
   ///
   /// 备份提醒状态（`backup_reminder_` 前缀）同理：开关、上次备份时间、基线
   /// 都是本机提醒状态，随备份恢复会让「7 天没备份」的计时错乱。
+  ///
+  /// AI 配置类键（含 API Key）也不导出，与 V3 备份和帮助页口径一致。
   static bool _isExcludedSettingKey(String key) =>
       key.startsWith('auto_backup_') ||
       key.startsWith('backup_reminder_') ||
       key == 'update_notified_version' ||
-      key == BookSelectionStore.key;
+      key == BookSelectionStore.key ||
+      kAiConfigPrefKeys.contains(key);
 
   static Future<Map<String, Object?>> _exportSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -125,9 +129,7 @@ class BackupService {
       'budget_configs': await _rows(db.select(db.budgetConfigs)),
       'budget_months': await _rows(db.select(db.budgetMonths)),
       'budget_allocations': await _rows(db.select(db.budgetAllocations)),
-      'budget_reminder_events': await _rows(
-        db.select(db.budgetReminderEvents),
-      ),
+      'budget_reminder_events': await _rows(db.select(db.budgetReminderEvents)),
       'budget_mutes': await _rows(db.select(db.budgetMutes)),
       // 快捷记账：项目与推荐忽略记录（按账本存，必须一起备份）。
       'quick_entries': await _rows(db.select(db.quickEntries)),

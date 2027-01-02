@@ -61,11 +61,12 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- 自动记账（一级采集）：无障碍服务读取支付结果页面的文字节点，
-             生成「待确认账单」，用户确认后才入账。服务不后台截屏、不联网、
-             不采集交易无关内容；监听范围由 App 内的目标应用开关动态决定
-             （serviceInfo.packageNames），未启用的应用系统层就不投递事件。
-             截图 OCR 只由用户点状态栏「识别」手动触发。 -->
+        <!-- 自动记账（一级采集）：无障碍服务读取支付与主流电商应用的支付/
+             账单页面文字节点，生成「待确认账单」，用户确认后才入账。节点读不到
+             金额且文字很少时会自动补截一张当前页面在本机做 OCR（有冷却与频控）；
+             手动识别由状态栏「识别」触发。不读通讯录/短信，采集数据不联网；
+             仅开启 AI 识别时截图才会发送给用户配置的 AI 服务商。监听包名由
+             AutoCaptureAccessibilityService.MONITOR_PACKAGES 固定下发。 -->
         <service
             android:name=".auto.AutoCaptureAccessibilityService"
             android:exported="true"

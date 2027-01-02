@@ -274,6 +274,18 @@ WHERE NOT EXISTS (
         // v19：自动记账候选保存页面文字快照（教它识别模板用）。
         await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.pageSnapshot);
       }
+      if (from < 20) {
+        // v20：快捷记账支持指定记账币种（null = 跟随账户币种）。
+        // 从 v17 之前升上来时 createTable 已按当前 schema 建好；从 v17–19
+        // 升上来时表已存在但不含 currency，必须逐列补齐。
+        final columns = await customSelect(
+          'PRAGMA table_info(quick_entries)',
+        ).get();
+        final existing = {for (final row in columns) row.read<String>('name')};
+        if (existing.isNotEmpty && !existing.contains('currency')) {
+          await m.addColumn(quickEntries, quickEntries.currency);
+        }
+      }
       if (from < 21) {
         // v21：明细照片关联（文件本体在应用私有目录，本轮不随备份导出）。
         await m.createTable(billPhotos);
@@ -288,10 +300,7 @@ WHERE NOT EXISTS (
         ).get();
         final existing = {for (final row in columns) row.read<String>('name')};
         if (!existing.contains('currency_code')) {
-          await m.addColumn(
-            autoCaptureDrafts,
-            autoCaptureDrafts.currencyCode,
-          );
+          await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.currencyCode);
         }
         if (!existing.contains('category_id')) {
           await m.addColumn(autoCaptureDrafts, autoCaptureDrafts.categoryId);

@@ -19,7 +19,9 @@ class AutoCapturePlatform {
   static Future<AutoCaptureStatus> setConfig({required bool enabled}) async =>
       AutoCaptureStatus.unsupported;
 
-  static Future<List<NativeCaptureEvent>> drain() async => const [];
+  static Future<String> peekRaw() async => '';
+
+  static Future<void> ack(String consumed) async {}
 
   static Future<void> clearQueue() async {}
 

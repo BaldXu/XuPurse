@@ -4,6 +4,8 @@
 /// 去重优先级：交易单号 > 组合指纹（来源应用 + 金额 + 商户 + 分钟级时间 + 类型）。
 library;
 
+import 'dart:convert';
+
 import '../../data/auto_capture/auto_capture_platform.dart';
 import '../../data/auto_capture/auto_capture_template_store.dart';
 import '../../data/repositories/auto_capture_repository.dart';
@@ -53,8 +55,11 @@ class AutoCaptureService {
   static const int _staleMs = 7 * 24 * 60 * 60 * 1000;
 
   Future<AutoCaptureSyncResult> sync() async {
-    final events = await AutoCapturePlatform.drain();
-    if (events.isEmpty) return AutoCaptureSyncResult.empty;
+    // 先读取快照、不删除原生队列；全部事件处理成功后才 ack 已消费的前缀。
+    // 中途异常/进程被杀会保留队列，下次重放由指纹幂等合并兜底。
+    final raw = await AutoCapturePlatform.peekRaw();
+    if (raw.isEmpty) return AutoCaptureSyncResult.empty;
+    final events = _parseEvents(raw);
     final templates = await templateStore.load();
 
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -109,12 +114,33 @@ class AutoCaptureService {
       }
     }
 
+    await AutoCapturePlatform.ack(raw);
     return AutoCaptureSyncResult(
       drained: events.length,
       inserted: inserted,
       merged: merged,
       skipped: skipped,
     );
+  }
+
+  /// 原生队列的一行一个 JSON 事件；坏行跳过，不阻塞其它事件。
+  static List<NativeCaptureEvent> _parseEvents(String raw) {
+    final events = <NativeCaptureEvent>[];
+    for (final line in const LineSplitter().convert(raw)) {
+      final text = line.trim();
+      if (text.isEmpty) continue;
+      try {
+        final json = jsonDecode(text);
+        if (json is Map) {
+          events.add(
+            NativeCaptureEvent.fromJson(Map<String, dynamic>.from(json)),
+          );
+        }
+      } catch (_) {
+        // 原生写文件可能被中途截断：单行坏了不影响其它事件。
+      }
+    }
+    return events;
   }
 
   /// 去重指纹：单号优先，没有单号时用组合指纹（10 分钟时间桶）。

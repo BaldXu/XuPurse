@@ -107,8 +107,23 @@ class AutoCaptureController {
 
   final Ref _ref;
 
+  /// 同一时刻只跑一次同步：启动、回前台、动态中心都可能同时触发；
+  /// peek/ack 下并发处理同一批事件虽可由指纹幂等兜底，但没必要重复查库。
+  Future<AutoCaptureSyncResult>? _syncInFlight;
+
   /// 把原生队列搬进数据库；顺带把当前配置下发给原生（开关可能已变）。
-  Future<AutoCaptureSyncResult> sync() async {
+  Future<AutoCaptureSyncResult> sync() {
+    final running = _syncInFlight;
+    if (running != null) return running;
+    final future = _syncNow();
+    _syncInFlight = future;
+    future.whenComplete(() {
+      if (identical(_syncInFlight, future)) _syncInFlight = null;
+    }).ignore();
+    return future;
+  }
+
+  Future<AutoCaptureSyncResult> _syncNow() async {
     final settings = _ref.read(autoCaptureSettingsProvider);
     try {
       await AutoCapturePlatform.setConfig(enabled: settings.enabled);
@@ -230,6 +245,8 @@ class AutoCaptureController {
         .map((e) => e!.trim())
         .join(' · ');
 
+    // 建账单与候选状态回写放同一个事务：回调在 BillService 事务提交前执行，
+    // 任何一步失败都会整体回滚，不会留下「账单已入、待确认还在」的重复入账窗口。
     final billId = await _ref
         .read(billServiceProvider)
         .addBill(
@@ -240,10 +257,9 @@ class AutoCaptureController {
           time: time ?? draft.time ?? DateTime.now().millisecondsSinceEpoch,
           comment: comment.isEmpty ? null : comment,
           tagIds: tagIds,
+          onBillInserted: (billId) =>
+              _markDraftConfirmedInTransaction(draft.id, billId),
         );
-    await _ref
-        .read(autoCaptureRepoProvider)
-        .updateStatus(draft.id, status: DraftStatus.confirmed, billId: billId);
     return billId;
   }
 
@@ -311,7 +327,32 @@ class AutoCaptureController {
       .updateStatus(draftId, status: DraftStatus.ignored);
 
   /// 候选已经通过标准记账页入账：只回写状态与 billId，不再重复建账单。
-  Future<void> markDraftConfirmed(String draftId, String billId) => _ref
-      .read(autoCaptureRepoProvider)
-      .updateStatus(draftId, status: DraftStatus.confirmed, billId: billId);
+  ///
+  /// 调用方若在 BookkeepingPage 的 `onBillInserted` 回调里调用，会与建账单
+  /// 同属一个事务；任何失败一起回滚。
+  Future<void> markDraftConfirmed(String draftId, String billId) =>
+      _markDraftConfirmedInTransaction(draftId, billId);
+
+  Future<void> _markDraftConfirmedInTransaction(
+    String draftId,
+    String billId,
+  ) async {
+    final repo = _ref.read(autoCaptureRepoProvider);
+    final current = await repo.byId(draftId);
+    if (current == null) {
+      throw StateError('这条待确认不存在，请刷新后重试');
+    }
+    if (current.status != DraftStatus.pending) {
+      throw StateError(
+        current.status == DraftStatus.confirmed && current.billId != null
+            ? '这条待确认已经入账，请勿重复确认'
+            : '这条待确认已处理，请刷新后重试',
+      );
+    }
+    await repo.updateStatus(
+      draftId,
+      status: DraftStatus.confirmed,
+      billId: billId,
+    );
+  }
 }

@@ -104,6 +104,7 @@ class BookkeepingPage extends ConsumerStatefulWidget {
     this.listId,
     this.prefill,
     this.onSaved,
+    this.onBillInserted,
     this.autoOpenKeyboard = false,
   });
 
@@ -120,6 +121,10 @@ class BookkeepingPage extends ConsumerStatefulWidget {
   /// 用回调而不是 pop 返回值：本页既可能被 `XpRoute<void>` 直接 push，
   /// 也可能被带类型的入口 push，回调不会踩到路由返回值类型不匹配。
   final void Function(String billId)? onSaved;
+
+  /// 新建账单写入事务提交前的回调；用于把业务状态（自动记账候选确认）
+  /// 与账单放进同一个事务，回调抛错会回滚整笔账单。
+  final Future<void> Function(String billId)? onBillInserted;
 
   /// 进入页面并完成转场后自动弹出记账键盘（秒开模式用）；编辑模式无效。
   final bool autoOpenKeyboard;
@@ -967,6 +972,7 @@ class _BookkeepingPageState extends ConsumerState<BookkeepingPage>
           currencyCode: currencyCode,
           currencyAmount: currencyAmount,
           baseCurrency: currencyCode == null ? null : base,
+          onBillInserted: widget.onBillInserted,
         );
       }
       // 退款（仅支出）：原支出金额保持不变，退款作为独立记录写入 refunds 表，
