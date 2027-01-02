@@ -62,4 +62,11 @@ class AutoCapturePlatform {
   static Future<bool> openAppDetails() async => false;
 
   static Future<bool> openBatterySettings() async => false;
+
+  // ---- ROOT 通道（实验性）：Web / 桌面无 root 概念，全部按未授权处理。 ----
+  static Future<bool> rootStatus() async => false;
+
+  static Future<bool> requestRoot() async => false;
+
+  static Future<void> setRootMode({required bool enabled}) async {}
 }

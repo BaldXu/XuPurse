@@ -45,6 +45,7 @@ import 'report/report_list_page.dart';
 import 'report/report_providers.dart';
 import 'report/total_report_page.dart';
 import 'restore_page.dart';
+import 'root_capture_page.dart';
 import 'search_page.dart';
 import 'tag_manage_page.dart';
 import 'tag_category_manage_page.dart';
@@ -256,6 +257,15 @@ final List<XpPageEntry> xpPageEntries = <XpPageEntry>[
     mineOrder: 4,
     keywords: const ['zdjz', '识屏记账', '自动记账', '截图记账', '识屏', 'auto capture'],
     buildPage: () => const AutoCapturePage(),
+  ),
+  XpPageEntry(
+    id: 'root-capture',
+    title: 'ROOT 权限',
+    icon: Icons.admin_panel_settings_outlined,
+    accent: XpAccent.autoCapture,
+    group: XpPageGroup.feature,
+    keywords: const ['root', 'root权限', 'root 权限', '实验性'],
+    buildPage: () => const RootCapturePage(),
   ),
   XpPageEntry(
     id: 'voice-bookkeeping',

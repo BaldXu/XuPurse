@@ -32,6 +32,7 @@ import java.io.File
  * - `ocrRegions`：{path, regions:[{x,y,w,h}]} 对归一化区域裁剪放大后分别 OCR
  * - `latestLearnSample` / `clearLearnSample`：最近一次手动识别截图与 OCR 文本（教它识别用）
  * - `openSettings` / `openAppDetails` / `openBatterySettings`：权限引导
+ * - `rootStatus` / `requestRoot` / `setRootMode`：ROOT 通道（实验性）状态、授权、开关
  */
 class AutoCaptureBridge(
     private val activity: Activity,
@@ -178,6 +179,28 @@ class AutoCaptureBridge(
                     AutoCaptureTriggerService.stop(activity)
                     result.success(true)
                 }
+                // ROOT 通道（实验性）：状态检查 / 主动申请授权 / 开关切换。
+                // su 可能弹授权框或跑命令，不能阻塞平台线程（主线程），一律丢后台线程。
+                "rootStatus" -> {
+                    Thread {
+                        val ok = RootCapture.checkRoot()
+                        if (ok) RootCapture.refreshConfig(activity)
+                        activity.runOnUiThread { result.success(ok) }
+                    }.start()
+                }
+                "requestRoot" -> {
+                    Thread {
+                        val ok = RootCapture.requestRoot()
+                        if (ok) RootCapture.refreshConfig(activity)
+                        activity.runOnUiThread { result.success(ok) }
+                    }.start()
+                }
+                "setRootMode" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    AutoCaptureStore.setRootMode(activity, enabled)
+                    RootCapture.refreshConfig(activity)
+                    result.success(statusMap())
+                }
                 "openSettings" -> {
                     result.success(openAccessibilitySettings())
                 }
@@ -296,6 +319,8 @@ class AutoCaptureBridge(
             "screenCaptureLast" to AutoCaptureStore.lastScreenCaptureResult(activity),
             "permissionEnabled" to AutoCaptureAccessibilityService.isPermissionEnabled(activity),
             "serviceConnected" to AutoCaptureAccessibilityService.connected,
+            "rootMode" to AutoCaptureStore.isRootMode(activity),
+            "rootGranted" to RootCapture.rootGranted,
             "queueSize" to AutoCaptureStore.size(activity),
             "lastCaptureAt" to AutoCaptureStore.lastCaptureAt(activity),
             "lastRejectReason" to AutoCaptureStore.lastRejectReason(activity),

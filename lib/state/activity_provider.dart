@@ -26,6 +26,7 @@ import 'auto_capture_provider.dart';
 import 'backup_reminder_provider.dart';
 import 'budget_providers.dart';
 import 'recurring_streams.dart';
+import 'root_capture_provider.dart';
 import 'screen_capture_provider.dart';
 import 'update_provider.dart';
 import 'voice_ai_submitter.dart';
@@ -329,6 +330,10 @@ class AutoCapturePermissionLossNotifier extends Notifier<int?> {
       final status = ref.read(autoCaptureStatusProvider).valueOrNull;
       if (status != null) unawaited(_apply(status));
     });
+    ref.listen(rootCaptureSettingsProvider, (_, __) {
+      final status = ref.read(autoCaptureStatusProvider).valueOrNull;
+      if (status != null) unawaited(_apply(status));
+    });
     return null;
   }
 
@@ -341,7 +346,10 @@ class AutoCapturePermissionLossNotifier extends Notifier<int?> {
       state = null;
       return;
     }
-    if (status.permissionEnabled) {
+    final root = ref.read(rootCaptureSettingsProvider);
+    final permissionOk =
+        (root.enabled && root.granted) || status.permissionEnabled;
+    if (permissionOk) {
       final wasLost = state != null;
       state = null;
       // 权限恢复正常：清掉「不处理 / 已提醒」标记，否则下次再被系统关掉时
@@ -355,6 +363,12 @@ class AutoCapturePermissionLossNotifier extends Notifier<int?> {
             .read(activityPushControllerProvider)
             .dismissSystemNotification(kAutoCapturePermissionTodoId);
       }
+      return;
+    }
+    // ROOT 模式下权限是 root 授权：不沿用「无障碍被关」的待办文案，
+    // 由 ROOT 权限页 / 识屏记账页提示用户重新授权。
+    if (root.enabled) {
+      state = null;
       return;
     }
     if (state != null) return;

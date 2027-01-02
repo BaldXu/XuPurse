@@ -205,4 +205,18 @@ class AutoCapturePlatform {
 
   static Future<bool> openBatterySettings() async =>
       await _channel.invokeMethod<bool>('openBatterySettings') ?? false;
+
+  // ---- ROOT 通道（实验性） ----
+
+  /// 检查 root 授权（不主动弹窗；已授权时 su 直接返回）。
+  static Future<bool> rootStatus() async =>
+      await _channel.invokeMethod<bool>('rootStatus') ?? false;
+
+  /// 主动申请 root（未授权时弹出 Magisk / KernelSU 授权框）。
+  static Future<bool> requestRoot() async =>
+      await _channel.invokeMethod<bool>('requestRoot') ?? false;
+
+  /// 切换 ROOT 模式（替代无障碍权限）。
+  static Future<void> setRootMode({required bool enabled}) =>
+      _channel.invokeMethod<void>('setRootMode', {'enabled': enabled});
 }

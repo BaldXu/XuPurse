@@ -19,8 +19,13 @@ class AutoCaptureTriggerReceiver : BroadcastReceiver() {
         when (intent?.action) {
             AutoCaptureTriggerService.ACTION_REPOST ->
                 AutoCaptureTriggerService.repost(app)
-            else ->
-                AutoCaptureAccessibilityService.requestScreenCapture(app)
+            else -> {
+                if (AutoCaptureStore.isRootMode(app)) {
+                    RootCapture.requestManualCapture(app)
+                } else {
+                    AutoCaptureAccessibilityService.requestScreenCapture(app)
+                }
+            }
         }
     }
 }

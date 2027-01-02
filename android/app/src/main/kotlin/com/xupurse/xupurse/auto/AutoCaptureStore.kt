@@ -22,6 +22,7 @@ import java.io.File
 object AutoCaptureStore {
     private const val PREFS_NAME = "xupurse_auto_capture"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_ROOT_MODE = "root_mode"
     private const val KEY_LAST_CAPTURE_AT = "last_capture_at"
     private const val KEY_LAST_REJECT_REASON = "last_reject_reason"
     private const val KEY_LAST_REJECT_AT = "last_reject_at"
@@ -44,6 +45,14 @@ object AutoCaptureStore {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    /** ROOT 通道开关（实验性）：用 root 代替无障碍做识屏 + 监听。 */
+    fun isRootMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ROOT_MODE, false)
+
+    fun setRootMode(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ROOT_MODE, enabled).apply()
     }
 
     fun noteCaptured(context: Context, at: Long) {

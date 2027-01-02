@@ -26,6 +26,7 @@ import 'state/date_header_tap_provider.dart';
 import 'state/date_header_tint_provider.dart';
 import 'state/providers.dart';
 import 'state/recurring_provider.dart';
+import 'state/root_capture_provider.dart';
 import 'state/screen_capture_provider.dart';
 import 'state/icon_pack_provider.dart';
 import 'state/instant_open_provider.dart';
@@ -93,6 +94,7 @@ Future<void> main() async {
   await BackupReminderNotifier.init();
   await AutoCaptureNotifier.init();
   await ScreenCaptureNotifier.init();
+  await RootCaptureNotifier.init();
   await AsrController.init();
   await VoiceUiPrefsNotifier.init();
   await VoiceAiQueueNotifier.init();
@@ -191,6 +193,10 @@ class _XuPurseAppState extends ConsumerState<XuPurseApp>
       unawaited(
         ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger(),
       );
+      // ROOT 模式：启动时检查一次 root 授权，让监测线程能自己起来。
+      if (ref.read(rootCaptureSettingsProvider).enabled) {
+        unawaited(ref.read(rootCaptureSettingsProvider.notifier).check());
+      }
       // 截图记账：原生刚截好图并唤起 App 时，取走临时截图进入 AI 识别流程。
       unawaited(_handlePendingScreenCapture());
       // 状态栏通知通道 + 冷启动点击来源（点通知进 App 时直达动态中心）。

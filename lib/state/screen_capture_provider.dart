@@ -26,6 +26,7 @@ import '../domain/ai_bookkeeping/ai_source.dart';
 import '../domain/screen_capture/screen_capture_models.dart';
 import 'auto_capture_provider.dart';
 import 'providers.dart';
+import 'root_capture_provider.dart';
 
 /// 识屏记账设置（全局偏好，跨账本共享）。
 class ScreenCaptureSettings {
@@ -158,8 +159,19 @@ class ScreenCaptureNotifier extends Notifier<ScreenCaptureSettings> {
         await _stopTrigger();
         return;
       }
+      // ROOT 模式：权限看 root 授权；未授权时先检查一次（不主动弹窗）。
+      final root = ref.read(rootCaptureSettingsProvider);
+      var rootOk = root.granted;
+      if (root.enabled && !rootOk) {
+        try {
+          rootOk = await ref.read(rootCaptureSettingsProvider.notifier).check();
+        } catch (_) {
+          rootOk = false;
+        }
+      }
       final status = await AutoCapturePlatform.status();
-      if (status.supported && status.permissionEnabled) {
+      final hasPermission = (root.enabled && rootOk) || status.permissionEnabled;
+      if (status.supported && hasPermission) {
         await _startTrigger();
       } else {
         await _stopTrigger();

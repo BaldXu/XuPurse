@@ -99,30 +99,25 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return actual.substringAfterLast('.') == expected.substringAfterLast('.')
         }
 
-        /**
-         * 自动监听范围：支付应用 + 主流电商 / 本地生活应用。
-         *
-         * 不再提供逐应用开关；名单与 Dart 侧 `kAutoCaptureTargets` 保持一致。
-         * 其它应用仍可用状态栏「识别」走截图 OCR（一键识别不受此名单限制）。
-         */
-        val MONITOR_PACKAGES = setOf(
-            "com.tencent.mm", // 微信
-            "com.eg.android.AlipayGphone", // 支付宝
-            "com.sankuai.meituan", // 美团
-            "com.sankuai.meituan.takeoutnew", // 美团外卖
-            "com.taobao.taobao", // 淘宝
-            "com.jingdong.app.mall", // 京东
-            "com.xunmeng.pinduoduo", // 拼多多
-            "com.ss.android.ugc.aweme", // 抖音
-            "com.taobao.idlefish", // 闲鱼
-            "com.xingin.xhs", // 小红书
-            "me.ele", // 饿了么
-        )
 
         /** 最近一次收到目标应用事件的时间（心跳，仅用于状态页展示）。 */
         @Volatile
         var lastEventAt: Long = 0L
             private set
+
+        /** ROOT 通道收到目标应用事件时也刷新心跳（状态页 / 诊断用）。 */
+        fun noteEventHeartbeat() {
+            lastEventAt = System.currentTimeMillis()
+        }
+
+        /**
+         * 采集权限是否就绪：无障碍模式看无障碍开关，ROOT 模式看 root 授权。
+         * 前台服务（手动识别常驻通知）启停前用这个判断。
+         */
+        fun canCapture(context: Context): Boolean {
+            if (AutoCaptureStore.isRootMode(context)) return RootCapture.rootGranted
+            return isPermissionEnabled(context)
+        }
 
         /** 配置缓存：事件回调里不能每条都读 SharedPreferences。 */
         @Volatile
@@ -144,7 +139,8 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             screenCaptureEnabledCache = AutoCaptureStore.isScreenCaptureEnabled(context)
             screenCaptureAiCache = AutoCaptureStore.isScreenCaptureAiEnabled(context)
             instance?.applyMonitorPackages()
-            instance?.reloadTemplateAnchors()
+            AutoCaptureRules.reloadTemplateAnchors(context)
+            RootCapture.refreshConfig(context)
         }
 
         /**
@@ -202,60 +198,12 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         /** 同一页面（windowId + 文本签名）的冷却时间。 */
         const val PAGE_COOLDOWN_MS = 10_000L
 
-        /** 节点树遍历上限：微信聊天页这类超大树的成本必须可控。 */
-        const val MAX_NODES = 300
-        const val MAX_DEPTH = 12
-
         /** 同一页面最多抓几次：空壳/金额后加载时补一次（支付宝 H5 常见）。 */
         const val MAX_ATTEMPTS = 2
 
         /** 第一次没抓到内容时的重试延迟。 */
         const val RETRY_DELAY_MS = 700L
 
-        /**
-         * 结果页/详情页的「强」特征：出现即基本可认定是交易页。
-         *
-         * 与「弱特征」分开的原因（2026-12-11 真机取证）：支付宝的
-         * 「资金往来记录」聊天页里会出现「刘全转账给你」「¥1580.00」，
-         * 只按「转账给」这种弱词判定会把聊天页当支付页，识别出一堆假账单。
-         */
-        val STRONG_KEYWORDS = listOf(
-            "支付成功", "付款成功", "交易成功", "支付完成", "已支付", "付款金额",
-            "收款成功", "收款到账", "转账成功", "收到转账",
-            "退款成功", "已退款", "原路退回",
-            "还款成功", "缴费成功", "充值成功", "提现成功", "扣款成功",
-            "交易详情", "账单详情", "订单详情", "付款详情", "交易单号", "订单号",
-            "订单编号",
-        )
-
-        /**
-         * 聊天 / 会话页排除特征：命中 2 条以上直接判 `chat_page`。
-         *
-         * 支付宝的转账聊天页是自动记账最大的假阳性来源：页面里有金额、
-         * 有「转账」字样，但那是历史消息，不是一笔新交易。
-         */
-        val CHAT_NOISE = listOf(
-            "发送消息", "聊天设置", "资金往来记录", "灵感回复", "回个话",
-            "表情", "语音", "通讯录", "消息列表", "加为好友", "聊天记录",
-        )
-
-        /** 金额形态：带币种符号，或「数字 + 元」。 */
-        val AMOUNT_RE = Regex("[¥￥]\\s*\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?\\s*元")
-
-        /** 带符号金额：账单详情页的主金额常常是不带 ¥ 的「-25.00」「+1,580.00」。 */
-        val SIGNED_AMOUNT_RE = Regex("^[+\\-−＋－]\\s*[¥￥]?\\s*\\d[\\d,]*(?:\\.\\d{1,2})?$")
-
-        /** 单号标签（出现即认为值得采集，即使金额没读出来）。 */
-        val TXID_HINT_RE = Regex("(交易单号|订单编号|订单号|商户单号|流水号)")
-
-        /** 整屏独立金额节点（`¥ 0.01` / `12.34`）：个人收款结果页只有这种形态。 */
-        val STANDALONE_AMOUNT_RE = Regex("^[¥￥]\\s*\\d[\\d,]*(?:\\.\\d{1,2})?$")
-
-        /** 结果页底部的按钮文案（配合独立金额一起判定）。 */
-        val RESULT_BUTTON_TEXTS = setOf("完成", "返回", "返回首页", "查看账单", "账单详情", "查看详情")
-
-        /** 个人收款/转账的对方昵称形态，如「小号（**鑫）」。 */
-        val PERSONAL_NAME_RE = Regex("[（(]\\*{2}")
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -283,9 +231,6 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     /** 自动 OCR 兜底的滚动窗口：60 秒内最多 3 次（异常保护，不是业务限流）。 */
     private val ocrFallbackTimes = java.util.ArrayDeque<Long>()
 
-    /** 应用名缓存（包名 → 展示名）。 */
-    private val labelCache = HashMap<String, String>()
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
@@ -294,7 +239,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         screenCaptureEnabledCache = AutoCaptureStore.isScreenCaptureEnabled(this)
         screenCaptureAiCache = AutoCaptureStore.isScreenCaptureAiEnabled(this)
         applyMonitorPackages()
-        reloadTemplateAnchors()
+        AutoCaptureRules.reloadTemplateAnchors(this)
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -316,50 +261,6 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         cancelSession()
     }
 
-    /** 学习模板的锚点索引：包名 → 锚点文案列表（由 Dart 侧下发并持久化）。 */
-    @Volatile
-    private var templateAnchors: Map<String, List<String>> = emptyMap()
-
-    private fun reloadTemplateAnchors() {
-        val raw = AutoCaptureStore.templateAnchors(this)
-        if (raw.isBlank()) {
-            templateAnchors = emptyMap()
-            return
-        }
-        templateAnchors = try {
-            val arr = JSONArray(raw)
-            val map = HashMap<String, List<String>>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val pkg = obj.optString("p").trim()
-                if (pkg.isEmpty()) continue
-                val anchorsArr = obj.optJSONArray("a") ?: continue
-                val anchors = ArrayList<String>()
-                for (j in 0 until anchorsArr.length()) {
-                    val s = anchorsArr.optString(j).trim()
-                    if (s.isNotEmpty()) anchors.add(s)
-                }
-                if (anchors.isNotEmpty()) map[pkg] = anchors
-            }
-            map
-        } catch (_: Throwable) {
-            emptyMap()
-        }
-    }
-
-    /** 当前页面是否命中某个学习模板的锚点（命中一半以上）。 */
-    private fun templateMatches(pkg: String, texts: Collection<String>): Boolean {
-        val anchors = templateAnchors[pkg] ?: return false
-        if (anchors.isEmpty()) return false
-        val normalized = texts.map { it.replace(Regex("\\s+"), "").lowercase() }
-        var hits = 0
-        for (anchor in anchors) {
-            val needle = anchor.replace(Regex("\\s+"), "").lowercase()
-            if (needle.isNotEmpty() && normalized.any { it.contains(needle) }) hits++
-        }
-        return hits >= maxOf(1, (anchors.size + 1) / 2)
-    }
-
     /**
      * 把监听包名写进 serviceInfo，系统层就不会投递名单外应用的事件。
      * 一键识别走截图 OCR，不受这个名单限制。
@@ -367,7 +268,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     private fun applyMonitorPackages() {
         try {
             val info = serviceInfo ?: return
-            info.packageNames = MONITOR_PACKAGES.toTypedArray()
+            info.packageNames = AutoCaptureRules.MONITOR_PACKAGES.toTypedArray()
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -381,10 +282,12 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (!enabledCache) return
+        // ROOT 模式接管自动监测：无障碍通道不再采集，避免两路重复。
+        if (AutoCaptureStore.isRootMode(this)) return
 
         val pkg = event.packageName?.toString() ?: return
         // 自动监听只覆盖名单内应用（双重校验，防止个别 ROM 无视 serviceInfo）。
-        if (pkg !in MONITOR_PACKAGES) return
+        if (pkg !in AutoCaptureRules.MONITOR_PACKAGES) return
 
         lastEventAt = System.currentTimeMillis()
 
@@ -399,7 +302,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 if (sessionWindowId == event.windowId) {
                     touchSession(pkg)
-                } else if (eventTextLooksRelevant(event, pkg)) {
+                } else if (AutoCaptureRules.textsLookRelevant(pkg, event.text?.map { it.toString() } ?: emptyList())) {
                     startSession(event.windowId, pkg)
                 }
             }
@@ -488,7 +391,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return
         }
 
-        val verdict = classify(pkg, best.texts)
+        val verdict = AutoCaptureRules.classify(pkg, best.texts)
         // 无论通过与否都留一份"最近页面"样本：真机调参全靠它判断
         // 是规则太窄，还是页面根本读不出节点。
         AutoCaptureStore.noteSample(
@@ -932,7 +835,7 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
             return
         }
 
-        val verdict = classify(pkg, texts)
+        val verdict = AutoCaptureRules.classify(pkg, texts)
         AutoCaptureStore.noteSample(
             this,
             if (verdict.looksLikeTransaction) "ok_ocr" else verdict.reason,
@@ -1101,13 +1004,13 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         val bounds = Rect()
 
         fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-            if (node == null || depth > MAX_DEPTH || count >= MAX_NODES) return
+            if (node == null || depth > AutoCaptureRules.MAX_DEPTH || count >= AutoCaptureRules.MAX_NODES) return
             count++
             val raw = node.text?.toString()?.trim().orEmpty().ifEmpty {
                 node.contentDescription?.toString()?.trim().orEmpty()
             }
             if (raw.isNotEmpty() && raw.length <= 200) {
-                if (texts.add(raw) && nodes.length() < MAX_NODES) {
+                if (texts.add(raw) && nodes.length() < AutoCaptureRules.MAX_NODES) {
                     try {
                         node.getBoundsInScreen(bounds)
                         nodes.put(
@@ -1136,118 +1039,5 @@ class AutoCaptureAccessibilityService : AccessibilityService() {
         return Snapshot(texts.toList(), nodes, title, rootClass, signature, count)
     }
 
-    private class Verdict(val looksLikeTransaction: Boolean, val reason: String)
-
-    /**
-     * 廉价判定：必须同时出现「强支付特征」与「金额/单号」，才认为值得生成候选。
-     *
-     * 宁缺勿滥：聊天页里出现「¥」或「转账给」不生成（真机实测支付宝
-     * 资金往来聊天页会连出 4 条假账单）；纯详情页没有金额也不生成。
-     */
-    private fun classify(pkg: String, texts: Collection<String>): Verdict {
-        // 用户教出来的模板：锚点命中即放行，不受通用关键词 / 列表页规则限制。
-        if (templateMatches(pkg, texts)) return Verdict(true, "ok_template")
-        var hasStrong = false
-        var chatNoise = 0
-        var hasAmount = false
-        var hasStandaloneAmount = false
-        var standaloneAmounts = 0
-        var hasTxId = false
-        var hasResultButton = false
-        var hasPersonalName = false
-        for (text in texts) {
-            if (!hasStrong) {
-                for (k in STRONG_KEYWORDS) {
-                    if (text.contains(k)) {
-                        hasStrong = true
-                        break
-                    }
-                }
-            }
-            if (chatNoise < 2) {
-                for (k in CHAT_NOISE) {
-                    if (text.contains(k)) {
-                        chatNoise++
-                        break
-                    }
-                }
-            }
-            if (!hasAmount && AMOUNT_RE.containsMatchIn(text)) hasAmount = true
-            if (!hasStandaloneAmount) {
-                val trimmed = text.trim()
-                if (STANDALONE_AMOUNT_RE.matches(trimmed) ||
-                    SIGNED_AMOUNT_RE.matches(trimmed)
-                ) {
-                    hasStandaloneAmount = true
-                }
-            }
-            val trimmedText = text.trim()
-            if (STANDALONE_AMOUNT_RE.matches(trimmedText) ||
-                SIGNED_AMOUNT_RE.matches(trimmedText)
-            ) {
-                standaloneAmounts++
-            }
-            if (!hasAmount && SIGNED_AMOUNT_RE.matches(text.trim())) hasAmount = true
-            if (!hasTxId && TXID_HINT_RE.containsMatchIn(text)) hasTxId = true
-            if (!hasResultButton && text.trim() in RESULT_BUTTON_TEXTS) hasResultButton = true
-            if (!hasPersonalName && PERSONAL_NAME_RE.containsMatchIn(text)) hasPersonalName = true
-        }
-        // 聊天/会话页先排除：它的转账气泡里既有金额也有「转账给」。
-        if (chatNoise >= 2) return Verdict(false, "chat_page")
-        // 列表页（账单/消息列表）：整屏多个独立金额，是翻阅历史而不是一笔新交易。
-        // 但带单号标签的订单详情页常有多个商品金额，不能按列表页丢掉。
-        if (standaloneAmounts >= 3 && !hasTxId) return Verdict(false, "list_page")
-        return when {
-            hasStrong && (hasAmount || hasTxId) -> Verdict(true, "ok")
-            // 个人收款/转账结果页：微信这类页面**没有任何「支付成功」字样**，
-            // 只有「昵称（**X） + 整屏独立金额 + 完成按钮」。用组合特征认它，
-            // 单看关键词会把这类最常见的场景漏掉（真机实测踩到）。
-            hasStandaloneAmount && hasResultButton ->
-                Verdict(true, "ok_result_page")
-            // 有些结果页不暴露底部按钮节点，但能读到对方昵称与独立金额。
-            hasStandaloneAmount && hasPersonalName ->
-                Verdict(true, "ok_result_page")
-            // 强特征有了但金额没读出来：金额可能后加载，交给重试。
-            hasStrong -> Verdict(false, "no_amount_no_txid")
-            !hasAmount && !hasTxId -> Verdict(false, "no_amount_no_txid")
-            else -> Verdict(false, "no_payment_keyword")
-        }
-    }
-
-    /** 内容变化事件自带的文本里是否已出现支付特征（金额刷新场景）。 */
-    private fun eventTextLooksRelevant(event: AccessibilityEvent, pkg: String): Boolean {
-        try {
-            val items = event.text ?: return false
-            if (templateMatches(pkg, items.map { it.toString() })) return true
-            for (item in items) {
-                val s = item.toString()
-                for (k in STRONG_KEYWORDS) if (s.contains(k)) return true
-                // 电商订单页的金额标签（实付款等）常在标题前先刷出来。
-                if (s.contains("实付款") || s.contains("实付金额")) return true
-                // 结果页有时先刷出金额、关键词在后面的节点里；金额形态也当作线索，
-                // 否则「内容变化 + 没有关键词」的页面会永远不触发会话。
-                if (AMOUNT_RE.containsMatchIn(s)) return true
-                val trimmed = s.trim()
-                if (STANDALONE_AMOUNT_RE.matches(trimmed)) return true
-                if (SIGNED_AMOUNT_RE.matches(trimmed)) return true
-                if (TXID_HINT_RE.containsMatchIn(s)) return true
-            }
-        } catch (_: Throwable) {
-            return false
-        }
-        return false
-    }
-
-    private fun appLabel(pkg: String): String {
-        labelCache[pkg]?.let { return it }
-        val label = try {
-            val pm = packageManager
-            val info = pm.getApplicationInfo(pkg, 0)
-            pm.getApplicationLabel(info).toString()
-        } catch (_: Throwable) {
-            pkg
-        }
-        labelCache[pkg] = label
-        return label
-    }
+    private fun appLabel(pkg: String): String = AutoCaptureRules.appLabel(this, pkg)
 }

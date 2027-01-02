@@ -26,11 +26,13 @@ import '../../domain/auto_capture/auto_capture_models.dart';
 import '../../domain/auto_capture/auto_capture_snapshot.dart';
 import '../../domain/auto_capture/auto_capture_template.dart';
 import '../../state/auto_capture_provider.dart';
+import '../../state/root_capture_provider.dart';
 import '../../state/screen_capture_provider.dart';
 import '../layout/xp_page_scaffold_mixin.dart';
 import '../tokens/design_tokens.dart';
 import 'auto_capture_result_page.dart';
 import 'help/auto_capture_help_page.dart';
+import 'root_capture_page.dart';
 import '../widgets/auto_capture_learn_sheet.dart';
 import '../widgets/xp_button.dart';
 import '../widgets/xp_card.dart';
@@ -82,6 +84,14 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     } catch (_) {
       granted = false;
     }
+    // ROOT 模式：刷新一次 root 授权状态（不主动弹窗）。
+    if (ref.read(rootCaptureSettingsProvider).enabled) {
+      try {
+        await ref.read(rootCaptureSettingsProvider.notifier).check();
+      } catch (_) {
+        // 检查失败按未授权处理。
+      }
+    }
     if (!mounted) return;
     setState(() => _notificationGranted = granted);
     ref.invalidate(autoCaptureStatusProvider);
@@ -92,6 +102,19 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
   Future<void> _toggle(bool value) async {
     await ref.read(autoCaptureSettingsProvider.notifier).setEnabled(value);
     if (!mounted || !value) return;
+    final root = ref.read(rootCaptureSettingsProvider);
+    if (root.enabled) {
+      var rootOk = root.granted;
+      if (!rootOk) {
+        rootOk = await ref.read(rootCaptureSettingsProvider.notifier).request();
+        if (rootOk) {
+          await ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger();
+        }
+      }
+      if (!mounted || rootOk) return;
+      showXpSnack(context, 'ROOT 权限未开启：自动监测需要它');
+      return;
+    }
     var permissionOn = true;
     try {
       final status = await ref.refresh(autoCaptureStatusProvider.future);
@@ -122,6 +145,23 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
       }
       await ref.read(screenCaptureSettingsProvider.notifier).setEnabled(true);
       if (!mounted) return;
+      final root = ref.read(rootCaptureSettingsProvider);
+      if (root.enabled) {
+        if (!root.granted) {
+          final ok = await ref
+              .read(rootCaptureSettingsProvider.notifier)
+              .request();
+          if (!mounted) return;
+          if (!ok) {
+            showXpSnack(context, 'ROOT 权限未开启：手动识别需要它', error: true);
+          } else {
+            await ref
+                .read(screenCaptureSettingsProvider.notifier)
+                .ensureTrigger();
+          }
+        }
+        return;
+      }
       var status = AutoCaptureStatus.unsupported;
       try {
         status = await ref.refresh(autoCaptureStatusProvider.future);
@@ -198,6 +238,9 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     final draftsAsync = ref.watch(autoCaptureDraftsProvider);
     final drafts = draftsAsync.value ?? const <AutoCaptureDraft>[];
     final status = statusAsync.value ?? AutoCaptureStatus.unsupported;
+    final rootState = ref.watch(rootCaptureSettingsProvider);
+    final useRoot = rootState.enabled;
+    final permissionOn = useRoot ? rootState.granted : status.permissionEnabled;
 
     final aiConfig = aiState.current;
     final aiConfigured =
@@ -249,8 +292,8 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
             _SectionLabel('当前平台'),
             XpCard(
               child: Text(
-                '识屏记账依赖 Android 无障碍服务，当前平台（Web / 桌面）不支持。'
-                '手机端安装 APK 后可用。',
+                '识屏记账依赖 Android 无障碍服务（或 ROOT 权限），'
+                '当前平台（Web / 桌面）不支持。手机端安装 APK 后可用。',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
@@ -404,27 +447,20 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                 ),
                 const XpParamDivider(),
                 XpParamRow(
-                  leadingIcon: Icons.accessibility_new,
-                  label: '无障碍权限',
-                  subtitle: '自动监测与手动识别都需要它',
-                  value: status.permissionEnabled ? '已开启' : '未开启',
-                  valueStyle: status.permissionEnabled
+                  leadingIcon: useRoot
+                      ? Icons.admin_panel_settings_outlined
+                      : Icons.accessibility_new,
+                  label: useRoot ? 'ROOT权限' : '无障碍权限',
+                  subtitle: useRoot
+                      ? '自动监测与手动识别都通过 ROOT 读取页面'
+                      : '自动监测与手动识别都需要它',
+                  value: permissionOn ? '已开启' : '未开启',
+                  valueStyle: permissionOn
                       ? null
                       : const TextStyle(color: XpSemanticColors.danger),
-                  onTap: () => _openAccessibilitySettings(),
-                ),
-                const XpParamDivider(),
-                XpParamRow(
-                  leadingIcon: Icons.sensors,
-                  label: '服务状态',
-                  subtitle: '进程被杀或被 ROM 限制时显示未连接',
-                  value: status.connectionState.label,
-                  valueStyle:
-                      status.connectionState ==
-                          AutoCaptureConnectionState.running
-                      ? null
-                      : const TextStyle(color: XpSemanticColors.danger),
-                  onTap: () => _showServiceHelp(status),
+                  onTap: () => useRoot
+                      ? _requestRoot()
+                      : _openAccessibilitySettings(),
                 ),
                 const XpParamDivider(),
                 XpParamRow(
@@ -509,7 +545,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                     ? (kReleaseMode
                           ? '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。'
                           : '在支付宝 / 微信 / 美团 / 淘宝等已监听应用完成支付，或点状态栏「识别」后回到这里看看。也可以先用下面的「模拟一条」验证链路。')
-                    : '先打开上面的「自动监测」或「手动识别」，并授予无障碍权限。',
+                    : '先打开上面的「自动监测」或「手动识别」，并授予无障碍（或 ROOT）权限。',
               ),
             )
           else
@@ -534,6 +570,7 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
               children: [
                 _bullet(
                   '识屏记账 = 自动监测 + 手动识别，两种方式都需要无障碍权限；'
+                  '开启「ROOT权限（实验性）」后改由 ROOT 权限完成，不再需要无障碍。'
                   '手动识别额外需要通知权限（常驻状态栏入口）。',
                 ),
                 _bullet(
@@ -591,6 +628,19 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
                   ).push(XpRoute(builder: (_) => const AutoCaptureHelpPage())),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: XpSpacing.l),
+          XpCard(
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: XpParamRow(
+              leadingIcon: Icons.admin_panel_settings_outlined,
+              label: 'ROOT权限（实验性）',
+              subtitle: '用 ROOT 代替无障碍读取页面文字与截图',
+              onTap: () => Navigator.of(
+                context,
+              ).push(XpRoute(builder: (_) => const RootCapturePage())),
             ),
           ),
         ],
@@ -728,26 +778,20 @@ class _AutoCapturePageState extends ConsumerState<AutoCapturePage>
     }
   }
 
-  Future<void> _showServiceHelp(AutoCaptureStatus status) async {
-    if (status.connectionState == AutoCaptureConnectionState.noPermission) {
-      await _openAccessibilitySettings();
-      return;
-    }
-    if (status.connectionState == AutoCaptureConnectionState.running) {
-      showXpSnack(context, '服务运行中');
-      return;
-    }
-    final go = await confirmXpDialog(
-      context,
-      title: '服务未连接',
-      content:
-          '无障碍权限是开着的，但服务当前没有在运行：通常是系统清理了后台进程，'
-          '或省电策略限制。\n\n可以到「应用信息 → 电池」设为「不限制」，'
-          '并在系统管家里允许自启动。之后回到本页点右上角刷新。',
-      confirmLabel: '去应用设置',
-    );
-    if (go == true) {
-      await AutoCapturePlatform.openAppDetails();
+  /// 点击「ROOT权限」行：主动申请 root 授权（Magisk / KernelSU 弹窗）。
+  Future<void> _requestRoot() async {
+    final ok = await ref.read(rootCaptureSettingsProvider.notifier).request();
+    if (!mounted) return;
+    if (ok) {
+      await ref.read(screenCaptureSettingsProvider.notifier).ensureTrigger();
+      if (!mounted) return;
+      showXpSnack(context, 'ROOT 权限已开启');
+    } else {
+      showXpSnack(
+        context,
+        '未获得 ROOT 权限：请在 root 管理器的授权弹窗里允许 XuPurse',
+        error: true,
+      );
     }
   }
 

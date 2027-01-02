@@ -54,7 +54,7 @@ class AutoCaptureTriggerService : Service() {
          */
         fun start(context: Context) {
             if (!AutoCaptureStore.isScreenCaptureEnabled(context)) return
-            if (!AutoCaptureAccessibilityService.isPermissionEnabled(context)) return
+            if (!AutoCaptureAccessibilityService.canCapture(context)) return
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             val intent = Intent(context, AutoCaptureTriggerService::class.java)
             try {
@@ -252,7 +252,7 @@ class AutoCaptureTriggerService : Service() {
         // 开关中途被关 / 权限被收回（或 START_STICKY 被系统拉起时开关已关）：
         // 直接结束，别把常驻通知留在状态栏上。
         if (!AutoCaptureStore.isScreenCaptureEnabled(this) ||
-            !AutoCaptureAccessibilityService.isPermissionEnabled(this)
+            !AutoCaptureAccessibilityService.canCapture(this)
         ) {
             stopSelf()
             return START_NOT_STICKY
